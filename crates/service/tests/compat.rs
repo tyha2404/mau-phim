@@ -3,6 +3,7 @@
 
 use std::{fs, path::Path, thread, time::Duration};
 
+use mau_phim_core::export::Output;
 use mau_phim_core::{
     areas::{Area, Shape},
     crop::Crop,
@@ -46,7 +47,11 @@ fn old_exports_match() {
     let service = Service::default();
     let mut found = Vec::new();
     for (params, _) in &golden {
-        let job = service.export(vec![Item { path: PHOTO.into(), params: Some(params.clone()) }], dir.path().into());
+        let job = service.export(
+            vec![Item { path: PHOTO.into(), params: Some(params.clone()) }],
+            Output::default(),
+            dir.path().into(),
+        );
         let status = loop {
             let status = service.export_status(job).unwrap();
             if status.finished {

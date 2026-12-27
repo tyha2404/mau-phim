@@ -5,6 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use mau_phim_core::export::Output;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -14,6 +15,7 @@ pub struct Settings {
     /// Người dùng đã đồng ý gửi ảnh cho AI.
     pub ai_consent: bool,
     pub language: Language,
+    pub output: Output,
 }
 
 /// Lựa chọn trong menu.
@@ -65,6 +67,8 @@ impl Settings {
 
 #[cfg(test)]
 mod tests {
+    use mau_phim_core::export::Size;
+
     use super::*;
 
     #[test]
@@ -72,7 +76,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("app/settings.json");
         assert_eq!(Settings::load(&file), Settings::default());
-        let settings = Settings { folder: Some("/Ảnh/Đà Lạt".into()), ai_consent: true, language: Language::En };
+        let output = Output { size: Size::Send, info: false };
+        let settings =
+            Settings { folder: Some("/Ảnh/Đà Lạt".into()), ai_consent: true, language: Language::En, output };
         settings.save(&file).unwrap();
         assert_eq!(Settings::load(&file), settings);
         assert_eq!(fs::read_dir(file.parent().unwrap()).unwrap().count(), 1, "không để lại file tạm");
@@ -84,12 +90,28 @@ mod tests {
     }
 
     #[test]
+    fn unknown_size_exports_in_full() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.json");
+        let folder = Some(PathBuf::from("/Anh"));
+        // File chưa có phần này, rồi file của một bản mới hơn.
+        for (output, info) in [("", true), (r#", "output": {"size": "poster", "info": false}"#, false)] {
+            fs::write(&file, format!(r#"{{"folder": "/Anh"{output}}}"#)).unwrap();
+            let wanted = Output { size: Size::Full, info };
+            assert_eq!(
+                Settings::load(&file),
+                Settings { folder: folder.clone(), output: wanted, ..Settings::default() }
+            );
+        }
+    }
+
+    #[test]
     fn old_settings_follow_the_system() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("settings.json");
         let folder = Some(PathBuf::from("/Anh"));
         fs::write(&file, r#"{"folder": "/Anh", "ai_consent": true}"#).unwrap();
-        let wanted = Settings { folder: folder.clone(), ai_consent: true, language: Language::System };
+        let wanted = Settings { folder: folder.clone(), ai_consent: true, ..Settings::default() };
         assert_eq!(Settings::load(&file), wanted);
         // Ngôn ngữ của một bản mới hơn: không vì nó mà mất thư mục.
         fs::write(&file, r#"{"folder": "/Anh", "ai_consent": true, "language": "ja"}"#).unwrap();

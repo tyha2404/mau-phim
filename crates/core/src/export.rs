@@ -9,12 +9,61 @@ use std::{
 use exif::{In, Tag, experimental::Writer};
 use image::{ImageEncoder, codecs::jpeg::JpegEncoder};
 
-use crate::{Error, Result, develop::develop, edits::Params, photo::Photo};
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    Error, Result,
+    develop::{develop, shrink},
+    edits::Params,
+    photo::Photo,
+};
 
 /// Độ nén JPEG của ảnh xuất.
 pub const QUALITY: u8 = 95;
 
-/// Thông tin chụp được giữ lại. Không có hướng ảnh, vì điểm ảnh đã được xoay.
+/// Cách xuất người dùng đã chọn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Output {
+    pub size: Size,
+    /// Ghi thông tin chụp vào ảnh xuất.
+    pub info: bool,
+}
+
+impl Default for Output {
+    fn default() -> Self {
+        Self { size: Size::Full, info: true }
+    }
+}
+
+/// Cỡ ảnh xuất, theo việc sẽ làm với ảnh.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Size {
+    Share,
+    Send,
+    /// Cả khi file ghi một cỡ mà bản này chưa biết.
+    #[default]
+    #[serde(other)]
+    Full,
+}
+
+impl Size {
+    /// Cạnh dài tối đa; `None` là giữ nguyên cỡ.
+    pub fn long_edge(self) -> Option<u32> {
+        match self {
+            Self::Full => None,
+            Self::Share => Some(2048),
+            Self::Send => Some(1280),
+        }
+    }
+
+    fn quality(self) -> u8 {
+        if self == Self::Send { 85 } else { QUALITY }
+    }
+}
+
+/// Thông tin chụp được giữ lại. Không có vị trí, để không lộ chỗ chụp. Không có hướng ảnh, vì điểm ảnh đã được xoay.
 const KEPT: [Tag; 14] = [
     Tag::Make,
     Tag::Model,
@@ -33,11 +82,14 @@ const KEPT: [Tag; 14] = [
 ];
 
 /// Ghi `photo` (đọc từ `source`) vào `folder`, và trả về file đã ghi. Không ghi đè file nào.
-pub fn export(source: &Path, photo: &Photo, params: &Params, folder: &Path) -> Result<PathBuf> {
-    let image = develop(photo, params);
+pub fn export(source: &Path, photo: &Photo, params: &Params, output: Output, folder: &Path) -> Result<PathBuf> {
+    let mut image = develop(photo, params);
+    if let Some(long_edge) = output.size.long_edge() {
+        image = shrink(&image, long_edge);
+    }
     let mut bytes = Vec::new();
-    let mut encoder = JpegEncoder::new_with_quality(&mut bytes, QUALITY);
-    if let Some(info) = shooting_info(source) {
+    let mut encoder = JpegEncoder::new_with_quality(&mut bytes, output.size.quality());
+    if let Some(info) = output.info.then(|| shooting_info(source)).flatten() {
         encoder.set_exif_metadata(info).map_err(|e| Error::Other(e.to_string()))?;
     }
     encoder

@@ -3,7 +3,12 @@ mod common;
 use std::fs;
 
 use common::*;
-use mau_phim_core::{Error, edits::Params, export::export, folder, photo};
+use mau_phim_core::{
+    Error,
+    edits::Params,
+    export::{Output, export},
+    folder, photo,
+};
 
 #[test]
 fn lists_only_photos() {
@@ -37,6 +42,6 @@ fn vietnamese_paths_work() {
     image::RgbImage::from_pixel(30, 20, image::Rgb([90, 120, 200])).save(&source).unwrap();
     assert_eq!(folder::list(&place).unwrap(), std::slice::from_ref(&source));
     let photo = photo::open(&source).unwrap();
-    let out = export(&source, &photo, &Params::default(), &place).unwrap();
+    let out = export(&source, &photo, &Params::default(), Output::default(), &place).unwrap();
     assert_eq!(out, place.join("Buổi sáng ở hồ-2.jpg"));
 }

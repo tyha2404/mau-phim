@@ -6,6 +6,7 @@ use std::{
 };
 
 use mau_phim_core::edits::{Edit, Params, Suggestion, file_for, load, save};
+use mau_phim_core::export::Output;
 use mau_phim_service::{Item, Job, Service};
 
 fn photos(dir: &Path, count: usize) -> Vec<PathBuf> {
@@ -68,7 +69,7 @@ fn export_can_be_stopped() {
     let service = Service::default();
     let items = photos(dir.path(), 5).into_iter();
     let items = items.map(|path| Item { path, params: Some(Params::default()) }).collect();
-    let job = service.export(items, out.path().into());
+    let job = service.export(items, Output::default(), out.path().into());
     let status = wait(&service, job, |s| s.done >= 1);
     assert_eq!((status.total, status.finished, status.stopped), (5, false, false));
     service.export_cancel(job).unwrap();
@@ -98,7 +99,7 @@ fn one_bad_photo_does_not_stop_the_rest() {
     // Không kèm thông số thì dùng bản chỉnh đã lưu của ảnh đó.
     let item = |path: &PathBuf, params| Item { path: path.clone(), params };
     let items = vec![item(&good[0], Some(velvia)), item(&broken, None), item(&good[1], None)];
-    let job = service.export(items, out.path().into());
+    let job = service.export(items, Output::default(), out.path().into());
     let status = wait(&service, job, |s| s.finished);
     assert_eq!((status.done, status.stopped), (3, false));
     assert_eq!(names(out.path()), ["IMG_1.jpg", "IMG_2.jpg"]);

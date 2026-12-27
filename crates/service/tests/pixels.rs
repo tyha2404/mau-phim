@@ -6,6 +6,7 @@ use std::{
 };
 
 use image::RgbImage;
+use mau_phim_core::export::Output;
 use mau_phim_core::{
     areas::{Area, Shape},
     crop::{Crop, Map},
@@ -68,7 +69,8 @@ fn raw_photos_open() {
 /// Xuất một ảnh và đọc lại điểm ảnh của file.
 fn exported(service: &Service, path: &Path, params: &Params, out: &Path) -> RgbImage {
     let _ = fs::create_dir(out);
-    let job = service.export(vec![Item { path: path.into(), params: Some(params.clone()) }], out.into());
+    let job =
+        service.export(vec![Item { path: path.into(), params: Some(params.clone()) }], Output::default(), out.into());
     let status = loop {
         let status = service.export_status(job).unwrap();
         if status.finished {

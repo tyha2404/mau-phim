@@ -1125,6 +1125,7 @@ impl Workspace {
                     .child(self.render_sliders(cx))
                     .child(self.render_areas(cx))
                     .child(self.render_looks(cx))
+                    .child(self.render_output(cx))
                     .children(details),
             )
             .child(

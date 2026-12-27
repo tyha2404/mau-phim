@@ -2,6 +2,7 @@
 
 use std::{fs, path::PathBuf, time::Instant};
 
+use mau_phim_core::export::Output;
 use mau_phim_core::{
     areas::{Area, Shape},
     crop::Crop,
@@ -51,7 +52,7 @@ fn speed() {
     timed("Phóng 100%, đủ điểm ảnh", 20, |at| service.pixels(path, &look(at), Detail::Full).unwrap());
     timed("Xuất 24 MP", 5, |at| {
         let item = Item { path: path.clone(), params: Some(look(at)) };
-        let job = service.export(vec![item], dir.path().into());
+        let job = service.export(vec![item], Output::default(), dir.path().into());
         while !service.export_status(job).unwrap().finished {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
@@ -82,7 +83,7 @@ fn speed() {
     });
     timed("Xuất 24 MP, mọi thứ bật", 3, |at| {
         let item = Item { path: path.clone(), params: Some(all(at)) };
-        let job = service.export(vec![item], dir.path().into());
+        let job = service.export(vec![item], Output::default(), dir.path().into());
         while !service.export_status(job).unwrap().finished {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
@@ -100,7 +101,7 @@ fn speed() {
     timed("Bản chính xác, ba vùng", 10, |at| service.pixels(path, &parts(at), Detail::Preview).unwrap());
     timed("Xuất 24 MP, ba vùng", 3, |at| {
         let item = Item { path: path.clone(), params: Some(parts(at)) };
-        let job = service.export(vec![item], dir.path().into());
+        let job = service.export(vec![item], Output::default(), dir.path().into());
         while !service.export_status(job).unwrap().finished {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }

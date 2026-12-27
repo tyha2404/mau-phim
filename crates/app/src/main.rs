@@ -23,6 +23,8 @@ mod crop_view;
 mod curve_view;
 mod export;
 #[cfg(test)]
+mod export_ui_tests;
+#[cfg(test)]
 mod film_ui_tests;
 mod films;
 mod history;

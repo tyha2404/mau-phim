@@ -1,6 +1,7 @@
 use std::{fs, os::unix::fs::PermissionsExt, thread::sleep, time::Duration};
 
 use mau_phim_core::Error;
+use mau_phim_core::export::Output;
 use mau_phim_service::{Failure, Item, Service};
 
 #[test]
@@ -20,7 +21,7 @@ fn errors_say_what_to_do() {
     let locked = dir.path().join("locked");
     fs::create_dir(&locked).unwrap();
     fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
-    let job = service.export(vec![Item { path: good, params: Some(Default::default()) }], locked);
+    let job = service.export(vec![Item { path: good, params: Some(Default::default()) }], Output::default(), locked);
     let status = loop {
         let status = service.export_status(job).unwrap();
         if status.finished {

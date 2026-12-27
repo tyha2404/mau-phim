@@ -20,7 +20,8 @@ use mau_phim_core::{
     detail,
     develop::{self, Ready, preview},
     edits::{self, Edit, Params, Suggestion},
-    export, folder,
+    export::{self, Output},
+    folder,
     lang::{Lang, Say, both},
     photo::{self, Photo, Shot},
 };
@@ -437,7 +438,7 @@ impl Service {
     }
 
     /// Xuất ở nền; trả về mã để hỏi tiến độ.
-    pub fn export(&self, items: Vec<Item>, folder: PathBuf) -> u64 {
+    pub fn export(&self, items: Vec<Item>, output: Output, folder: PathBuf) -> u64 {
         let id = {
             let mut jobs = lock(&self.jobs);
             let id = jobs.len() as u64 + 1;
@@ -456,7 +457,7 @@ impl Service {
                         Some(params) => params,
                         None => edits::load(&path)?.map(|edit| edit.params).unwrap_or_default(),
                     };
-                    export::export(&path, &photo::open(&path)?, &params.in_range(), &folder)
+                    export::export(&path, &photo::open(&path)?, &params.in_range(), output, &folder)
                 };
                 // Một file lạ làm thư viện đọc ảnh dừng đột ngột cũng chỉ là lỗi của ảnh đó.
                 let result = catch_unwind(AssertUnwindSafe(one))

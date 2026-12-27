@@ -2,8 +2,9 @@
 
 use std::{path::PathBuf, time::Duration};
 
-use gpui_kit::{AnyElement, Context, IntoElement as _};
+use gpui_kit::{AnyElement, Context, IntoElement, div, prelude::*};
 use mau_phim_core::{
+    export::{Output, Size},
     lang::{Say, both, photos, tr},
     say,
 };
@@ -14,6 +15,8 @@ use crate::{
     commands::{self, tip},
     controls::{Look, button},
     notices::{Act, Ended, Kind, Notice},
+    sliders::{Fold, choice, fold},
+    theme::*,
     workspace::{Workspace, short_file},
 };
 
@@ -53,7 +56,7 @@ impl Workspace {
         let items: Vec<_> = paths.into_iter().map(|path| Item { params: params(&path), path }).collect();
         let total = items.len();
         let service = self.service.clone();
-        let job = service.export(items, folder.clone());
+        let job = service.export(items, self.settings.output, folder.clone());
         self.exporting = Some(Exporting { job, done: 0, total, stopping: false });
         self.show_progress(cx);
         cx.spawn(async move |this, cx| {
@@ -142,13 +145,19 @@ impl Workspace {
 
     pub fn render_export(&self, main: bool, cx: &mut Context<Self>) -> AnyElement {
         let count = self.picked.as_ref().map(|picked| picked.len());
+        // Nói ngay trên nút, để không ai vô ý xuất ảnh nhỏ.
+        let purpose = match self.settings.output.size {
+            Size::Full => "",
+            Size::Share => tr(" để đăng mạng", " to post"),
+            Size::Send => tr(" để gửi nhanh", " to send"),
+        };
         let label = match count {
             _ if self.is_exporting() => tr("Đang xuất…", "Exporting…").to_string(),
             Some(count) => {
                 let en = photos(count);
-                say!("Xuất {count} ảnh", "Export {en}").to_string()
+                say!("Xuất {count} ảnh{purpose}", "Export {en}{purpose}").to_string()
             }
-            None => tr("Xuất ảnh", "Export").into(),
+            None => say!("Xuất ảnh{purpose}", "Export{purpose}").to_string(),
         };
         button(
             "export",
@@ -159,5 +168,87 @@ impl Workspace {
             cx.listener(|this, _, _, cx| this.export(cx)),
         )
         .into_any_element()
+    }
+
+    fn change_output(&mut self, output: Output, cx: &mut Context<Self>) {
+        self.settings.output = output;
+        self.save_settings(cx);
+        cx.notify();
+    }
+
+    pub fn render_output(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let open = self.is_unfolded(Fold::Output);
+        let now = self.settings.output;
+        let sizes = [
+            (
+                "size-full",
+                Size::Full,
+                tr("Đầy đủ", "Full"),
+                tr("Đủ mọi điểm ảnh, để in hoặc cất giữ.", "Every pixel, for printing or keeping."),
+            ),
+            (
+                "size-share",
+                Size::Share,
+                tr("Đăng mạng", "Post"),
+                tr(
+                    "Cạnh dài 2048 điểm ảnh, hợp với Facebook và Instagram.",
+                    "2048 pixels on the long side, good for Facebook and Instagram.",
+                ),
+            ),
+            (
+                "size-send",
+                Size::Send,
+                tr("Gửi nhanh", "Send"),
+                tr(
+                    "Cạnh dài 1280 điểm ảnh, nhẹ để gửi tin nhắn hoặc email.",
+                    "1280 pixels on the long side, light enough for messages and email.",
+                ),
+            ),
+        ];
+        let (_, _, name, help) = sizes[sizes.iter().position(|size| size.1 == now.size).unwrap_or(0)];
+        let flip = cx.listener(|this, _, _, cx| this.flip_fold(Fold::Output, cx));
+        let body = open.then(|| {
+            let sizes = sizes.map(|(id, size, name, _)| {
+                let pick = cx.listener(move |this, _, _, cx| {
+                    this.change_output(Output { size, ..this.settings.output }, cx);
+                });
+                choice(id, name, size == now.size, None, pick)
+            });
+            let infos = [("info-keep", tr("Giữ", "Keep"), true), ("info-drop", tr("Bỏ", "Remove"), false)].map(
+                |(id, name, info)| {
+                    let pick = cx.listener(move |this, _, _, cx| {
+                        this.change_output(Output { info, ..this.settings.output }, cx);
+                    });
+                    choice(id, name, info == now.info, None, pick)
+                },
+            );
+            let about = if now.info {
+                tr(
+                    "Ảnh xuất ghi ngày chụp, máy và ống kính. Vị trí không bao giờ được ghi.",
+                    "Exported photos carry the date, camera and lens. The location is never included.",
+                )
+            } else {
+                tr(
+                    "Ảnh xuất không ghi ngày chụp, máy hay ống kính. Ảnh gốc giữ nguyên.",
+                    "Exported photos carry no date, camera or lens. The original is unchanged.",
+                )
+            };
+            let quiet = |text: &'static str| div().caption().text_color(colour(QUIET)).child(text);
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(div().flex().gap_2().children(sizes))
+                .child(quiet(help))
+                .child(div().mt_2().child(tr("Thông tin chụp", "Shooting information")))
+                .child(div().flex().gap_2().children(infos))
+                .child(quiet(about))
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(fold("output", tr("Cách xuất", "Export settings"), open, Some((name.into(), QUIET)), flip))
+            .children(body)
     }
 }
