@@ -148,6 +148,10 @@ impl Open {
         self.full.width.max(self.full.height)
     }
 
+    fn whole(&self) -> (usize, usize) {
+        (self.full.width, self.full.height)
+    }
+
     /// Như ảnh sẽ xuất.
     fn render_exact(&self, params: &Params) -> RgbImage {
         if params.crop.is_none() && params.noise == 0.0 {
@@ -164,7 +168,10 @@ impl Open {
                 photo
             })
         };
-        develop::render(&Ready { photo: Cow::Borrowed(&photo), long: self.long(), scale: 1.0 }, params)
+        develop::render(
+            &Ready { photo: Cow::Borrowed(&photo), long: self.long(), whole: self.whole(), scale: 1.0 },
+            params,
+        )
     }
 
     /// Ảnh thu nhỏ của phần đã cắt, và cỡ của nó so với ảnh thật.
@@ -190,7 +197,7 @@ impl Open {
             None => (&self.draft, self.draft.width as f32 / self.full.width as f32),
         };
         let long = (self.long() as f32 * scale).round() as usize;
-        let ready = |photo| Ready { photo: Cow::Borrowed(photo), long, scale };
+        let ready = |photo| Ready { photo: Cow::Borrowed(photo), long, whole: self.whole(), scale };
         if params.noise == 0.0 {
             return develop::render(&ready(cut), params);
         }

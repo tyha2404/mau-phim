@@ -25,7 +25,8 @@ pub enum Fold {
     Curve,
     Detail,
     Light,
-    /// Nằm ngoài "Nâng cao".
+    /// Hai nhóm này nằm ngoài "Nâng cao".
+    Areas,
     Looks,
 }
 
@@ -177,7 +178,7 @@ impl Workspace {
                         })
                         .collect(),
                     Fold::Light => self.render_light(cx),
-                    Fold::Looks => Vec::new(),
+                    Fold::Areas | Fold::Looks => Vec::new(),
                 };
                 groups.push(
                     div()

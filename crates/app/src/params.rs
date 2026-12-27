@@ -19,6 +19,8 @@ pub enum Slider {
     Vignette,
     /// Một trong tám màu, và một trong ba thanh của màu đó: đổi màu, độ đậm, độ sáng.
     Mix(u8, u8),
+    /// Một vùng của ảnh, và một trong ba thanh của vùng: sáng, ấm lạnh, độ đậm.
+    Area(u8, u8),
     /// Làm thẳng, chỉ có trong chế độ cắt.
     Angle,
 }
@@ -52,6 +54,9 @@ impl Slider {
             Self::Mix(_, 0) => "hue",
             Self::Mix(_, 1) => "depth",
             Self::Mix(..) => "light",
+            Self::Area(_, 0) => "area-exposure",
+            Self::Area(_, 1) => "area-temperature",
+            Self::Area(..) => "area-saturation",
             Self::Angle => "angle",
         }
     }
@@ -74,6 +79,9 @@ impl Slider {
             Self::Mix(_, 0) => tr("Đổi màu", "Shift colour"),
             Self::Mix(_, 1) => tr("Độ đậm", "Intensity"),
             Self::Mix(..) => tr("Độ sáng", "Lightness"),
+            Self::Area(_, 0) => Self::Exposure.name(),
+            Self::Area(_, 1) => Self::Temperature.name(),
+            Self::Area(..) => Self::Saturation.name(),
             Self::Angle => tr("Làm thẳng", "Straighten"),
         }
     }
@@ -113,6 +121,11 @@ impl Slider {
                 tr("Phải thì màu này đậm hơn, trái thì nhạt đi.", "Right makes this colour richer, left paler.")
             }
             Self::Mix(..) => tr("Làm riêng màu này sáng lên hoặc tối đi.", "Makes only this colour lighter or darker."),
+            Self::Area(_, 0) => {
+                tr("Làm riêng vùng này sáng lên hoặc tối đi.", "Makes only this area lighter or darker.")
+            }
+            Self::Area(_, 1) => Self::Temperature.help(),
+            Self::Area(..) => Self::Saturation.help(),
             Self::Angle => tr("Kéo tới khi đường chân trời nằm ngang.", "Drag until the horizon is level."),
         }
     }
@@ -120,7 +133,7 @@ impl Slider {
     pub fn range(self) -> (f32, f32) {
         match self {
             Self::Strength | Self::Grain | Self::Noise | Self::Sharpness => (0.0, 100.0),
-            Self::Exposure => (-3.0, 3.0),
+            Self::Exposure | Self::Area(_, 0) => (-3.0, 3.0),
             Self::Angle => (-STEEPEST, STEEPEST),
             _ => (-100.0, 100.0),
         }
@@ -128,7 +141,7 @@ impl Slider {
 
     pub fn step(self) -> f32 {
         match self {
-            Self::Exposure => 0.05,
+            Self::Exposure | Self::Area(_, 0) => 0.05,
             Self::Angle => 0.1,
             _ => 1.0,
         }
@@ -154,6 +167,12 @@ impl Slider {
             Self::Clarity => params.clarity,
             Self::Vignette => params.vignette,
             Self::Mix(colour, part) => params.mixer[colour as usize][part as usize],
+            // Vùng vừa bị xoá thì như chưa chỉnh gì.
+            Self::Area(at, part) => params.areas.get(at as usize).map_or(0.0, |area| match part {
+                0 => area.exposure,
+                1 => area.temperature,
+                _ => area.saturation,
+            }),
             Self::Angle => params.crop.angle,
         }
     }
@@ -179,6 +198,12 @@ impl Slider {
             Self::Clarity => &mut params.clarity,
             Self::Vignette => &mut params.vignette,
             Self::Mix(colour, part) => &mut params.mixer[colour as usize][part as usize],
+            Self::Area(at, part) => match (params.areas.get_mut(at as usize), part) {
+                (None, _) => return,
+                (Some(area), 0) => &mut area.exposure,
+                (Some(area), 1) => &mut area.temperature,
+                (Some(area), _) => &mut area.saturation,
+            },
             Self::Angle => &mut params.crop.angle,
         } = value;
     }
@@ -186,7 +211,7 @@ impl Slider {
     /// Giá trị như người dùng đọc: dấu thập phân theo ngôn ngữ, dấu trừ thật, dấu + khi thanh có hai chiều.
     pub fn written(self, value: f32) -> String {
         let text = match self {
-            Self::Exposure => format!("{value:.2}"),
+            Self::Exposure | Self::Area(_, 0) => format!("{value:.2}"),
             Self::Angle => format!("{value:.1}°"),
             _ => format!("{:.0}", value.round()),
         };

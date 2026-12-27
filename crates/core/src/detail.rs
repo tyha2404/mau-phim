@@ -116,8 +116,8 @@ impl Base {
     /// Bản nhỏ có cạnh dài chừng này.
     const LONG: usize = 750;
 
-    /// `shown` cho độ sáng hiển thị của một điểm ảnh tuyến tính.
-    pub fn new(photo: &Photo, amount: f32, shown: impl Fn([f32; 3]) -> f32 + Sync) -> Self {
+    /// `shown` cho độ sáng hiển thị của một màu tuyến tính ở điểm (x, y).
+    pub fn new(photo: &Photo, amount: f32, shown: impl Fn(usize, usize, [f32; 3]) -> f32 + Sync) -> Self {
         let cell = (photo.width.max(photo.height) / Self::LONG).max(1);
         let (width, height) = (photo.width.div_ceil(cell), photo.height.div_ceil(cell));
         let light: Vec<f32> = (0..width * height)
@@ -131,7 +131,7 @@ impl Base {
                         (0..3).for_each(|c| sum[c] += pixel[c]);
                     }
                 }
-                shown(sum.map(|v| v / ((right - left) * (bottom - top)) as f32))
+                shown((left + right) / 2, (top + bottom) / 2, sum.map(|v| v / ((right - left) * (bottom - top)) as f32))
             })
             .collect();
         let radius = (width.max(height) / 55).max(2);

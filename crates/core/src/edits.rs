@@ -8,7 +8,12 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, Result, crop::Crop, curves::Curves};
+use crate::{
+    Error, Result,
+    areas::{self, Area},
+    crop::Crop,
+    curves::Curves,
+};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -39,6 +44,9 @@ pub struct Params {
     pub curves: Curves,
     #[serde(skip_serializing_if = "Crop::is_none")]
     pub crop: Crop,
+    /// Có từ bản chỉnh số 3.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub areas: Vec<Area>,
 }
 
 /// Mỗi màu trong `film::MIXED`: đổi sắc, độ đậm, độ sáng, đều −100..100.
@@ -72,6 +80,7 @@ impl Default for Params {
             mixer: Mixer::default(),
             curves: Curves::default(),
             crop: Crop::default(),
+            areas: Vec::new(),
         }
     }
 }
@@ -99,12 +108,13 @@ impl Params {
             mixer: self.mixer.map(|colour| colour.map(both)),
             curves: self.curves.in_range(),
             crop: self.crop.in_range(),
+            areas: areas::in_range(self.areas),
         }
     }
 
-    /// Kiểu chỉnh `look` trên ảnh này: khung cắt là của riêng từng ảnh nên giữ nguyên.
+    /// Kiểu chỉnh `look` trên ảnh này: khung cắt và các vùng là của riêng từng ảnh nên giữ nguyên.
     pub fn with_look(&self, look: &Params) -> Self {
-        Self { crop: self.crop, ..look.clone() }
+        Self { crop: self.crop, areas: self.areas.clone(), ..look.clone() }
     }
 
     /// Màu phim và chín thanh AI biết; phần còn lại giữ nguyên.
@@ -148,7 +158,7 @@ pub struct Edit {
     pub ai: Option<Suggestion>,
 }
 
-pub const VERSION: u32 = 2;
+pub const VERSION: u32 = 3;
 
 /// File không ghi số phiên bản là của app đầu tiên.
 fn version() -> u32 {
@@ -176,10 +186,15 @@ pub fn load(photo: &Path) -> Result<Option<Edit>> {
     Ok(edit.map(|edit| Edit { params: edit.params.in_range(), ..edit }))
 }
 
-fn uses_new(edit: &Edit) -> bool {
-    let new = |params: &Params| *params != Params::default().with_suggested(params);
+/// Số nhỏ nhất mà app biết số đó giữ được mọi thứ trong bản chỉnh.
+fn needed(edit: &Edit) -> u32 {
+    let of = |params: &Params| match params {
+        _ if !params.areas.is_empty() => 3,
+        _ if *params != Params::default().with_suggested(params) => 2,
+        _ => 1,
+    };
     let ai = edit.ai.iter().flat_map(|ai| std::iter::once(&ai.params).chain(&ai.before));
-    std::iter::once(&edit.params).chain(ai).any(new)
+    std::iter::once(&edit.params).chain(ai).map(of).max().unwrap_or(1)
 }
 
 /// Ghi file tạm rồi đổi tên, nên ghi hỏng giữa chừng vẫn còn bản cũ.
@@ -189,8 +204,7 @@ pub fn save(photo: &Path, edit: &Edit) -> Result<()> {
     }
     let file = file_for(photo);
     // App cũ từ chối file có số lớn hơn, nên chỉ dùng số mới khi có thứ mà nó sẽ làm mất.
-    let version = if uses_new(edit) { VERSION } else { 1 };
-    let edit = Edit { version, ..edit.clone() };
+    let edit = Edit { version: needed(edit), ..edit.clone() };
     let text = serde_json::to_vec_pretty(&edit).map_err(|e| Error::Other(e.to_string()))?;
     fs::create_dir_all(file.parent().unwrap_or(photo))?;
     let part = file.with_extension("json.part");

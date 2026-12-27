@@ -7,11 +7,10 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    Error, Result,
-    crop::Crop,
-    edits::{Params, VERSION},
-};
+use crate::{Error, Result, crop::Crop, edits::Params};
+
+/// Kiểu không mang vùng, nên không theo số mới của bản chỉnh.
+const VERSION: u32 = 2;
 
 pub const EXTENSION: &str = "mauphim";
 /// Tên dài hơn thì hàng nào cũng bị cắt chữ.
@@ -21,17 +20,16 @@ const LARGEST: u64 = 1 << 20;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Look {
-    /// Cùng cách đánh số với bản chỉnh của ảnh.
     version: u32,
     pub name: String,
     pub params: Params,
 }
 
 impl Look {
-    /// `None` khi tên không còn chữ nào. Khung cắt là của riêng ảnh nên không đi theo kiểu.
+    /// `None` khi tên không còn chữ nào. Khung cắt và các vùng là của riêng ảnh nên không đi theo kiểu.
     pub fn new(name: &str, params: &Params) -> Option<Self> {
         let name = tidy(name)?;
-        let params = Params { crop: Crop::default(), ..params.clone() }.in_range();
+        let params = Params { crop: Crop::default(), areas: Vec::new(), ..params.clone() }.in_range();
         Some(Self { version: VERSION, name, params })
     }
 }

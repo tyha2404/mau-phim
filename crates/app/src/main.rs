@@ -4,6 +4,9 @@ mod ai_marks;
 mod ai_panel;
 #[cfg(test)]
 mod ai_ui_tests;
+#[cfg(test)]
+mod areas_ui_tests;
+mod areas_view;
 mod assets;
 mod batch;
 #[cfg(test)]

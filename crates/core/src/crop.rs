@@ -125,6 +125,60 @@ impl Crop {
     }
 }
 
+/// Đổi qua lại giữa phần 0..1 của ảnh đã cắt và điểm trên ảnh gốc, đơn vị là cạnh dài của ảnh gốc.
+#[derive(Clone, Copy, Debug)]
+pub struct Map {
+    origin: [f32; 2],
+    across: [f32; 2],
+    down: [f32; 2],
+}
+
+impl Map {
+    /// `width` và `height` là cỡ của ảnh gốc, ở bất kỳ độ thu nhỏ nào.
+    pub fn new(crop: &Crop, width: usize, height: usize) -> Self {
+        let (w, h) = crop.frame(width, height);
+        let (w, h, width, height) = (w as f32, h as f32, width as f32, height as f32);
+        let (sin, cos) = crop.angle.to_radians().sin_cos();
+        // Cùng thứ tự với `cut`: nghiêng, xoay 90°, rồi lật.
+        let source = |across: f32, down: f32| {
+            let (dx, dy) = ((crop.x + crop.width * across - 0.5) * w, (crop.y + crop.height * down - 0.5) * h);
+            let (x, y) = (dx * cos + dy * sin + w / 2.0, dy * cos - dx * sin + h / 2.0);
+            let (x, y) = match crop.turns {
+                0 => (x, y),
+                1 => (y, height - x),
+                2 => (width - x, height - y),
+                _ => (width - y, x),
+            };
+            let long = width.max(height);
+            [if crop.flip { width - x } else { x } / long, y / long]
+        };
+        let origin = source(0.0, 0.0);
+        let from = |at: [f32; 2]| [at[0] - origin[0], at[1] - origin[1]];
+        Self { origin, across: from(source(1.0, 0.0)), down: from(source(0.0, 1.0)) }
+    }
+
+    pub fn source(&self, across: f32, down: f32) -> [f32; 2] {
+        [0, 1].map(|i| self.origin[i] + self.across[i] * across + self.down[i] * down)
+    }
+
+    /// Ngược của `source`.
+    pub fn shown(&self, at: [f32; 2]) -> [f32; 2] {
+        let (x, y) = (at[0] - self.origin[0], at[1] - self.origin[1]);
+        let (a, d) = (self.across, self.down);
+        let size = a[0] * d[1] - a[1] * d[0];
+        [(x * d[1] - y * d[0]) / size, (y * a[0] - x * a[1]) / size]
+    }
+
+    /// Bề rộng của ảnh đã cắt, theo cạnh dài của ảnh gốc.
+    pub fn width(&self) -> f32 {
+        self.across[0].hypot(self.across[1])
+    }
+
+    pub fn height(&self) -> f32 {
+        self.down[0].hypot(self.down[1])
+    }
+}
+
 /// Phần ảnh trong khung. Chỗ nằm ngoài ảnh gốc thì đen.
 pub fn cut(photo: &Photo, crop: &Crop) -> Photo {
     let (frame_w, frame_h) = crop.frame(photo.width, photo.height);
@@ -288,5 +342,29 @@ mod tests {
             (0..made.height).max_by(|a, b| made.pixels[a * 200 + x][0].total_cmp(&made.pixels[b * 200 + x][0])).unwrap()
         };
         assert!(row(150) > row(50) + 10, "{} {}", row(150), row(50));
+    }
+
+    #[test]
+    fn map_agrees_with_the_cut() {
+        // Mỗi điểm ảnh mang chỗ của chính nó.
+        let (width, height) = (300, 200);
+        let pixels = (0..width * height)
+            .map(|i| [((i % width) as f32 + 0.5) / 300.0, ((i / width) as f32 + 0.5) / 300.0, 0.0])
+            .collect();
+        let photo = Photo { width, height, pixels, gain: 1.0 };
+        for (turns, flip, angle) in
+            (0..4).flat_map(|t| [(t, false, 0.0), (t, true, 0.0), (t, false, 8.0), (t, true, -8.0)])
+        {
+            let crop = Crop { x: 0.3, y: 0.25, width: 0.4, height: 0.5, turns, flip, angle };
+            let (map, part) = (Map::new(&crop, width, height), cut(&photo, &crop));
+            for (x, y) in [(5, 5), (part.width - 6, 9), (7, part.height - 8), (part.width / 2, part.height / 2)] {
+                let at = [(x as f32 + 0.5) / part.width as f32, (y as f32 + 0.5) / part.height as f32];
+                let (found, wanted) = (map.source(at[0], at[1]), part.pixels[y * part.width + x]);
+                let near = |a: f32, b: f32| (a - b).abs() < 0.006;
+                assert!(near(found[0], wanted[0]) && near(found[1], wanted[1]), "{crop:?}: {found:?} {wanted:?}");
+                let back = map.shown(found);
+                assert!(near(back[0], at[0]) && near(back[1], at[1]), "{back:?} {at:?}");
+            }
+        }
     }
 }

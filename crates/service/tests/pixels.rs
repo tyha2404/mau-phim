@@ -7,7 +7,8 @@ use std::{
 
 use image::RgbImage;
 use mau_phim_core::{
-    crop::Crop,
+    areas::{Area, Shape},
+    crop::{Crop, Map},
     curves::Curves,
     develop,
     edits::{Edit, Mixer, Params},
@@ -195,4 +196,33 @@ fn glance_shows_the_edit() {
     let broken = dir.path().join("hỏng.jpg");
     fs::write(&broken, "không phải ảnh").unwrap();
     assert!(service.glance(&broken, None).is_err());
+}
+
+#[test]
+fn areas_match_the_export() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = copy(&dir, "m3.jpg", "IMG_1.JPG");
+    let service = Service::default();
+    let round = Shape::Round { centre: [0.35, 0.45], radius: 0.1, outside: false };
+    let fade = Shape::Fade { from: [0.0, 0.0], to: [0.1, 0.3] };
+    let area = |shape, exposure| Area { shape, exposure, temperature: 40.0, saturation: 30.0 };
+    let crop = Crop { x: 0.2, y: 0.1, width: 0.6, height: 0.7, angle: 5.0, turns: 1, flip: true };
+    let plain = Params { crop, film: "velvia".into(), clarity: 30.0, ..Params::default() };
+    let params = Params { areas: vec![area(round, 1.0), area(fade, -1.0)], ..plain.clone() };
+    let file = exported(&service, &path, &params, &dir.path().join("out"));
+    let exact = service.pixels(&path, &params, Detail::Preview).unwrap();
+    let draft = service.pixels(&path, &params, Detail::Draft).unwrap();
+    assert!(apart(&exact, &develop::shrink(&file, 1600)) < 1.5);
+    assert!(apart(&draft, &develop::shrink(&file, draft.width().max(draft.height()))) < 3.0);
+
+    // Vùng nằm trên cảnh: tâm vòng ở đúng điểm đó của ảnh gốc, dù ảnh đã xoay và lật.
+    let before = service.pixels(&path, &plain, Detail::Preview).unwrap();
+    let at = Map::new(&crop, 6000, 4000).shown([0.35, 0.45]);
+    assert!(at.iter().all(|v| (0.1..0.9).contains(v)) && (at[0] - 0.5).hypot(at[1] - 0.5) > 0.2, "{at:?}");
+    let spot = |image: &RgbImage| {
+        let (x, y) = ((at[0] * image.width() as f32) as u32, (at[1] * image.height() as f32) as u32);
+        let part = image::imageops::crop_imm(image, x - 20, y - 20, 40, 40).to_image();
+        part.pixels().map(|p| p.0[1] as f32).sum::<f32>() / 1600.0
+    };
+    assert!(spot(&exact) > spot(&before) + 15.0, "{} {}", spot(&exact), spot(&before));
 }

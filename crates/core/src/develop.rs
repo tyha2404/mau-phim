@@ -6,7 +6,10 @@ use image::{ImageEncoder, RgbImage, codecs::jpeg::JpegEncoder};
 use rayon::prelude::*;
 
 use crate::{
-    Error, Result, crop, curves,
+    Error, Result,
+    areas::Local,
+    crop::{self, Map},
+    curves,
     detail::{self, Base, Sharpen},
     edits::{Mixer, Params},
     film,
@@ -21,15 +24,17 @@ pub struct Ready<'a> {
     pub photo: Cow<'a, Photo>,
     /// Cạnh dài của ảnh chưa cắt, để hạt phim không to ra khi cắt.
     pub long: usize,
+    /// Cỡ của ảnh chưa cắt, ở độ thu nhỏ nào cũng được.
+    pub whole: (usize, usize),
     /// Cỡ đang xử lý so với cỡ thật của ảnh, 0..1.
     pub scale: f32,
 }
 
 pub fn prepare<'a>(photo: &'a Photo, params: &Params, scale: f32) -> Ready<'a> {
-    let long = photo.width.max(photo.height);
+    let (long, whole) = (photo.width.max(photo.height), (photo.width, photo.height));
     let cut = if params.crop.is_none() { Cow::Borrowed(photo) } else { Cow::Owned(crop::cut(photo, &params.crop)) };
     let photo = if params.noise > 0.0 { Cow::Owned(detail::clean(&cut, params.noise, scale)) } else { cut };
-    Ready { photo, long, scale }
+    Ready { photo, long, whole, scale }
 }
 
 pub fn develop(photo: &Photo, params: &Params) -> RgbImage {
@@ -40,7 +45,7 @@ pub fn develop(photo: &Photo, params: &Params) -> RgbImage {
 pub fn render(ready: &Ready, params: &Params) -> RgbImage {
     let photo = ready.photo.as_ref();
     let (width, height) = (photo.width, photo.height);
-    let gains = white_balance(params).map(|k| photo.gain * params.exposure.exp2() * k);
+    let gains = light_gains(params.temperature, params.tint).map(|k| photo.gain * params.exposure.exp2() * k);
     let curves = &params.curves;
     let own = [&curves.red, &curves.green, &curves.blue];
     let tones = [0, 1, 2].map(|c| {
@@ -60,11 +65,20 @@ pub fn render(ready: &Ready, params: &Params) -> RgbImage {
             film::saturate(filmed, params.saturation / 100.0)
         })
     });
-    let toned = |pixel: &[f32; 3]| {
+    let map = Map::new(&params.crop, ready.whole.0, ready.whole.1);
+    let toned = |x: usize, y: usize, pixel: [f32; 3]| {
+        let local = if params.areas.is_empty() {
+            None
+        } else {
+            let at = map.source((x as f32 + 0.5) / width as f32, (y as f32 + 0.5) / height as f32);
+            Local::at(&params.areas, at)
+        };
+        let pixel = local.map_or(pixel, |local| local.light(pixel));
         let colour = [0, 1, 2].map(|c| tones[c].at(pixel[c]));
-        look.as_ref().map_or(colour, |look| look.at(colour))
+        let colour = look.as_ref().map_or(colour, |look| look.at(colour));
+        local.map_or(colour, |local| local.colour(colour))
     };
-    let base = (params.clarity != 0.0).then(|| Base::new(photo, params.clarity, |p| luma(toned(&p))));
+    let base = (params.clarity != 0.0).then(|| Base::new(photo, params.clarity, |x, y, p| luma(toned(x, y, p))));
     let sharpen = (params.sharpness > 0.0).then(|| Sharpen::new(params.sharpness, ready.scale));
     let vignette = (params.vignette != 0.0).then(|| Vignette::new(photo, params.vignette));
     let grain = (params.grain > 0.0).then(|| Grain::new(ready.long, params.grain));
@@ -76,7 +90,11 @@ pub fn render(ready: &Ready, params: &Params) -> RgbImage {
         let rows = out.len() / (width * 3);
         // Làm nét cần thêm vài hàng ở trên và dưới.
         let (top, bottom) = (first.saturating_sub(margin), (first + rows + margin).min(height));
-        let colours: Vec<_> = photo.pixels[top * width..bottom * width].iter().map(&toned).collect();
+        let colours: Vec<_> = photo.pixels[top * width..bottom * width]
+            .iter()
+            .enumerate()
+            .map(|(i, pixel)| toned(i % width, top + i / width, *pixel))
+            .collect();
         let shifts = sharpen.as_ref().map(|sharpen| {
             let light: Vec<_> = colours.iter().map(|p| luma(*p)).collect();
             sharpen.shifts(&light, width)
@@ -130,8 +148,8 @@ impl Vignette {
 }
 
 /// Hệ số cho đỏ, lục, lam: đổi màu ánh sáng mà không đổi độ sáng chung.
-fn white_balance(params: &Params) -> [f32; 3] {
-    let (warm, pink) = (params.temperature / 100.0, params.tint / 100.0);
+pub(crate) fn light_gains(temperature: f32, tint: f32) -> [f32; 3] {
+    let (warm, pink) = (temperature / 100.0, tint / 100.0);
     let k = [0.45 * warm + 0.14 * pink, -0.32 * pink, -0.6 * warm + 0.14 * pink].map(f32::exp2);
     let light = luma(k);
     k.map(|v| v / light)

@@ -180,19 +180,24 @@ impl Workspace {
         let (centre, shown) = (self.zoom.centre, self.zoom.shown.clone());
         let zoomed = centre.is_some();
         let marks = self.marks_over();
+        let area = self.area_overlay();
         let draw = canvas(
             move |view, window, _| {
                 let image = place(view, photo, preview, window.scale_factor(), centre);
                 shown.set(Some(Shown { image, view, zoomed }));
                 let grips = cropping.map(|crop| (crop, cursors(crop, image, view, window)));
-                (image, grips)
+                let area = area.map(|area| (area, area.cursors(image, window)));
+                (image, grips, area)
             },
-            move |view, (image, grips), window, _| {
+            move |view, (image, grips, area), window, _| {
                 if let Err(error) = window.paint_image(view, image, Default::default(), picture, 0, false) {
                     eprintln!("mau-phim: paint: {error}");
                 }
                 if let Some(marks) = marks {
                     window.paint_image(view, image, Default::default(), marks, 0, false).ok();
+                }
+                if let Some((area, hitboxes)) = area {
+                    area.paint(image, &hitboxes, window);
                 }
                 if let Some((crop, grips)) = grips {
                     paint_frame(crop, image, &grips, window);
@@ -211,6 +216,12 @@ impl Workspace {
                 this.on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, event: &gpui_kit::MouseDownEvent, _, cx| this.grab_crop(event.position, cx)),
+                )
+            })
+            .when(area.is_some(), |this| {
+                this.on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, event: &gpui_kit::MouseDownEvent, _, _| this.grab_area(event.position)),
                 )
             })
             .on_click(cx.listener(|this, event: &gpui_kit::ClickEvent, _, cx| {
@@ -237,7 +248,7 @@ impl Workspace {
 
     /// Chuột đi khi đang giữ ảnh; nghe ở cả cửa sổ để kéo ra ngoài khung vẫn theo.
     pub fn drag_photo(&mut self, event: &gpui_kit::MouseMoveEvent, scale: f32, cx: &mut Context<Self>) {
-        if self.drag_crop(event, cx) {
+        if self.drag_crop(event, cx) || self.drag_area(event, cx) {
             return;
         }
         let Some(grip) = self.zoom.grip else { return };
@@ -250,6 +261,7 @@ impl Workspace {
 
     pub fn release_photo(&mut self, cx: &mut Context<Self>) {
         self.drop_crop_grip(cx);
+        self.area_grip = None;
         if self.zoom.grip.take().is_some() {
             cx.notify();
         }

@@ -26,6 +26,7 @@ use mau_phim_service::{Detail, Entry, Failure, Opened, Service};
 
 use crate::{
     ai_panel::AiPanel,
+    areas_view::AreaGrip,
     commands::*,
     controls::{Look, button},
     crop_view::Cropping,
@@ -122,6 +123,9 @@ pub struct Workspace {
     /// Màu đang chọn trong nhóm "Từng màu".
     pub(crate) mixing: u8,
     pub(crate) curve: CurveState,
+    /// Vùng đang chọn trong nhóm "Từng vùng", và lần kéo đang dở.
+    pub(crate) area: usize,
+    pub(crate) area_grip: Option<AreaGrip>,
     /// Tô dấu chỗ mất chi tiết lên ảnh.
     pub(crate) marking: bool,
     pub(crate) light: Option<Light>,
@@ -306,6 +310,8 @@ impl Workspace {
             unfolded: Vec::new(),
             mixing: 0,
             curve: CurveState::default(),
+            area: 0,
+            area_grip: None,
             marking: false,
             light: None,
             dragging: None,
@@ -495,6 +501,8 @@ impl Workspace {
         self.dragging = None;
         self.moving = None;
         self.curve.forget();
+        self.area = 0;
+        self.area_grip = None;
         self.stop_glide();
         self.leave_zoom(cx);
         self.save_now(cx);
@@ -1115,6 +1123,7 @@ impl Workspace {
                             .child(div().mt_1().text_color(colour(QUIET)).child(description)),
                     )
                     .child(self.render_sliders(cx))
+                    .child(self.render_areas(cx))
                     .child(self.render_looks(cx))
                     .children(details),
             )
