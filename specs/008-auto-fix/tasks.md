@@ -27,4 +27,4 @@ description: "Test-driven task list for a feature"
 
 ## Phase 3: Finish
 
-- [ ] T008 Đo SC-001, xem kết quả trên nhiều ảnh và app thật, cập nhật DESIGN.md, README, CHANGELOG, chạy cổng kiểm tra
+- [X] T008 Đo SC-001, xem kết quả trên nhiều ảnh và app thật, cập nhật DESIGN.md, README, CHANGELOG, chạy cổng kiểm tra

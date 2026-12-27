@@ -119,4 +119,8 @@ fn speed() {
             });
         });
     }
+
+    service.pixels(path, &Params::default(), Detail::Draft).unwrap();
+    timed("Tự chỉnh", 20, |_| service.auto_tone(path, &Crop::default()).unwrap());
+    timed("Tự làm thẳng", 20, |_| service.auto_level(path, &Crop::default()).unwrap());
 }

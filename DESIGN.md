@@ -256,6 +256,10 @@ Nền Well, bo 4px, lưới Raised. Đường của kênh nào mang màu kênh �
 ### Chế độ cắt
 Bảng bên phải đổi hẳn sang việc cắt, khay phim ẩn đi. Khung trắng 1px, lưới ba phần, bốn góc Wax dày 4px là chỗ nắm; phần sẽ bị cắt tối đi 72%. Hai lệnh cuối bảng: Bỏ và Xong.
 
+### Tự chỉnh
+- Đứng cạnh nút AI, kiểu nút thường: màu vàng chỉ dành cho AI, lựa chọn và việc chính. Kết quả hiện trên chính các thanh kéo.
+- Ảnh đã cân, hoặc không có đường nào để làm thẳng theo, thì nói ra thay vì im lặng.
+
 ### Cách xuất
 - Nhóm gập ở cuối bảng, dòng tiêu đề ghi cỡ đang chọn. Cỡ gọi theo việc sẽ làm ("Đăng mạng"), câu dưới mới nói số điểm ảnh.
 - Nút xuất ghi thêm việc đó khi không phải cỡ đầy đủ, để không ai vô ý xuất ảnh nhỏ.

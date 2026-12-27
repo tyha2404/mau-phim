@@ -11,9 +11,9 @@ App không bao giờ sửa ảnh gốc. Bản chỉnh nằm trong thư mục ẩ
 ## Dùng
 
 1. Bấm **Chọn thư mục ảnh**.
-2. Bấm một màu phim dưới ảnh, hoặc ghi ý muốn rồi bấm **AI chỉnh ảnh**.
-3. Kéo lại các thanh nếu cần, hoặc bấm **Cắt**. Các phần sâu hơn nằm trong **Nâng cao**. App tự lưu.
-4. Bấm **Xuất ảnh**. Muốn làm cả bộ thì bấm **Chọn nhiều ảnh**.
+2. Bấm một màu phim dưới ảnh, bấm **Tự chỉnh** để cân sáng và màu ngay trên máy, hoặc ghi ý muốn rồi bấm **AI chỉnh ảnh**.
+3. Kéo lại các thanh nếu cần, hoặc bấm **Cắt** (có nút **Tự làm thẳng**). **Từng vùng** chỉ đổi một phần ảnh, như bầu trời hay khuôn mặt. Các phần sâu hơn nằm trong **Nâng cao**. App tự lưu.
+4. Bấm **Xuất ảnh**. **Cách xuất** cho chọn cỡ để đăng mạng hay gửi nhanh. Muốn làm cả bộ thì bấm **Chọn nhiều ảnh**.
 
 | Phím | Việc |
 |---|---|
@@ -29,6 +29,7 @@ App không bao giờ sửa ảnh gốc. Bản chỉnh nằm trong thư mục ẩ
 | ⌘Z, ⇧⌘Z, ⌘⌫ | Hoàn tác, làm lại, đặt lại ảnh |
 | ⌘C, ⌘V | Chép kiểu chỉnh sang ảnh khác |
 | dấu cách, ⌘-bấm, ⇧-bấm, ⌘A, Esc | Chọn nhiều ảnh, thôi chọn |
+| A | Tự chỉnh sáng và màu |
 | ⌘↩ | AI chỉnh ảnh |
 | ⌘E | Xuất ảnh |
 | ⌘O | Mở thư mục ảnh |

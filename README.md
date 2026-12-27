@@ -16,9 +16,13 @@
 - **Opens** Canon RAW (`.CR2`) and JPEG photos, a folder at a time.
 - **Nine film-inspired looks**, each previewed on your own photo, with an adjustable strength and film grain.
 - **AI that does not repaint your photo.** It only suggests a look and slider values. Every slider it moved shows where it came from, and one step undoes it.
+- **One-button fixes** that run on your Mac without AI: balance light and colour, or level a tilted horizon.
 - **Crop, rotate and straighten**, with common frame shapes. The cropped part is never thrown away.
 - **Sliders** for exposure, white balance, contrast, highlights, shadows, saturation and grain.
 - **More when you want it**, folded away until then: eight single colours, tone curves, noise reduction, sharpness, clarity, vignette and a histogram that explains itself.
+- **Parts of a photo**: a richer sky, a brighter face or darker surroundings, then drag the area where you want it.
+- **Picking the good ones**: keep, reject, filter, and compare two photos side by side.
+- **Export for a purpose**: full size, for posting or for sending, with or without the shooting information.
 - **Your own looks**, saved, reused and shared as small files.
 - **Non-destructive.** Your files are never changed. Edits live in a hidden `.mauphim` folder next to the photos, so they travel with them.
 - **Whole sets.** Copy a look to many photos, undo it in one step, export them together.
@@ -53,6 +57,7 @@ Move the app to `/Applications`, so that macOS can show its notifications.
 | ⌘Z, ⇧⌘Z, ⌘⌫ | Undo, redo, reset |
 | ⌘C, ⌘V | Copy a look to other photos |
 | Space, ⌘A, Esc | Select photos, stop selecting |
+| A | Balance light and colour |
 | ⌘↩ | Ask AI |
 | ⌘E | Export |
 | ⌘/ | All shortcuts |
