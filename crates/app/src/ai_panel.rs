@@ -1,7 +1,7 @@
 //! Bảng AI, hộp đồng ý và chuyển động thanh.
 
 use std::{
-    path::PathBuf,
+    path::{Path, PathBuf},
     time::{Duration, Instant},
 };
 
@@ -15,10 +15,12 @@ use gpui_kit::{
     px,
 };
 use mau_phim_core::edits::{Params, Suggestion};
+use mau_phim_service::Failure;
 
 use crate::{
     commands::{AskAi, tip},
     controls::{Look, button, link},
+    notices::{Act, Ended, Kind, Notice},
     params::{Slider, is_edited},
     theme::*,
     workspace::{Workspace, file_name, short, stem, work_apart},
@@ -26,13 +28,6 @@ use crate::{
 
 const LONGEST_WISH: usize = 300;
 const GLIDE: Duration = Duration::from_millis(500);
-
-struct Trouble {
-    /// Ảnh gây ra lỗi; `None` khi lỗi không thuộc về ảnh nào.
-    path: Option<PathBuf>,
-    kind: &'static str,
-    text: String,
-}
 
 /// Thanh đang chạy từ chỗ cũ tới chỗ AI đặt.
 struct Glide {
@@ -45,7 +40,6 @@ pub struct AiPanel {
     reference: Option<PathBuf>,
     /// Ảnh AI đang chỉnh. Mỗi lúc một ảnh.
     asking: Option<PathBuf>,
-    trouble: Option<Trouble>,
     consenting: bool,
     dialog: FocusHandle,
     copied: bool,
@@ -73,7 +67,6 @@ impl AiPanel {
             wish,
             reference: None,
             asking: None,
-            trouble: None,
             consenting: false,
             dialog: cx.focus_handle(),
             copied: false,
@@ -126,10 +119,10 @@ impl Workspace {
         cx.notify();
     }
 
-    fn send_to_ai(&mut self, cx: &mut Context<Self>) {
+    pub fn send_to_ai(&mut self, cx: &mut Context<Self>) {
         let Some(path) = self.current.clone() else { return };
         self.ai.asking = Some(path.clone());
-        self.ai.trouble = None;
+        self.notices.dismiss("ai");
         self.ai.copied = false;
         cx.notify();
         let wish: String = self.ai.wish.read(cx).value().chars().take(LONGEST_WISH).collect();
@@ -140,9 +133,13 @@ impl Workspace {
             this.update(cx, |this, cx| {
                 this.ai.asking = None;
                 match answer {
-                    Ok(suggestion) => this.take_suggestion(path, suggestion, cx),
+                    Ok(suggestion) => {
+                        this.tell_outside(Ended::Ai { done: true }, cx);
+                        this.take_suggestion(path, suggestion, cx);
+                    }
                     Err(error) => {
-                        this.ai.trouble = Some(Trouble { path: Some(path), kind: error.kind, text: error.message })
+                        this.tell_outside(Ended::Ai { done: false }, cx);
+                        this.tell_ai_trouble(&path, error, cx);
                     }
                 }
                 cx.notify();
@@ -158,6 +155,9 @@ impl Workspace {
         self.asked.insert(path.clone(), Suggestion { before: Some(before.clone()), ..suggestion });
         if self.current.as_ref() == Some(&path) {
             self.start_glide(before, cx);
+        } else {
+            let text = format!("AI đã chỉnh xong {}.", short(&path));
+            self.tell(Notice::new("ai", Kind::Done, text).act(Act::OpenPhoto(path.clone())), cx);
         }
         // Thêm một bước kể cả khi trùng thông số cũ, để hoàn tác luôn bỏ đúng đề xuất này.
         self.edit_photo(&path, cx, false, |history| {
@@ -219,12 +219,36 @@ impl Workspace {
             && self.current.as_ref().and_then(|path| self.edits.get(path)).is_some_and(|history| history.can_undo())
     }
 
-    fn trouble_text(&self) -> Option<SharedString> {
-        let trouble = self.ai.trouble.as_ref()?;
-        Some(match &trouble.path {
-            Some(path) if self.current.as_ref() != Some(path) => format!("{}: {}", short(path), trouble.text).into(),
-            _ => trouble.text.clone().into(),
-        })
+    fn tell_ai_trouble(&mut self, path: &Path, error: Failure, cx: &mut Context<Self>) {
+        let command = command_for(error.kind);
+        // Lỗi cài đặt hay đăng nhập không phải của riêng ảnh nào.
+        let text = if command.is_some() { error.message } else { format!("{}: {}", short(path), error.message) };
+        let mut notice = Notice::new("ai", Kind::Error, text).act(Act::RetryAi);
+        notice.command = command;
+        self.tell(notice, cx);
+    }
+
+    /// Lệnh cần chạy trong Terminal, kèm nút chép.
+    pub fn render_command(&self, command: &'static str, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .rounded(px(6.))
+            .bg(colour(PANEL))
+            .pl_3()
+            .pr_2()
+            .py_1()
+            .child(div().flex_1().min_w_0().font_family("Menlo").text_xs().child(command))
+            .child(link(
+                "copy-command",
+                if self.ai.copied { "Đã chép" } else { "Sao chép" },
+                cx.listener(move |this, _, _, cx| {
+                    cx.write_to_clipboard(ClipboardItem::new_string(command.into()));
+                    this.ai.copied = true;
+                    cx.notify();
+                }),
+            ))
     }
 
     pub fn choose_reference(&mut self, cx: &mut Context<Self>) {
@@ -266,10 +290,7 @@ impl Workspace {
             )
             .into_any_element(),
         };
-        let trouble = self.trouble_text();
-        let command = self.ai.trouble.as_ref().and_then(|trouble| command_for(trouble.kind));
-        let reason = self.shown_reason().filter(|_| trouble.is_none());
-        let copied = self.ai.copied;
+        let reason = self.shown_reason();
         div()
             .flex()
             .flex_col()
@@ -294,30 +315,6 @@ impl Workspace {
                 Some(tip(&AskAi)),
                 cx.listener(|this, _, window, cx| this.ask_ai(window, cx)),
             ))
-            .children(trouble.map(|text| {
-                div().id("ai-error").role(Role::Alert).aria_label(text.clone()).text_color(colour(ALARM)).child(text)
-            }))
-            .children(command.map(|command| {
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .rounded(px(6.))
-                    .bg(colour(WELL))
-                    .pl_3()
-                    .pr_2()
-                    .py_1()
-                    .child(div().flex_1().min_w_0().font_family("Menlo").text_xs().child(command))
-                    .child(link(
-                        "copy-command",
-                        if copied { "Đã chép" } else { "Sao chép" },
-                        cx.listener(move |this, _, _, cx| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(command.into()));
-                            this.ai.copied = true;
-                            cx.notify();
-                        }),
-                    ))
-            }))
             .children(reason.map(|text| div().child(text)))
             .when(self.can_undo_ai(), |this| {
                 this.child(link("undo-ai", "Hoàn tác đề xuất", cx.listener(|this, _, _, cx| this.undo_one(cx))))
@@ -391,7 +388,7 @@ impl Workspace {
         self.shown_reason()
     }
     pub fn ai_problem(&self) -> Option<SharedString> {
-        self.trouble_text()
+        self.notice("ai").filter(|notice| notice.kind == Kind::Error).map(|notice| notice.text.clone())
     }
     pub fn wish(&self) -> Entity<TextareaState> {
         self.ai.wish.clone()

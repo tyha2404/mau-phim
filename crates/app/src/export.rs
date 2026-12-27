@@ -2,15 +2,15 @@
 
 use std::{path::PathBuf, time::Duration};
 
-use gpui_kit::{AnyElement, Context, FontWeight, IntoElement as _, div, prelude::*};
+use gpui_kit::{AnyElement, Context, IntoElement as _};
 use mau_phim_service::{Item, Job};
 
 use crate::{
     batch::list_of,
     commands::{self, tip},
     controls::{Look, button},
-    notices::Kind,
-    workspace::{Workspace, file_name},
+    notices::{Act, Ended, Kind, Notice},
+    workspace::{Workspace, short_file},
 };
 
 pub struct Exporting {
@@ -36,7 +36,7 @@ impl Workspace {
         self.ask_path("Chọn nơi lưu ảnh", true, cx, |this, folder, cx| this.export_to(paths, folder, cx));
     }
 
-    fn export_to(&mut self, paths: Vec<PathBuf>, folder: PathBuf, cx: &mut Context<Self>) {
+    pub fn export_to(&mut self, paths: Vec<PathBuf>, folder: PathBuf, cx: &mut Context<Self>) {
         // Hai hộp thoại mở liên tiếp cũng chỉ xuất một lần.
         if self.exporting.is_some() {
             return;
@@ -46,10 +46,9 @@ impl Workspace {
         let items: Vec<_> = paths.into_iter().map(|path| Item { params: params(&path), path }).collect();
         let total = items.len();
         let service = self.service.clone();
-        let job = service.export(items, folder);
+        let job = service.export(items, folder.clone());
         self.exporting = Some(Exporting { job, done: 0, total, stopping: false });
-        self.notices.dismiss("export");
-        cx.notify();
+        self.show_progress(cx);
         cx.spawn(async move |this, cx| {
             let result = loop {
                 match service.export_status(job) {
@@ -57,7 +56,7 @@ impl Workspace {
                         let shown = this.update(cx, |this, cx| {
                             if let Some(exporting) = &mut this.exporting {
                                 exporting.done = status.done;
-                                cx.notify();
+                                this.show_progress(cx);
                             }
                         });
                         if shown.is_err() {
@@ -71,7 +70,7 @@ impl Workspace {
             this.update(cx, |this, cx| {
                 this.exporting = None;
                 match result {
-                    Ok(job) => this.tell_export(job, total, cx),
+                    Ok(job) => this.tell_export(job, total, folder, cx),
                     Err(error) => this.say("export", Kind::Error, error.message, cx),
                 }
             })
@@ -80,54 +79,69 @@ impl Workspace {
         .detach();
     }
 
-    fn tell_export(&mut self, job: Job, total: usize, cx: &mut Context<Self>) {
+    fn show_progress(&mut self, cx: &mut Context<Self>) {
+        let Some(Exporting { done, total, stopping, .. }) = self.exporting else { return };
+        let text = if stopping {
+            "Đang dừng, chờ xong ảnh này…".to_string()
+        } else {
+            format!("Đang xuất {}/{total}", (done + 1).min(total))
+        };
+        let mut notice = Notice::new("export", Kind::Running, text);
+        notice.progress = Some(done as f32 / total as f32);
+        if !stopping {
+            notice = notice.act(Act::StopExport);
+        }
+        self.tell(notice, cx);
+    }
+
+    fn tell_export(&mut self, job: Job, total: usize, folder: PathBuf, cx: &mut Context<Self>) {
+        // Chỗ cũ không ghi được thì xuất lại vào đó cũng vô ích.
+        let blocked = job.errors.iter().any(|failed| ["read_only", "disk_full"].contains(&failed.error.kind));
         let failed: Vec<_> = job.errors.into_iter().map(|failed| (failed.path, failed.error.message)).collect();
         let made = match job.files.as_slice() {
-            [file] if total == 1 => Some(format!("Đã xuất {}", file_name(file))),
+            [file] if total == 1 => Some(format!("Đã xuất {}", short_file(file))),
             files if job.stopped => Some(format!("Đã dừng, xuất được {} ảnh.", files.len())),
             [] => None,
             files => Some(format!("Đã xuất {} ảnh.", files.len())),
         };
         let kind = if failed.is_empty() { Kind::Done } else { Kind::Error };
         let text: Vec<_> = made.into_iter().chain(list_of("Không xuất được", &failed)).collect();
-        self.say("export", kind, text.join(" "), cx);
+        let mut notice = Notice::new("export", kind, text.join(" "));
+        if !failed.is_empty() {
+            let paths = failed.iter().map(|(path, _)| path.clone()).collect();
+            notice = notice.act(Act::RetryExport { paths, folder: (!blocked).then_some(folder) });
+        }
+        if let Some(file) = job.files.last() {
+            notice = notice.act(Act::Reveal(file.clone()));
+        }
+        self.tell(notice, cx);
+        self.tell_outside(Ended::Export { made: job.files.len(), failed: failed.len() }, cx);
     }
 
-    fn stop_export(&mut self, cx: &mut Context<Self>) {
+    pub fn stop_export(&mut self, cx: &mut Context<Self>) {
         let Some(exporting) = &mut self.exporting else { return };
         exporting.stopping = true;
-        if let Err(error) = self.service.export_cancel(exporting.job) {
-            self.say("export", Kind::Error, error.message, cx);
+        match self.service.export_cancel(exporting.job) {
+            Ok(()) => self.show_progress(cx),
+            Err(error) => self.say("export", Kind::Error, error.message, cx),
         }
-        cx.notify();
     }
 
-    /// Nút xuất; khi đang xuất thì là tiến độ và nút dừng.
     pub fn render_export(&self, main: bool, cx: &mut Context<Self>) -> AnyElement {
-        let Some(Exporting { done, total, stopping, .. }) = &self.exporting else {
-            let count = self.picked.as_ref().map(|picked| picked.len());
-            return button(
-                "export",
-                count.map_or("Xuất ảnh".to_string(), |count| format!("Xuất {count} ảnh")),
-                if main { Look::Main } else { Look::Plain },
-                self.applying || count.map_or(!self.is_open(), |count| count == 0),
-                Some(tip(&commands::Export)),
-                cx.listener(|this, _, _, cx| this.export(cx)),
-            )
-            .into_any_element();
+        let count = self.picked.as_ref().map(|picked| picked.len());
+        let label = match count {
+            _ if self.is_exporting() => "Đang xuất…".to_string(),
+            Some(count) => format!("Xuất {count} ảnh"),
+            None => "Xuất ảnh".into(),
         };
-        let text = if *stopping {
-            "Đang dừng, chờ xong ảnh này…".to_string()
-        } else {
-            format!("Đang xuất {}/{total}", (done + 1).min(*total))
-        };
-        let stop = cx.listener(|this, _, _, cx| this.stop_export(cx));
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child(div().font_weight(FontWeight::SEMIBOLD).child(text))
-            .child(button("stop-export", "Dừng", Look::Plain, *stopping, None, stop))
-            .into_any_element()
+        button(
+            "export",
+            label,
+            if main { Look::Main } else { Look::Plain },
+            self.is_exporting() || self.applying || count.map_or(!self.is_open(), |count| count == 0),
+            Some(tip(&commands::Export)),
+            cx.listener(|this, _, _, cx| this.export(cx)),
+        )
+        .into_any_element()
     }
 }

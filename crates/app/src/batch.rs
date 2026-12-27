@@ -8,7 +8,7 @@ use mau_phim_service::Applied;
 
 use crate::{
     history::History,
-    notices::Kind,
+    notices::{Act, Kind, Notice},
     workspace::{Batch, Workspace, short, work},
 };
 
@@ -118,7 +118,7 @@ impl Workspace {
         }
     }
 
-    fn apply(&mut self, mut paths: Vec<PathBuf>, params: Params, cx: &mut Context<Self>) {
+    pub fn apply(&mut self, mut paths: Vec<PathBuf>, params: Params, cx: &mut Context<Self>) {
         if self.applying || self.is_exporting() || paths.is_empty() {
             return;
         }
@@ -182,7 +182,15 @@ impl Workspace {
                 let made = (done > 0).then(|| format!("Đã áp cho {done} ảnh."));
                 let kind = if failed.is_empty() { Kind::Done } else { Kind::Error };
                 let text: Vec<_> = made.into_iter().chain(list_of("Chưa lưu được", &failed)).collect();
-                this.say("apply", kind, text.join(" "), cx);
+                let mut notice = Notice::new("apply", kind, text.join(" "));
+                if !failed.is_empty() {
+                    let paths = failed.into_iter().map(|(path, _)| path).collect();
+                    notice = notice.act(Act::RetryApply { paths, params });
+                }
+                if this.group.is_some() {
+                    notice = notice.act(Act::UndoGroup);
+                }
+                this.tell(notice, cx);
             })
             .ok();
         })

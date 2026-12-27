@@ -50,3 +50,17 @@ Written by `scripts/tdd`; do not edit by hand.
 | T052 | GREEN | 2026-12-27 13:43 | `@app pastes_a_look` | 1 passed, 0 failed |
 | T057 | GREEN | 2026-12-27 13:43 | `@app lists_the_shortcuts` | 1 passed, 0 failed |
 | T055 | GREEN | 2026-12-27 13:43 | `@rust -p mau-phim-app menus_show_the_shortcuts` | 1 passed, 0 failed |
+| T059 | RED | 2026-12-27 13:46 | `@app tells_how_the_export_went` | 0 passed, 1 failed |
+| T060 | RED | 2026-12-27 13:46 | `@app success_goes_away` | 0 passed, 1 failed |
+| T062 | RED | 2026-12-27 13:46 | `@app errors_stay` | 0 passed, 1 failed |
+| T064 | RED | 2026-12-27 13:46 | `@app progress_stays_visible` | 0 passed, 1 failed |
+| T066 | RED | 2026-12-27 13:46 | `@app undo_from_the_notice` | 0 passed, 1 failed |
+| T068 | RED | 2026-12-27 13:46 | `@app notices_fit_the_smallest_window` | 0 passed, 1 failed |
+| T070 | RED | 2026-12-27 13:46 | `@rust -p mau-phim-app notifies_only_in_the_background` | 0 passed, 1 failed |
+| T059 | GREEN | 2026-12-27 13:47 | `@app tells_how_the_export_went` | 1 passed, 0 failed |
+| T060 | GREEN | 2026-12-27 13:47 | `@app success_goes_away` | 1 passed, 0 failed |
+| T062 | GREEN | 2026-12-27 13:47 | `@app errors_stay` | 1 passed, 0 failed |
+| T064 | GREEN | 2026-12-27 13:47 | `@app progress_stays_visible` | 1 passed, 0 failed |
+| T066 | GREEN | 2026-12-27 13:47 | `@app undo_from_the_notice` | 1 passed, 0 failed |
+| T068 | GREEN | 2026-12-27 13:47 | `@app notices_fit_the_smallest_window` | 1 passed, 0 failed |
+| T070 | GREEN | 2026-12-27 13:47 | `@rust -p mau-phim-app notifies_only_in_the_background` | 1 passed, 0 failed |

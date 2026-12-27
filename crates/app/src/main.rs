@@ -18,7 +18,10 @@ mod films;
 mod history;
 #[cfg(test)]
 mod keys_ui_tests;
+mod notice_layer;
 mod notices;
+#[cfg(test)]
+mod notices_ui_tests;
 mod params;
 mod photo_view;
 mod render_queue;
@@ -65,9 +68,15 @@ fn main() {
             screen::use_srgb(window);
             cx.new(|cx| Workspace::new(Service::default(), settings::default_file(), window, cx))
         });
-        if let Err(error) = opened {
+        if let Err(error) = &opened {
             eprintln!("mau-phim: window: {error}");
             cx.quit();
+        }
+        if let Ok((window, _)) = opened {
+            cx.on_system_notification_response(move |_, cx| {
+                cx.activate(true);
+                window.update(cx, |_, window, _| window.activate_window()).ok();
+            });
         }
         cx.on_window_closed(|cx, _| cx.quit()).detach();
         cx.activate(true);

@@ -24,11 +24,11 @@ use mau_phim_service::{Detail, Entry, Failure, Opened, Service};
 use crate::{
     ai_panel::AiPanel,
     commands::*,
-    controls::{Look, button, link},
+    controls::{Look, button},
     export::Exporting,
     films,
     history::History,
-    notices::{Kind, Notice, Notices},
+    notices::{Act, Kind, Notice, Notices},
     params::{Slider, is_edited},
     photo_view::to_render,
     render_queue::{Finished, RenderQueue, Turn},
@@ -124,6 +124,10 @@ pub struct Workspace {
     pub(crate) undone: Option<Batch>,
     /// Hộp chọn thư mục hoặc file đang mở.
     prompting: bool,
+    /// Đang đếm giờ cho thông báo tự mất.
+    pub(crate) fading: Option<Task<()>>,
+    /// Cửa sổ đang ở phía trước.
+    pub(crate) active: bool,
     /// Bảng phím tắt đang mở.
     pub(crate) listing: bool,
     pub(crate) list_focus: FocusHandle,
@@ -170,6 +174,12 @@ fn why_not_saved(error: &Failure) -> String {
     format!("Chưa lưu được bản chỉnh. {}", error.message)
 }
 
+/// Như `short`, nhưng giữ đuôi file.
+pub fn short_file(path: &Path) -> String {
+    let kind = path.extension().map(|kind| format!(".{}", kind.to_string_lossy()));
+    short(path) + &kind.unwrap_or_default()
+}
+
 /// Tên ảnh cho một câu thông báo: tên quá dài thì giữ đầu và cuối.
 pub fn short(path: &Path) -> String {
     let name: Vec<char> = stem(path).chars().collect();
@@ -187,7 +197,11 @@ impl Workspace {
         window.focus(&focus, cx);
         // Nút đang được chọn biến mất thì phím vẫn phải có chỗ nhận.
         cx.on_focus_lost(window, |this, window, cx| window.focus(&this.focus, cx)).detach();
-        cx.observe_window_activation(window, |this, _, cx| this.compare(false, cx)).detach();
+        cx.observe_window_activation(window, |this, window, cx| {
+            this.active = window.is_window_active();
+            this.compare(false, cx);
+        })
+        .detach();
         let view = cx.weak_entity();
         window.on_window_should_close(cx, move |window, cx| {
             view.update(cx, |this, cx| this.may_close(window, cx)).unwrap_or(true)
@@ -244,6 +258,8 @@ impl Workspace {
             group: None,
             undone: None,
             prompting: false,
+            fading: None,
+            active: window.is_window_active(),
             listing: false,
             list_focus: cx.focus_handle(),
             ai: AiPanel::new(window, cx),
@@ -254,8 +270,7 @@ impl Workspace {
     }
 
     pub fn say(&mut self, key: &'static str, kind: Kind, text: impl Into<SharedString>, cx: &mut Context<Self>) {
-        self.notices.push(Notice::new(key, kind, text));
-        cx.notify();
+        self.tell(Notice::new(key, kind, text), cx);
     }
 
     // Thư mục
@@ -536,8 +551,11 @@ impl Workspace {
     /// `step` sửa lịch sử của ảnh đang mở và cho biết có gì đổi không.
     fn edit(&mut self, cx: &mut Context<Self>, dragging: bool, step: impl FnOnce(&mut History<Params>) -> bool) {
         if let Some(path) = self.current.clone().filter(|_| self.info.is_some()) {
-            self.group = None;
             self.undone = None;
+            if self.group.take().is_some() {
+                // Nút hoàn tác cả nhóm không còn đúng nữa.
+                self.notices.withdraw("apply", &Act::UndoGroup);
+            }
             self.edit_photo(&path, cx, dragging, step);
         }
     }
@@ -699,7 +717,7 @@ impl Workspace {
     pub fn tell_unsaved(&mut self, cx: &mut Context<Self>) {
         let first = self.unsaved.iter().next().map(|(path, why)| format!("{}: {why}", short(path)));
         match first {
-            Some(text) => self.say("save", Kind::Error, text, cx),
+            Some(text) => self.tell(Notice::new("save", Kind::Error, text).act(Act::SaveAgain), cx),
             None => {
                 self.notices.dismiss("save");
                 cx.notify();
@@ -735,6 +753,11 @@ impl Workspace {
         });
     }
 
+    /// Dựng lại ảnh đang mở sau một lần lỗi.
+    pub fn redraw(&mut self, cx: &mut Context<Self>) {
+        self.draw(Draw { params: self.params(), detail: Detail::Preview }, cx);
+    }
+
     fn draw(&mut self, job: Draw, cx: &mut Context<Self>) {
         if let Some(turn) = self.queue.request(job) {
             self.run(turn, cx);
@@ -750,7 +773,9 @@ impl Workspace {
                 let Finished { show, next } = this.queue.finish(round);
                 match drawn {
                     Ok(image) if show => this.show(image, cx),
-                    Err(error) if show => this.say("draw", Kind::Error, error.message, cx),
+                    Err(error) if show => {
+                        this.tell(Notice::new("draw", Kind::Error, error.message).act(Act::RetryDraw), cx)
+                    }
                     _ => {}
                 }
                 if let Some(turn) = next {
@@ -763,6 +788,7 @@ impl Workspace {
     }
 
     fn show(&mut self, image: Arc<RenderImage>, cx: &mut Context<Self>) {
+        self.notices.dismiss("draw");
         let old = self.edited.replace(image);
         // Ảnh chưa chỉnh dùng chung một bản với ảnh gốc.
         if let Some(old) = old.filter(|old| !self.original.as_ref().is_some_and(|original| Arc::ptr_eq(old, original)))
@@ -898,57 +924,6 @@ impl Workspace {
                     .children(above)
                     .child(export),
             )
-    }
-
-    fn render_notices(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let shown: Vec<_> = self
-            .notices
-            .shown()
-            .iter()
-            .map(|notice| {
-                let key = notice.key.clone();
-                let bad = notice.kind == Kind::Error;
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_4()
-                    .rounded(px(8.))
-                    .border_1()
-                    .border_color(colour(if bad { ALARM } else { LINE }))
-                    .bg(colour(PANEL))
-                    .px_4()
-                    .py_2()
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .text_color(colour(if bad { ALARM } else { INK }))
-                            .child(notice.text.clone()),
-                    )
-                    .when(key == "save", |this| {
-                        this.child(link("save-again", "Lưu lại", cx.listener(|this, _, _, cx| this.save_now(cx))))
-                    })
-                    .when(notice.kind != Kind::Running, |this| {
-                        let id = SharedString::from(format!("close-{key}"));
-                        this.child(link(
-                            id,
-                            "Đóng",
-                            cx.listener(move |this, _, _, cx| {
-                                this.notices.dismiss(&key);
-                                cx.notify();
-                            }),
-                        ))
-                    })
-            })
-            .collect();
-        div()
-            .absolute()
-            .bottom_4()
-            .left_4()
-            .right_4()
-            .flex()
-            .justify_center()
-            .child(div().w_full().max_w(px(480.)).flex().flex_col().gap_2().children(shown))
     }
 }
 

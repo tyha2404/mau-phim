@@ -1,9 +1,14 @@
 //! Các thông báo nổi trên vùng ảnh. Phần này chỉ giữ danh sách; `workspace` vẽ và đếm giờ.
 
+use std::{path::PathBuf, time::Duration};
+
 use gpui_kit::SharedString;
+use mau_phim_core::edits::Params;
 
 /// Nhiều nhất bấy nhiêu thông báo hiện cùng lúc.
 pub const SHOWN: usize = 3;
+/// Thông báo thành công tự mất sau chừng này.
+const LASTS: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -12,23 +17,116 @@ pub enum Kind {
     Error,
 }
 
+/// Việc làm tiếp được ngay từ một thông báo.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Act {
+    Reveal(PathBuf),
+    StopExport,
+    /// Xuất lại các ảnh bị lỗi; `None` khi chỗ cũ không ghi được nên phải hỏi chỗ khác.
+    RetryExport {
+        paths: Vec<PathBuf>,
+        folder: Option<PathBuf>,
+    },
+    UndoGroup,
+    RetryApply {
+        paths: Vec<PathBuf>,
+        params: Params,
+    },
+    SaveAgain,
+    RetryDraw,
+    RetryAi,
+    OpenPhoto(PathBuf),
+}
+
+impl Act {
+    pub fn id(&self) -> &'static str {
+        match self {
+            Self::Reveal(_) => "reveal",
+            Self::StopExport => "stop-export",
+            Self::RetryExport { .. } => "retry-export",
+            Self::UndoGroup => "undo-group",
+            Self::RetryApply { .. } => "retry-apply",
+            Self::SaveAgain => "save-again",
+            Self::RetryDraw => "retry-draw",
+            Self::RetryAi => "retry-ai",
+            Self::OpenPhoto(_) => "open-photo",
+        }
+    }
+
+    pub fn label(&self) -> &'static str {
+        match self {
+            Self::Reveal(_) => "Hiện trong Finder",
+            Self::StopExport => "Dừng",
+            Self::RetryExport { folder: None, .. } => "Chọn nơi khác",
+            Self::UndoGroup => "Hoàn tác",
+            Self::SaveAgain => "Lưu lại",
+            Self::OpenPhoto(_) => "Xem ảnh",
+            Self::RetryExport { .. } | Self::RetryApply { .. } | Self::RetryDraw | Self::RetryAi => "Thử lại",
+        }
+    }
+}
+
+/// Việc chạy lâu vừa kết thúc, đáng báo cho người đang ở app khác.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Ended {
+    Export { made: usize, failed: usize },
+    Ai { done: bool },
+}
+
+/// Câu gửi qua macOS; `None` khi người dùng đang nhìn cửa sổ của app.
+pub fn outside(active: bool, ended: Ended) -> Option<String> {
+    if active {
+        return None;
+    }
+    Some(match ended {
+        Ended::Export { made: 0, failed: 0 } => return None,
+        Ended::Export { made, failed: 0 } => format!("Đã xuất {made} ảnh."),
+        Ended::Export { made: 0, failed } => format!("Không xuất được {failed} ảnh. Mở app để xem lý do."),
+        Ended::Export { made, failed } => format!("Đã xuất {made} ảnh, {failed} ảnh bị lỗi."),
+        Ended::Ai { done: true } => "AI đã chỉnh xong ảnh.".into(),
+        Ended::Ai { done: false } => "AI chưa chỉnh được ảnh. Mở app để xem lý do.".into(),
+    })
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Notice {
     /// Việc sinh ra nó: cùng việc thì thông báo mới thay thông báo cũ.
     pub key: SharedString,
     pub kind: Kind,
     pub text: SharedString,
+    pub acts: Vec<Act>,
+    /// Lệnh để người dùng chép sang Terminal.
+    pub command: Option<&'static str>,
+    /// Phần đã xong của việc đang chạy, 0..1.
+    pub progress: Option<f32>,
+    /// Đã hiện bao lâu.
+    age: Duration,
 }
 
 impl Notice {
     pub fn new(key: impl Into<SharedString>, kind: Kind, text: impl Into<SharedString>) -> Self {
-        Self { key: key.into(), kind, text: text.into() }
+        Self {
+            key: key.into(),
+            kind,
+            text: text.into(),
+            acts: Vec::new(),
+            command: None,
+            progress: None,
+            age: Duration::ZERO,
+        }
+    }
+
+    pub fn act(mut self, act: Act) -> Self {
+        self.acts.push(act);
+        self
     }
 }
 
 #[derive(Default)]
 pub struct Notices {
     all: Vec<Notice>,
+    /// Thông báo đang có chuột ở trên.
+    hovered: Option<SharedString>,
 }
 
 impl Notices {
@@ -48,15 +146,51 @@ impl Notices {
 
     pub fn dismiss(&mut self, key: &str) {
         self.all.retain(|notice| notice.key != key);
+        self.hovered.take_if(|hovered| hovered == key);
+    }
+
+    /// Bỏ một nút không còn đúng nữa.
+    pub fn withdraw(&mut self, key: &str, act: &Act) {
+        if let Some(notice) = self.all.iter_mut().find(|notice| notice.key == key) {
+            notice.acts.retain(|each| each != act);
+        }
+    }
+
+    pub fn hover(&mut self, key: SharedString, on: bool) {
+        if on {
+            self.hovered = Some(key);
+        } else {
+            self.hovered.take_if(|hovered| *hovered == key);
+        }
+    }
+
+    /// Còn thông báo nào rồi sẽ tự mất không.
+    pub fn is_fading(&self) -> bool {
+        self.all.iter().any(|notice| notice.kind == Kind::Done)
+    }
+
+    /// Thời gian trôi thêm `by`. Có chuột ở trên thì đếm lại từ đầu.
+    pub fn pass(&mut self, by: Duration) {
+        for notice in &mut self.all {
+            notice.age = if self.hovered.as_ref() == Some(&notice.key) { Duration::ZERO } else { notice.age + by };
+        }
+        self.all.retain(|notice| notice.kind != Kind::Done || notice.age < LASTS);
     }
 
     pub fn get(&self, key: &str) -> Option<&Notice> {
         self.all.iter().find(|notice| notice.key == key)
     }
 
-    /// Những thông báo đang hiện, cũ trước mới sau.
-    pub fn shown(&self) -> &[Notice] {
-        &self.all[self.all.len().saturating_sub(SHOWN)..]
+    /// Những thông báo đang hiện, cũ trước mới sau. Việc đang chạy luôn có chỗ.
+    pub fn shown(&self) -> Vec<&Notice> {
+        let running = self.all.iter().filter(|notice| notice.kind == Kind::Running).count();
+        let mut hidden = self.all.len().saturating_sub(SHOWN.max(running));
+        let keep = |notice: &&Notice| {
+            let hide = hidden > 0 && notice.kind != Kind::Running;
+            hidden -= hide as usize;
+            !hide
+        };
+        self.all.iter().filter(keep).collect()
     }
 }
 
@@ -95,5 +229,33 @@ mod tests {
         assert_eq!(keys(&notices), ["ai", "export", "copy"]);
         notices.dismiss("copy");
         assert_eq!(keys(&notices), ["save", "ai", "export"]);
+    }
+
+    #[test]
+    fn notifies_only_in_the_background() {
+        let ended = [
+            (Ended::Export { made: 1, failed: 0 }, "Đã xuất 1 ảnh."),
+            (Ended::Export { made: 3, failed: 1 }, "Đã xuất 3 ảnh, 1 ảnh bị lỗi."),
+            (Ended::Export { made: 0, failed: 2 }, "Không xuất được 2 ảnh. Mở app để xem lý do."),
+            (Ended::Ai { done: true }, "AI đã chỉnh xong ảnh."),
+            (Ended::Ai { done: false }, "AI chưa chỉnh được ảnh. Mở app để xem lý do."),
+        ];
+        for (ended, body) in ended {
+            assert_eq!(outside(true, ended), None);
+            // Chỉ có tên việc và số ảnh: người đứng cạnh nhìn thấy được thông báo này.
+            assert_eq!(outside(false, ended).as_deref(), Some(body));
+        }
+        // Người dùng tự bấm dừng trước khi có ảnh nào thì không có gì để báo.
+        assert_eq!(outside(false, Ended::Export { made: 0, failed: 0 }), None);
+    }
+
+    #[test]
+    fn running_jobs_are_always_shown() {
+        let mut notices = Notices::default();
+        notices.push(Notice::new("export", Kind::Running, "1/9"));
+        for key in ["save", "ai", "folder"] {
+            notices.push(Notice::new(key, Kind::Error, "lỗi"));
+        }
+        assert_eq!(keys(&notices), ["export", "ai", "folder"]);
     }
 }

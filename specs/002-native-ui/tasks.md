@@ -108,20 +108,20 @@ description: "Test-driven task list for a feature"
 
 **Independent Test**: xuất một bộ có một ảnh hỏng, chuyển sang app khác rồi quay lại.
 
-- [ ] T059 [US3] Test (e2e): US3 và US3/AC1 xuất một bộ có một ảnh hỏng, thấy số ảnh đã xuất, lỗi riêng và nút Hiện trong Finder, `tells_how_the_export_went` in crates/app/src/notices_ui_tests.rs (stays red until T072)
-- [ ] T060 [US3] Test (e2e): US3/AC2 thành công tự mất sau 5 giây, chuột ở trên thì ở lại, `success_goes_away` in crates/app/src/notices_ui_tests.rs
-- [ ] T061 [US3] Đếm giờ và dừng khi rê chuột trong crates/app/src/notices.rs (makes T060 pass)
-- [ ] T062 [US3] Test (e2e): US3/AC3 lỗi ở lại, có biểu tượng và nút Thử lại, mất khi thử lại thành công, `errors_stay` in crates/app/src/notices_ui_tests.rs
-- [ ] T063 [US3] Kiểu lỗi và nút làm tiếp trong crates/app/src/notices.rs (makes T062 pass)
-- [ ] T064 [US3] Test (e2e): US3/AC4 tiến độ và nút Dừng còn thấy khi đổi ảnh và chỉnh tiếp, `progress_stays_visible` in crates/app/src/notices_ui_tests.rs
-- [ ] T065 [US3] Thông báo đang chạy trong crates/app/src/notices.rs (makes T064 pass)
-- [ ] T066 [US3] Test (e2e): US3/AC6 áp hoặc dán kiểu cho nhiều ảnh thì có nút hoàn tác cả nhóm, `undo_from_the_notice` in crates/app/src/notices_ui_tests.rs
-- [ ] T067 [US3] Nút hoàn tác trong crates/app/src/workspace.rs (makes T066 pass)
-- [ ] T068 [US3] Test (e2e): EC6 ở 960×640 với tên file rất dài, thông báo không che nút chính, `notices_fit_the_smallest_window` in crates/app/src/notices_ui_tests.rs
-- [ ] T069 [US3] Vị trí và rút gọn chữ trong crates/app/src/notices.rs (makes T068 pass)
-- [ ] T070 [US3] Test (unit): US3/AC5 chỉ gửi qua macOS khi cửa sổ không ở phía trước, không có tên file, `notifies_only_in_the_background` in crates/app/src/notices.rs
-- [ ] T071 [US3] Gửi thông báo hệ thống, bấm vào thì mở lại app, trong crates/app/src/notices.rs, main.rs (makes T070 pass)
-- [ ] T072 [US3] Chuyển mọi câu báo ở đáy bảng thông số sang thông báo nổi trong crates/app/src/workspace.rs (makes T059 pass)
+- [X] T059 [US3] Test (e2e): US3 và US3/AC1 xuất một bộ có một ảnh hỏng, thấy số ảnh đã xuất, lỗi riêng và nút Hiện trong Finder, `tells_how_the_export_went` in crates/app/src/notices_ui_tests.rs (stays red until T072)
+- [X] T060 [US3] Test (e2e): US3/AC2 thành công tự mất sau 5 giây, chuột ở trên thì ở lại, `success_goes_away` in crates/app/src/notices_ui_tests.rs
+- [X] T061 [US3] Đếm giờ và dừng khi rê chuột trong crates/app/src/notices.rs (makes T060 pass)
+- [X] T062 [US3] Test (e2e): US3/AC3 lỗi ở lại, có biểu tượng và nút Thử lại, mất khi thử lại thành công, `errors_stay` in crates/app/src/notices_ui_tests.rs
+- [X] T063 [US3] Kiểu lỗi và nút làm tiếp trong crates/app/src/notices.rs (makes T062 pass)
+- [X] T064 [US3] Test (e2e): US3/AC4 tiến độ và nút Dừng còn thấy khi đổi ảnh và chỉnh tiếp, `progress_stays_visible` in crates/app/src/notices_ui_tests.rs
+- [X] T065 [US3] Thông báo đang chạy trong crates/app/src/notices.rs (makes T064 pass)
+- [X] T066 [US3] Test (e2e): US3/AC6 áp hoặc dán kiểu cho nhiều ảnh thì có nút hoàn tác cả nhóm, `undo_from_the_notice` in crates/app/src/notices_ui_tests.rs
+- [X] T067 [US3] Nút hoàn tác trong crates/app/src/workspace.rs (makes T066 pass)
+- [X] T068 [US3] Test (e2e): EC6 ở 960×640 với tên file rất dài, thông báo không che nút chính, `notices_fit_the_smallest_window` in crates/app/src/notices_ui_tests.rs
+- [X] T069 [US3] Vị trí và rút gọn chữ trong crates/app/src/notices.rs (makes T068 pass)
+- [X] T070 [US3] Test (unit): US3/AC5 chỉ gửi qua macOS khi cửa sổ không ở phía trước, không có tên file, `notifies_only_in_the_background` in crates/app/src/notices.rs
+- [X] T071 [US3] Gửi thông báo hệ thống, bấm vào thì mở lại app, trong crates/app/src/notices.rs, main.rs (makes T070 pass)
+- [X] T072 [US3] Chuyển mọi câu báo ở đáy bảng thông số sang thông báo nổi trong crates/app/src/workspace.rs (makes T059 pass)
 
 **Checkpoint**: không còn câu báo nào chỉ nằm ở góc bảng.
 
