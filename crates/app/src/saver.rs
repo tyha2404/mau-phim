@@ -122,4 +122,23 @@ mod tests {
         saver.done(path, edit_b, true);
         assert!(saver.is_empty() && saver.next().is_none());
     }
+
+    #[test]
+    fn keeps_a_failed_save_when_another_photo_waits() {
+        let (a, b) = (Path::new("a"), Path::new("b"));
+        let mut saver = Saver::default();
+        saver.queue(a, edit(1.0));
+        saver.flush();
+        let (path, failed) = saver.next().unwrap();
+        saver.queue(b, edit(2.0));
+        saver.done(path, failed, false);
+        saver.flush();
+        let mut left = Vec::new();
+        while let Some((path, edit)) = saver.next() {
+            left.push(path.clone());
+            saver.done(path, edit, true);
+        }
+        left.sort();
+        assert_eq!(left, [a, b]);
+    }
 }

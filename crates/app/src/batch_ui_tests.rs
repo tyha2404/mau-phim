@@ -1,6 +1,6 @@
 //! US1/AC5: chỉnh và xuất cả bộ ảnh.
 
-use std::{fs, path::Path};
+use std::{fs, os::unix::fs::PermissionsExt as _, path::Path};
 
 use gpui_kit::{AppContext as _, Modifiers, TestAppContext, test::TestWindowExt as _};
 
@@ -151,4 +151,23 @@ fn pastes_a_look(cx: &mut TestAppContext) {
     bench.press(cx, "cmd-z");
     assert_eq!(film(cx), "velvia");
     bench.wait(cx, "đã lưu", |_| all([look, look, look, look]));
+}
+
+#[gpui_kit::test]
+fn applies_in_a_locked_folder(cx: &mut TestAppContext) {
+    let bench = Setup::new().photo("IMG_1.JPG", 1).photo("IMG_2.JPG", 2).open(cx);
+    bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
+    let lock = |mode| fs::set_permissions(bench.photos(), fs::Permissions::from_mode(mode)).unwrap();
+    lock(0o555);
+    bench.press(cx, "2");
+    bench.press(cx, "cmd-a");
+    bench.click(cx, "apply");
+    bench.wait(cx, "báo chưa lưu", |view| view.notice("apply").is_some_and(|n| n.kind == Kind::Error));
+    // Chưa lưu được, nhưng màu vẫn có trong app để xem và xuất.
+    bench.click(cx, "picking");
+    bench.click(cx, "photo-IMG_2");
+    bench.wait(cx, "ảnh thứ hai", |view| view.is_ready());
+    let film = cx.read_entity(&bench.view, |view, _| view.params().film);
+    lock(0o755);
+    assert_eq!(film, "velvia");
 }

@@ -24,6 +24,7 @@ fn picks_a_film_and_exports(cx: &mut TestAppContext) {
     bench.click(cx, "film-classic-chrome");
     bench.wait(cx, "màu mới", |view| view.picture_id() != plain && view.is_settled());
     assert_eq!(bench.find(cx, "film-classic-chrome").unwrap().checked(), Some(true));
+    assert_eq!(bench.find(cx, "film-none").unwrap().checked(), Some(false));
     let edited = cx.read_entity(&bench.view, |view, _| view.picture_id());
 
     // Giữ nút thì thấy ảnh gốc, thả ra thì về ảnh đã chỉnh.

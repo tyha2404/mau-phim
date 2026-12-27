@@ -272,3 +272,18 @@ fn notices_fit_the_smallest_window(cx: &mut TestAppContext) {
     bench.click(cx, "retry-export");
     bench.wait(cx, "bấm được", |view| view.is_exporting() || view.notice("export").is_some());
 }
+
+#[gpui_kit::test]
+fn tells_outside_when_ai_is_done(cx: &mut TestAppContext) {
+    let setup = Setup::new().photo("IMG_1.JPG", 1);
+    let settings = crate::settings::Settings { folder: Some(setup.photos()), ai_consent: true };
+    let bench = setup.open_with(cx, settings);
+    cx.update(|cx| cx.set_app_identity("test", "Màu Phim"));
+    bench.act(cx, |window, _| window.activate_window());
+    bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
+    bench.press(cx, "cmd-enter");
+    VisualTestContext::from_window(bench.window, cx).deactivate_window();
+    bench.wait(cx, "AI trả lời", |view| !view.is_asking());
+    let outside = cx.shown_system_notifications();
+    assert_eq!(outside.iter().map(|each| each.body.to_string()).collect::<Vec<_>>(), ["AI đã chỉnh xong ảnh."]);
+}
