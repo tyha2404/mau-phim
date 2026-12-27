@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-27
 
-**Status**: Draft
+**Status**: Approved 2026-12-27
 
 **Input**: User description: "làm tiếp tính năng nâng cao tương tự https://github.com/CyberTimon/RapidRAW" và lựa chọn đợt đầu "Chỉnh màu và bố cục: cắt, xoay, làm thẳng; đường cong tone; chỉnh riêng từng màu (HSL); nét, rõ, khử nhiễu, tối góc; biểu đồ histogram; lưu kiểu chỉnh riêng"
 

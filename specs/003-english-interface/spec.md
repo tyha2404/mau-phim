@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-27
 
-**Status**: Draft
+**Status**: Approved 2026-12-27
 
 **Input**: User description: "biến dự án hiện tại thành Opensource tương tự https://github.com/CyberTimon/RapidRAW" và lựa chọn "Việt và Anh: app theo ngôn ngữ của máy và đổi được; README có cả hai"
 
