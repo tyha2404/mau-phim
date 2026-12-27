@@ -16,19 +16,10 @@
       "all": [
         "ui_tests"
       ]
-    },
-    "web": {
-      "runner": "vitest",
-      "command": "vitest run"
-    },
-    "e2e": {
-      "runner": "playwright",
-      "command": "playwright test"
     }
   },
   "gate": [
     "cargo fmt --all --check",
-    "cargo clippy --workspace --all-targets -- -D warnings",
-    "npm run typecheck"
+    "cargo clippy --workspace --all-targets -- -D warnings"
   ]
 }

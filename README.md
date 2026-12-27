@@ -24,13 +24,12 @@ Cần [Claude Code](https://claude.com/claude-code) đã đăng nhập trên má
 
 ## Phát triển
 
-Cần Rust, Node và Xcode Command Line Tools.
+Cần Rust và Xcode Command Line Tools.
 
 ```sh
-npm install
 scripts/fetch-sample.sh            # ảnh RAW mẫu (CC0) cho test
-npm run tauri dev                  # chạy app
-npm run tauri build                # đóng gói vào target/release/bundle/macos
+cargo run -p mau-phim-app          # chạy app
+scripts/package-macos.sh           # đóng gói ra dist/Màu Phim.app
 scripts/tdd gate                   # linter và mọi test
 ```
 

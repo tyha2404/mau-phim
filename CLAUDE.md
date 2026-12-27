@@ -1,11 +1,11 @@
 # Màu Phim
 
-App Tauri chỉnh ảnh RAW/JPEG cho một người dùng mới học chỉnh ảnh. Giao diện, lỗi và chú thích trong code bằng tiếng Việt.
+App GPUI chỉnh ảnh RAW/JPEG cho một người dùng mới học chỉnh ảnh. Giao diện, lỗi và chú thích trong code bằng tiếng Việt.
 
 - `crates/core`: đọc ảnh, thông số, màu phim, xuất file. Không biết gì về giao diện.
-- `crates/service`: mọi lệnh giao diện gọi (`contracts/commands.md`), và gọi `claude` (`ai.rs`). `src-tauri` và `dev-server` chỉ chuyển tiếp lệnh.
-- `src`: React. `App.tsx` giữ trạng thái; `api.ts` gọi Tauri trong app, gọi `dev-server` khi chạy test.
-- E2e dùng `e2e/fake-claude/claude`; test không bao giờ gọi AI thật. Chỉ một yêu cầu AI chạy mỗi lúc trên một server, nên test AI phải chạy lần lượt.
+- `crates/service`: mọi việc giao diện nhờ (đọc, dựng, lưu, xuất ảnh), và gọi `claude` (`ai.rs`).
+- `crates/app`: giao diện GPUI (`gpui-kit`). `workspace.rs` giữ trạng thái; `commands.rs` là nguồn duy nhất của mọi phím tắt. Việc nặng chạy bằng `work`, việc chờ lâu bằng `work_apart`.
+- E2e là các file `*_ui_tests.rs`: mở cửa sổ test của GPUI, bấm và gõ như người dùng. Chúng dùng `crates/app/tests/fake-claude.py`; test không bao giờ gọi AI thật.
 - `samples/` không lên git. Ngoài `m3.*` và `bang-mau*`, đó là ảnh riêng của người dùng: không sửa, xoá hay gửi đi đâu.
 - Bản xem trước phải khớp ảnh xuất: áp màu ở cỡ đầy đủ rồi mới thu nhỏ. Chỉ bản nháp khi đang kéo thanh được làm ngược lại.
 - Không bao giờ ghi đè ảnh, hay bản chỉnh của phiên bản app mới hơn.

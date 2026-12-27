@@ -71,7 +71,7 @@ description: "Test-driven task list for a feature"
 - [X] T041 [US1] Test (e2e): US1/AC5 chọn nhiều, áp kiểu, xuất, thấy tiến độ, dừng giữa chừng, `edits_a_whole_set` in crates/app/src/batch_ui_tests.rs
 - [X] T042 [US1] Chọn nhiều và xuất bộ trong crates/app/src/strip.rs, workspace.rs (makes T041 pass)
 - [X] T043 [US1] Đóng gói app mới cạnh app cũ, chụp màn hình ở 1440×900 và 960×640, so với DESIGN.md. **DỪNG để người dùng thử trước khi bỏ bản cũ**
-- [ ] T044 [US1] Sau khi người dùng đồng ý và mọi dòng trong bảng đối chiếu của quickstart.md đã đạt: commit, rồi bỏ `src/`, `e2e/`, `src-tauri/`, `dev-server`, `call` và cấu hình web; chuyển test của crates/service sang hàm có kiểu với cùng điều kiện; bỏ `@web` và `@e2e` trong .specify/tdd.json
+- [X] T044 [US1] Sau khi người dùng đồng ý và mọi dòng trong bảng đối chiếu của quickstart.md đã đạt: commit, rồi bỏ `src/`, `e2e/`, `src-tauri/`, `dev-server`, `call` và cấu hình web; chuyển test của crates/service sang hàm có kiểu với cùng điều kiện; bỏ `@web` và `@e2e` trong .specify/tdd.json
 
 **Checkpoint**: app mới làm được mọi việc của spec 001, không còn mã web.
 

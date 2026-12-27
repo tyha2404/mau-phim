@@ -1,4 +1,4 @@
-//! Các lệnh mà giao diện gọi, dùng chung cho app Tauri và dev-server. Xem contracts/commands.md.
+//! Mọi việc giao diện nhờ phần lõi làm. Có thể lâu vài giây, nên đừng gọi từ luồng của giao diện.
 
 pub mod ai;
 
@@ -17,16 +17,14 @@ use mau_phim_core::{
     Error,
     develop::{self, preview},
     edits::{self, Edit, Params, Suggestion},
-    export, film, folder,
+    export, folder,
     photo::{self, Photo},
 };
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
-use serde_json::{Value, json};
 
 const PREVIEW: u32 = 1600;
 const THUMBNAIL: u32 = 320;
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug)]
 pub struct Failure {
     pub kind: &'static str,
     pub message: String,
@@ -75,12 +73,6 @@ impl From<Error> for Failure {
     }
 }
 
-#[derive(Debug)]
-pub enum Reply {
-    Json(Value),
-    Jpeg(Vec<u8>),
-}
-
 /// Ảnh đang mở, và bản thu nhỏ của nó để kéo thanh cho nhanh.
 struct Open {
     path: PathBuf,
@@ -88,7 +80,7 @@ struct Open {
     draft: Photo,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug)]
 pub struct Entry {
     pub path: PathBuf,
     pub name: String,
@@ -96,7 +88,7 @@ pub struct Entry {
 }
 
 /// Một ảnh vừa mở.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug)]
 pub struct Opened {
     pub width: usize,
     pub height: usize,
@@ -120,22 +112,20 @@ pub enum Detail {
 }
 
 /// Kết quả áp thông số cho một ảnh. `before` để hoàn tác.
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug)]
 pub struct Applied {
     pub path: PathBuf,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub before: Option<Params>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<Failure>,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug)]
 pub struct Failed {
     pub path: PathBuf,
     pub error: Failure,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default)]
 pub struct Job {
     pub done: usize,
     pub total: usize,
@@ -153,7 +143,7 @@ pub struct Service {
     ai: Arc<Ai>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug)]
 pub struct Item {
     pub path: PathBuf,
     /// Không có thì dùng bản chỉnh đã lưu của ảnh.
@@ -250,93 +240,6 @@ impl Service {
         Ok(())
     }
 
-    /// Chạy một lệnh. Có thể lâu vài giây, nên đừng gọi từ luồng của giao diện.
-    pub fn call(&self, command: &str, args: Value) -> Result<Reply, Failure> {
-        #[derive(Deserialize)]
-        struct Folder {
-            folder: PathBuf,
-        }
-        #[derive(Deserialize)]
-        struct OnePath {
-            path: PathBuf,
-        }
-        #[derive(Deserialize)]
-        struct Render {
-            path: PathBuf,
-            params: Params,
-            #[serde(default)]
-            draft: bool,
-            size: Option<u32>,
-        }
-        #[derive(Deserialize)]
-        struct Save {
-            path: PathBuf,
-            edit: Edit,
-        }
-        #[derive(Deserialize)]
-        struct Apply {
-            paths: Vec<PathBuf>,
-            params: Params,
-        }
-        #[derive(Deserialize)]
-        struct Suggest {
-            path: PathBuf,
-            #[serde(default)]
-            wish: String,
-            reference: Option<PathBuf>,
-            #[serde(default)]
-            consent: bool,
-        }
-        #[derive(Deserialize)]
-        struct Export {
-            items: Vec<Item>,
-            folder: PathBuf,
-        }
-        #[derive(Deserialize)]
-        struct OneJob {
-            job: u64,
-        }
-
-        match command {
-            "films" => {
-                let films = film::FILMS.iter();
-                let films = films.map(|f| json!({"id": f.id, "name": f.name, "description": f.description}));
-                Ok(Reply::Json(films.collect()))
-            }
-            "list_folder" => reply(self.list_folder(&read::<Folder>(args)?.folder)?),
-            "thumbnail" => Ok(Reply::Jpeg(self.thumbnail(&read::<OnePath>(args)?.path)?)),
-            "open_photo" => reply(self.open_photo(&read::<OnePath>(args)?.path)?),
-            "render" => {
-                let Render { path, params, draft, size } = read(args)?;
-                let detail = match (size, draft) {
-                    (Some(size), _) => Detail::Sample(size),
-                    (None, true) => Detail::Draft,
-                    (None, false) => Detail::Preview,
-                };
-                Ok(Reply::Jpeg(develop::to_jpeg(&self.pixels(&path, &params, detail)?, 90)?))
-            }
-            "save_edit" => {
-                let Save { path, edit } = read(args)?;
-                reply(self.save_edit(&path, &edit)?)
-            }
-            "apply_edit" => {
-                let Apply { paths, params } = read(args)?;
-                reply(self.apply_edit(&paths, &params))
-            }
-            "suggest" => {
-                let Suggest { path, wish, reference, consent } = read(args)?;
-                reply(self.suggest(&path, &wish, reference.as_deref(), consent)?)
-            }
-            "export" => {
-                let Export { items, folder } = read(args)?;
-                reply(self.export(items, folder))
-            }
-            "export_status" => reply(self.export_status(read::<OneJob>(args)?.job)?),
-            "export_cancel" => reply(self.export_cancel(read::<OneJob>(args)?.job)?),
-            _ => Err(Failure::new("unknown", &format!("no command {command}"))),
-        }
-    }
-
     fn open(&self, path: &Path) -> Result<Arc<Open>, Failure> {
         // Giữ khoá trong lúc đọc, để hai lệnh cho cùng một ảnh không đọc hai lần.
         let mut open = lock(&self.open);
@@ -398,14 +301,6 @@ fn apply(path: &Path, params: &Params) -> Applied {
     let before = old.as_ref().map(|edit| edit.params.clone()).unwrap_or_default();
     let edit = Edit { version: 1, params: params.clone(), ai: old.and_then(|edit| edit.ai) };
     done(Some(before), edits::save(path, &edit).err())
-}
-
-fn reply(value: impl Serialize) -> Result<Reply, Failure> {
-    serde_json::to_value(value).map(Reply::Json).map_err(|e| Failure::new("unknown", &e.to_string()))
-}
-
-fn read<T: DeserializeOwned>(args: Value) -> Result<T, Failure> {
-    serde_json::from_value(args).map_err(|e| Failure::new("unknown", &e.to_string()))
 }
 
 /// Một luồng dừng đột ngột không được làm hỏng mọi lệnh sau đó.

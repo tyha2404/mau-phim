@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/app", "crates/core", "crates/service", "src-tauri"]
+members = ["crates/app", "crates/core", "crates/service"]
 
 [profile.dev.package."*"]
 opt-level = 2
