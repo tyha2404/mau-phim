@@ -101,6 +101,9 @@ fn every_shortcut_works(cx: &mut TestAppContext) {
     press(cx, "cmd-v");
     assert_eq!(film(&bench, cx), "velvia");
 
+    press(cx, "a");
+    bench.wait(cx, "tự chỉnh", |view| !view.fixing);
+    bench.press(cx, "cmd-z");
     press(cx, "j");
     assert!(cx.read_entity(&bench.view, |view, _| view.marking));
     press(cx, "j");

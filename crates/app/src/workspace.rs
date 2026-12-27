@@ -125,6 +125,8 @@ pub struct Workspace {
     pub(crate) curve: CurveState,
     /// Vùng đang chọn trong nhóm "Từng vùng", và lần kéo đang dở.
     pub(crate) area: usize,
+    /// Đang tự chỉnh hoặc tự làm thẳng.
+    pub(crate) fixing: bool,
     pub(crate) area_grip: Option<AreaGrip>,
     /// Tô dấu chỗ mất chi tiết lên ảnh.
     pub(crate) marking: bool,
@@ -311,6 +313,7 @@ impl Workspace {
             mixing: 0,
             curve: CurveState::default(),
             area: 0,
+            fixing: false,
             area_grip: None,
             marking: false,
             light: None,
@@ -1184,6 +1187,7 @@ impl Render for Workspace {
             .when(!blocked, |this| {
                 this.on_action(cx.listener(|this, _: &OpenFolder, _, cx| this.choose_folder(cx)))
                     .on_action(cx.listener(|this, _: &Export, _, cx| this.export(cx)))
+                    .on_action(cx.listener(|this, _: &AutoFix, _, cx| this.auto_fix(cx)))
                     .on_action(cx.listener(|this, _: &AskAi, window, cx| this.ask_ai(window, cx)))
                     .on_action(cx.listener(|this, _: &ShowShortcuts, window, cx| this.show_shortcuts(window, cx)))
             })

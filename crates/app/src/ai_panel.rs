@@ -344,7 +344,9 @@ impl Workspace {
             .child(if self.ai.asking.is_some() {
                 pulse("asking", ask).into_any_element()
             } else {
-                ask.into_any_element()
+                // Hai cách nhờ app chỉnh nằm cạnh nhau: AI theo ý mình, và tự cân ngay trên máy.
+                let auto = self.render_auto_fix(cx);
+                div().flex().gap_2().child(ask.flex_1().min_w_0()).child(auto).into_any_element()
             })
             .children(reason.map(|text| div().child(text)))
             .when(self.can_undo_ai(), |this| {

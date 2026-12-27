@@ -8,6 +8,9 @@ mod ai_ui_tests;
 mod areas_ui_tests;
 mod areas_view;
 mod assets;
+mod auto_fix;
+#[cfg(test)]
+mod auto_ui_tests;
 mod batch;
 #[cfg(test)]
 mod batch_ui_tests;

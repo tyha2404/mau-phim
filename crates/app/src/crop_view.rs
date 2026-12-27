@@ -53,7 +53,7 @@ pub struct Cropping {
     /// Khung đang thấy; chỉ vào bản chỉnh khi người dùng bấm Xong.
     pub crop: Crop,
     /// Khung người dùng chọn, trước khi bị thu lại vì nghiêng.
-    chosen: Crop,
+    pub chosen: Crop,
     ratio: Ratio,
     upright: bool,
     grip: Option<Grip>,
@@ -417,6 +417,7 @@ impl Workspace {
         let turnable = !matches!(ratio, Ratio::Free | Ratio::Of(1, 1));
         let angle = cropping.chosen.angle;
         let straight = self.render_slider(Slider::Angle, angle, None, false, cx).into_any_element();
+        let level = self.render_auto_level(cx);
         let plain = |id, label, run: fn(&mut Self, &mut Context<Self>)| {
             div().flex_1().min_w_0().flex().flex_col().child(button(
                 id,
@@ -469,6 +470,7 @@ impl Workspace {
                     }),
             )
             .child(straight)
+            .child(level)
             .child(steps)
             .child(div().flex().flex_col().child(plain("flip", tr("Lật ngang", "Flip sideways"), Self::flip)))
             .when(!cropping.crop.is_none(), |this| {

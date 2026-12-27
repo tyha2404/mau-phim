@@ -16,6 +16,7 @@ use ai::Ai;
 use image::RgbImage;
 use mau_phim_core::{
     Error,
+    auto::{self, Tone},
     crop::{self, Crop},
     detail,
     develop::{self, Ready, preview},
@@ -359,6 +360,17 @@ impl Service {
             Detail::Sample(size) => (open.render_draft(&params), size.clamp(16, PREVIEW)),
         };
         Ok(develop::shrink(&source, size))
+    }
+
+    /// Số cho các thanh sáng và màu, tính từ phần ảnh nằm trong khung cắt.
+    pub fn auto_tone(&self, path: &Path, crop: &Crop) -> Result<Tone, Failure> {
+        Ok(auto::tone(&crop::cut(&self.open(path)?.draft, &crop.in_range())))
+    }
+
+    /// Góc làm thẳng ảnh, khi ảnh đã xoay và lật như trong `crop`.
+    pub fn auto_level(&self, path: &Path, crop: &Crop) -> Result<Option<f32>, Failure> {
+        let crop = Crop { turns: crop.turns, flip: crop.flip, ..Crop::default() };
+        Ok(auto::level(&crop::cut(&self.open(path)?.draft, &crop)))
     }
 
     /// Xem nhanh một ảnh khác với bản chỉnh của nó, không đụng tới ảnh đang mở.
