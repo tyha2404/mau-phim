@@ -15,6 +15,7 @@ use crate::{
     wax::{pulse, wax_circle},
     workspace::{Workspace, drop_later, file_name, stem, work},
 };
+use mau_phim_core::lang::tr;
 
 pub enum Thumb {
     Loading,
@@ -53,7 +54,11 @@ impl Workspace {
                     .child(link("folder", shown, cx.listener(|this, _, _, cx| this.choose_folder(cx)))),
             )
             .when(self.photos.as_ref().is_some_and(|photos| photos.len() > 1), |this| {
-                let label = if self.picked.is_some() { "Thôi chọn" } else { "Chọn nhiều ảnh" };
+                let label = if self.picked.is_some() {
+                    tr("Thôi chọn", "Stop selecting")
+                } else {
+                    tr("Chọn nhiều ảnh", "Select photos")
+                };
                 let toggle = link("picking", label, cx.listener(|this, _, _, cx| this.toggle_picking(cx)));
                 this.child(div().px_4().pb_2().child(toggle))
             })
@@ -64,11 +69,13 @@ impl Workspace {
                 uniform_list("strip", count, rows).track_scroll(&self.strip).flex_1().min_h_0()
             }))
             .when(self.photos.is_none() && self.folder_error.is_none(), |this| {
-                this.child(div().px_4().caption().text_color(colour(QUIET)).child("Đang tìm ảnh…"))
+                this.child(
+                    div().px_4().caption().text_color(colour(QUIET)).child(tr("Đang tìm ảnh…", "Looking for photos…")),
+                )
             })
             .child(div().mt_auto().flex_shrink_0().px_4().py_2().child(link(
                 "show-shortcuts",
-                "Phím tắt ⌘/",
+                tr("Phím tắt ⌘/", "Shortcuts ⌘/"),
                 cx.listener(|this, _, window, cx| this.show_shortcuts(window, cx)),
             )))
     }
@@ -110,7 +117,7 @@ impl Workspace {
                 .caption()
                 .text_center()
                 .text_color(colour(QUIET))
-                .child("Không đọc được")
+                .child(tr("Không đọc được", "Cannot be read"))
                 .into_any_element(),
             _ => pulse(SharedString::from(format!("loading-{name}")), div().size_full().bg(colour(WELL)))
                 .into_any_element(),

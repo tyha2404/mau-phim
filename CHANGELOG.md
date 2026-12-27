@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- English and Vietnamese: the app follows the language of your Mac, or your choice in the Màu Phim menu.
 - Màu Phim is open source under the GNU AGPL 3.0.
 
 ## 0.2.0 - 2026-12-27

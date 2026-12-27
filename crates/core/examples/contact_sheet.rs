@@ -24,7 +24,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         let photo = photo::open(&path)?;
         page += &format!("<h2>{}</h2><div>", path.file_name().unwrap_or_default().to_string_lossy());
         let plain = ("none", "Không phim", "Ảnh gốc sau khi đọc");
-        for (id, name, description) in std::iter::once(plain).chain(FILMS.iter().map(|f| (f.id, f.name, f.description)))
+        for (id, name, description) in
+            std::iter::once(plain).chain(FILMS.iter().map(|f| (f.id, f.name, f.description.vi)))
         {
             let params = Params { film: id.into(), ..Params::default() };
             let file = format!("{i}-{id}.jpg");

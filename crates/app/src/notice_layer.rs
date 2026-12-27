@@ -6,6 +6,7 @@ use gpui_kit::{
     AnyElement, Bounds, BoxShadow, Context, FontWeight, IntoElement, PathBuilder, Pixels, Role, SharedString,
     SystemNotification, base::TestSupportExt as _, canvas, div, point, prelude::*, px, relative,
 };
+use mau_phim_core::lang::tr;
 
 use crate::{
     controls::link,
@@ -49,7 +50,7 @@ impl Workspace {
             cx.show_system_notification(SystemNotification {
                 tag: tag.into(),
                 title: "Màu Phim".into(),
-                body: body.into(),
+                body: body.to_string().into(),
                 actions: Vec::new(),
             });
         }
@@ -61,7 +62,9 @@ impl Workspace {
             Act::StopExport => self.stop_export(cx),
             Act::RetryExport { paths, folder: Some(folder) } => self.export_to(paths, folder, cx),
             Act::RetryExport { paths, folder: None } => {
-                self.ask_path("Chọn nơi lưu ảnh", true, cx, |this, folder, cx| this.export_to(paths, folder, cx))
+                self.ask_path(tr("Chọn nơi lưu ảnh", "Choose where to save"), true, cx, |this, folder, cx| {
+                    this.export_to(paths, folder, cx)
+                })
             }
             Act::UndoGroup if self.group.is_some() => self.undo(cx),
             Act::UndoGroup => {}
@@ -91,6 +94,7 @@ impl Workspace {
 
     fn render_notice(&self, notice: Notice, cx: &mut Context<Self>) -> AnyElement {
         let Notice { key, kind, text, acts, command, progress, .. } = notice;
+        let text = SharedString::from(text.to_string());
         let bad = kind == Kind::Error;
         let acts = acts
             .into_iter()
@@ -100,7 +104,7 @@ impl Workspace {
             let key = key.clone();
             link(
                 SharedString::from(format!("close-{key}")),
-                "Đóng",
+                tr("Đóng", "Close"),
                 cx.listener(move |this, _, _, cx| {
                     this.notices.dismiss(&key);
                     cx.notify();

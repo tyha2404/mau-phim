@@ -17,6 +17,7 @@ use base64::{Engine, prelude::BASE64_STANDARD};
 use mau_phim_core::{
     edits::{Params, Suggestion},
     film,
+    lang::Lang,
 };
 use serde_json::{Value, json};
 
@@ -77,22 +78,29 @@ impl Ai {
 
 impl Turn<'_> {
     /// `photo` và `reference` là JPEG đã thu nhỏ, không còn thông tin chụp.
-    pub fn suggest(&self, photo: &[u8], reference: Option<&[u8]>, wish: &str) -> Result<Suggestion, Failure> {
+    pub fn suggest(
+        &self,
+        photo: &[u8],
+        reference: Option<&[u8]>,
+        wish: &str,
+        lang: Lang,
+    ) -> Result<Suggestion, Failure> {
         let wish: String = wish.trim().chars().take(WISH).collect();
         let picture = |bytes: &[u8]| {
             let data = BASE64_STANDARD.encode(bytes);
             json!({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": data}})
         };
-        let mut content = vec![json!({"type": "text", "text": prompt(&wish, reference.is_some())}), picture(photo)];
+        let mut content =
+            vec![json!({"type": "text", "text": prompt(&wish, reference.is_some(), lang)}), picture(photo)];
         content.extend(reference.map(picture));
         let message = json!({"type": "user", "message": {"role": "user", "content": content}});
-        let mut suggestion = parse(&self.run(format!("{message}\n"))?)?;
+        let mut suggestion = parse(&self.run(format!("{message}\n"), lang)?)?;
         suggestion.wish = wish;
         suggestion.at = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs().to_string();
         Ok(suggestion)
     }
 
-    fn run(&self, input: String) -> Result<String, Failure> {
+    fn run(&self, input: String, lang: Lang) -> Result<String, Failure> {
         let Ai { claude, patience, .. } = self.0;
         let failed = |e: std::io::Error| Failure::new("ai_failed", &e.to_string());
         // Thư mục trống: không có cấu hình dự án nào được nạp.
@@ -102,7 +110,7 @@ impl Turn<'_> {
         command
             .args(["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"])
             .args(["--no-session-persistence", "--tools", "", "--strict-mcp-config", "--setting-sources", "project"])
-            .args(["--model", "sonnet", "--json-schema", &schema().to_string()])
+            .args(["--model", "sonnet", "--json-schema", &schema(lang).to_string()])
             .current_dir(&empty)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped());
@@ -152,11 +160,12 @@ fn login_path() -> &'static str {
     })
 }
 
-fn schema() -> Value {
+fn schema(lang: Lang) -> Value {
+    let language = language(lang);
     let films: Vec<&str> = std::iter::once("none").chain(film::FILMS.iter().map(|f| f.id)).collect();
     let mut fields = json!({
         "film": {"type": "string", "enum": films},
-        "reason": {"type": "string", "description": "một hoặc hai câu tiếng Việt dễ hiểu, dưới 300 ký tự"},
+        "reason": {"type": "string", "description": format!("một hoặc hai câu {language} dễ hiểu, dưới 300 ký tự")},
     });
     for (name, help) in SLIDERS {
         fields[name] = json!({"type": "number", "description": help});
@@ -165,8 +174,15 @@ fn schema() -> Value {
     json!({"type": "object", "required": required, "properties": fields})
 }
 
-fn prompt(wish: &str, has_reference: bool) -> String {
-    let films: String = film::FILMS.iter().map(|f| format!("- {}: {}. {}\n", f.id, f.name, f.description)).collect();
+fn language(lang: Lang) -> &'static str {
+    match lang {
+        Lang::Vi => "tiếng Việt",
+        Lang::En => "tiếng Anh (English)",
+    }
+}
+
+fn prompt(wish: &str, has_reference: bool, lang: Lang) -> String {
+    let films: String = film::FILMS.iter().map(|f| format!("- {}: {}. {}\n", f.id, f.name, f.description.vi)).collect();
     let sliders: String = SLIDERS.iter().map(|(name, help)| format!("- {name}: {help}\n")).collect();
     let reference = if has_reference {
         "Ảnh thứ hai là ảnh mẫu: đưa màu sắc, độ sáng và độ tương phản của ảnh thứ nhất lại gần ảnh mẫu.\n"
@@ -185,7 +201,9 @@ fn prompt(wish: &str, has_reference: bool) -> String {
          {reference}{wish}\
          Chỉ kéo những thanh ảnh thật sự cần. Giữ da người tự nhiên, đừng để cháy vùng sáng. \
          Màu phim đã tự đổi màu và tương phản, nên đừng cộng thêm quá tay. \
-         Trong reason, nói ngắn gọn ảnh thiếu gì và bạn đã làm gì, cho người mới học chỉnh ảnh."
+         Trong reason, nói ngắn gọn ảnh thiếu gì và bạn đã làm gì, cho người mới học chỉnh ảnh. \
+         Viết reason bằng {}.",
+        language(lang)
     )
 }
 

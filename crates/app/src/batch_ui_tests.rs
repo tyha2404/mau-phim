@@ -72,7 +72,7 @@ fn edits_a_whole_set(cx: &mut TestAppContext) {
     let half = bench.folder("dừng");
     export(&bench, cx, &half);
     bench.click(cx, "stop-export");
-    bench.wait(cx, "dừng", |view| view.notice("export").is_some_and(|n| n.text.contains("Đã dừng")));
+    bench.wait(cx, "dừng", |view| view.notice("export").is_some_and(|n| n.text.vi.contains("Đã dừng")));
     let made = files(&half);
     assert!(made.len() < 3, "{made:?}");
     for name in made {

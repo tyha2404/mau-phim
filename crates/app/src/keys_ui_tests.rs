@@ -118,7 +118,7 @@ fn every_shortcut_works(cx: &mut TestAppContext) {
         assert!(options.directories);
         Some(vec![out])
     });
-    bench.wait(cx, "xuất xong", |view| view.notice("export").is_some_and(|n| n.text.contains("Đã xuất IMG_2")));
+    bench.wait(cx, "xuất xong", |view| view.notice("export").is_some_and(|n| n.text.vi.contains("Đã xuất IMG_2")));
 
     press(cx, "cmd-/");
     assert!(bench.find(cx, "shortcuts").is_some());
@@ -253,7 +253,7 @@ fn held_keys_run_once(cx: &mut TestAppContext) {
     cx.simulate_path_prompt_response(move |_| Some(vec![chosen]));
     bench.frame(cx);
     assert!(!cx.did_prompt_for_paths(), "chỉ hỏi nơi lưu một lần");
-    bench.wait(cx, "xuất xong", |view| view.notice("export").is_some_and(|n| n.text.contains("Đã xuất")));
+    bench.wait(cx, "xuất xong", |view| view.notice("export").is_some_and(|n| n.text.vi.contains("Đã xuất")));
     assert_eq!(fs::read_dir(&out).unwrap().count(), 1);
 
     // Huỷ rồi thì mở lại được.

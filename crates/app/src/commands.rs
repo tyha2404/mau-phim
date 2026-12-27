@@ -4,7 +4,9 @@ use std::rc::Rc;
 
 use gpui_kit::{Action, App, KeyBinding, KeyBindingContextPredicate, Menu, MenuItem, NoAction, SharedString};
 
-use crate::films;
+use mau_phim_core::lang::tr;
+
+use crate::{films, settings::Language};
 
 gpui_kit::actions!(
     mau_phim,
@@ -44,6 +46,10 @@ gpui_kit::actions!(
 #[action(namespace = mau_phim, no_json)]
 pub struct PickFilm(pub usize);
 
+#[derive(Clone, PartialEq, Debug, Default, Action)]
+#[action(namespace = mau_phim, no_json)]
+pub struct SetLanguage(pub Language);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Group {
     Photos,
@@ -58,10 +64,10 @@ impl Group {
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::Photos => "Ảnh",
-            Self::Edit => "Chỉnh màu",
-            Self::Ai => "AI và xuất ảnh",
-            Self::App => "Ứng dụng",
+            Self::Photos => tr("Ảnh", "Photo"),
+            Self::Edit => tr("Chỉnh màu", "Edit"),
+            Self::Ai => tr("AI và xuất ảnh", "AI and export"),
+            Self::App => tr("Ứng dụng", "App"),
         }
     }
 }
@@ -111,7 +117,7 @@ pub fn all() -> Vec<Command> {
     let films = DIGITS.iter().enumerate().map(|(n, key)| (*key, Box::new(PickFilm(n)) as Box<dyn Action>)).collect();
     vec![
         two(
-            "Ảnh trước, ảnh sau",
+            tr("Ảnh trước, ảnh sau", "Previous photo, next photo"),
             Photos,
             Photo,
             "← →",
@@ -119,36 +125,74 @@ pub fn all() -> Vec<Command> {
             ("right", Box::new(NextPhoto)),
         ),
         two(
-            "Ảnh hàng trên, ảnh hàng dưới",
+            tr("Ảnh hàng trên, ảnh hàng dưới", "Photo above, photo below"),
             Photos,
             Photo,
             "↑ ↓",
             ("up", Box::new(PhotoAbove)),
             ("down", Box::new(PhotoBelow)),
         ),
-        one("Phóng to 100%, về vừa khung", Photos, Photo, "Z", "z", Box::new(ToggleZoom)),
-        one("Chọn hoặc bỏ chọn ảnh đang mở", Photos, Photo, "dấu cách", "space", Box::new(TogglePick)),
-        one("Chọn tất cả ảnh", Photos, Photo, "⌘A", "cmd-a", Box::new(PickAll)),
-        one("Thôi chọn", Photos, Photo, "Esc", "escape", Box::new(StopPicking)),
+        one(
+            tr("Phóng to 100%, về vừa khung", "Zoom to 100%, fit to window"),
+            Photos,
+            Photo,
+            "Z",
+            "z",
+            Box::new(ToggleZoom),
+        ),
+        one(
+            tr("Chọn hoặc bỏ chọn ảnh đang mở", "Select or deselect the open photo"),
+            Photos,
+            Photo,
+            tr("dấu cách", "space"),
+            "space",
+            Box::new(TogglePick),
+        ),
+        one(tr("Chọn tất cả ảnh", "Select all photos"), Photos, Photo, "⌘A", "cmd-a", Box::new(PickAll)),
+        one(tr("Thôi chọn", "Stop selecting"), Photos, Photo, "Esc", "escape", Box::new(StopPicking)),
         Command {
-            name: "Chọn màu phim; 0 là không phim", group: Edit, scope: Photo, shown: "1 … 9, 0", keys: films
+            name: tr("Chọn màu phim; 0 là không phim", "Pick a film look; 0 is no film"),
+            group: Edit,
+            scope: Photo,
+            shown: "1 … 9, 0",
+            keys: films,
         },
-        two("Tối đi, sáng lên", Edit, Photo, "[ ]", ("[", Box::new(Darker)), ("]", Box::new(Brighter))),
-        two("Lạnh hơn, ấm hơn", Edit, Photo, "; '", (";", Box::new(Cooler)), ("'", Box::new(Warmer))),
+        two(
+            tr("Tối đi, sáng lên", "Darker, brighter"),
+            Edit,
+            Photo,
+            "[ ]",
+            ("[", Box::new(Darker)),
+            ("]", Box::new(Brighter)),
+        ),
+        two(
+            tr("Lạnh hơn, ấm hơn", "Cooler, warmer"),
+            Edit,
+            Photo,
+            "; '",
+            (";", Box::new(Cooler)),
+            ("'", Box::new(Warmer)),
+        ),
         // Cần biết lúc thả phím, nên `workspace` tự nghe phím này.
-        Command { name: "Giữ để xem ảnh gốc", group: Edit, scope: Photo, shown: "\\", keys: Vec::new() },
-        one("Hoàn tác", Edit, Photo, "⌘Z", "cmd-z", Box::new(Undo)),
-        one("Làm lại", Edit, Photo, "⇧⌘Z", "cmd-shift-z", Box::new(Redo)),
-        one("Đặt lại ảnh", Edit, Photo, "⌘⌫", "cmd-backspace", Box::new(Reset)),
-        one("Chép kiểu chỉnh", Edit, Photo, "⌘C", "cmd-c", Box::new(CopyLook)),
-        one("Dán kiểu chỉnh", Edit, Photo, "⌘V", "cmd-v", Box::new(PasteLook)),
-        one("AI chỉnh ảnh", Ai, Workspace, "⌘↩", "cmd-enter", Box::new(AskAi)),
-        one("Xuất ảnh", Ai, Workspace, "⌘E", "cmd-e", Box::new(Export)),
-        one("Mở thư mục ảnh", Group::App, Workspace, "⌘O", "cmd-o", Box::new(OpenFolder)),
-        one("Bảng phím tắt", Group::App, Workspace, "⌘/", "cmd-/", Box::new(ShowShortcuts)),
-        one("Ẩn Màu Phim", Group::App, Everywhere, "⌘H", "cmd-h", Box::new(HideApp)),
-        one("Thu nhỏ cửa sổ", Group::App, Everywhere, "⌘M", "cmd-m", Box::new(Minimize)),
-        one("Thoát", Group::App, Everywhere, "⌘Q", "cmd-q", Box::new(Quit)),
+        Command {
+            name: tr("Giữ để xem ảnh gốc", "Hold to see the original"),
+            group: Edit,
+            scope: Photo,
+            shown: "\\",
+            keys: Vec::new(),
+        },
+        one(tr("Hoàn tác", "Undo"), Edit, Photo, "⌘Z", "cmd-z", Box::new(Undo)),
+        one(tr("Làm lại", "Redo"), Edit, Photo, "⇧⌘Z", "cmd-shift-z", Box::new(Redo)),
+        one(tr("Đặt lại ảnh", "Reset photo"), Edit, Photo, "⌘⌫", "cmd-backspace", Box::new(Reset)),
+        one(tr("Chép kiểu chỉnh", "Copy look"), Edit, Photo, "⌘C", "cmd-c", Box::new(CopyLook)),
+        one(tr("Dán kiểu chỉnh", "Paste look"), Edit, Photo, "⌘V", "cmd-v", Box::new(PasteLook)),
+        one(tr("AI chỉnh ảnh", "Edit with AI"), Ai, Workspace, "⌘↩", "cmd-enter", Box::new(AskAi)),
+        one(tr("Xuất ảnh", "Export"), Ai, Workspace, "⌘E", "cmd-e", Box::new(Export)),
+        one(tr("Mở thư mục ảnh", "Open photo folder"), Group::App, Workspace, "⌘O", "cmd-o", Box::new(OpenFolder)),
+        one(tr("Bảng phím tắt", "Keyboard shortcuts"), Group::App, Workspace, "⌘/", "cmd-/", Box::new(ShowShortcuts)),
+        one(tr("Ẩn Màu Phim", "Hide Màu Phim"), Group::App, Everywhere, "⌘H", "cmd-h", Box::new(HideApp)),
+        one(tr("Thu nhỏ cửa sổ", "Minimise window"), Group::App, Everywhere, "⌘M", "cmd-m", Box::new(Minimize)),
+        one(tr("Thoát", "Quit"), Group::App, Everywhere, "⌘Q", "cmd-q", Box::new(Quit)),
     ]
 }
 
@@ -183,7 +227,7 @@ pub fn tip(action: &dyn Action) -> SharedString {
 }
 
 /// Thanh menu của macOS. GPUI tự ghi phím cạnh mỗi mục, theo các phím đã gắn.
-pub fn menus() -> Vec<Menu> {
+pub fn menus(language: Language) -> Vec<Menu> {
     let mut menus = Vec::new();
     for group in [Group::App, Group::Photos, Group::Edit, Group::Ai] {
         let mut items = Vec::new();
@@ -191,15 +235,31 @@ pub fn menus() -> Vec<Menu> {
             if command.keys.len() > 2 {
                 let films = command.keys.into_iter().zip(films::all());
                 let films = films.map(|((_, action), (_, name, _))| item(name.into(), action));
-                items.push(MenuItem::submenu(Menu::new("Màu phim").items(films)));
+                items.push(MenuItem::submenu(Menu::new(tr("Màu phim", "Film look")).items(films)));
                 continue;
             }
-            // Hai phím ngược nhau có tên dạng "Tối đi, sáng lên": mỗi phím một mục.
+            // Hai phím ngược nhau có tên dạng tr("Tối đi, sáng lên", "Darker, brighter"): mỗi phím một mục.
             for ((_, action), name) in command.keys.into_iter().zip(command.name.split(", ")) {
                 let mut letters = name.chars();
                 let first = letters.next().into_iter().flat_map(char::to_uppercase);
                 items.push(item(first.chain(letters).collect(), action));
             }
+        }
+        if group == Group::App {
+            // Tên các ngôn ngữ không dịch, để ai lỡ chọn nhầm cũng tìm được đường về.
+            let choices = [
+                (Language::System, tr("Theo máy", "Same as the system")),
+                (Language::Vi, "Tiếng Việt"),
+                (Language::En, "English"),
+            ];
+            let choices = choices.map(|(each, name)| MenuItem::Action {
+                name: name.into(),
+                action: Box::new(SetLanguage(each)),
+                os_action: None,
+                checked: each == language,
+                disabled: false,
+            });
+            items.push(MenuItem::submenu(Menu::new(tr("Ngôn ngữ (Language)", "Language")).items(choices)));
         }
         let name = if group == Group::App { "Màu Phim" } else { group.name() };
         menus.push(Menu::new(name).items(items));
@@ -278,7 +338,7 @@ mod tests {
                 }
             }
         }
-        let menus = menus();
+        let menus = menus(Language::System);
         let names: Vec<_> = menus.iter().map(|menu| menu.name.to_string()).collect();
         assert_eq!(names, ["Màu Phim", "Ảnh", "Chỉnh màu", "AI và xuất ảnh"]);
         let mut found = Vec::new();
@@ -293,6 +353,10 @@ mod tests {
             }
         }
         for (name, action) in &found {
+            if action.partial_eq(&SetLanguage(Language::System)) || ["Tiếng Việt", "English"].contains(&name.as_str())
+            {
+                continue;
+            }
             assert!(of(action.as_ref()).is_some(), "{name} không có trong bảng lệnh");
         }
         let name_of = |action: &dyn Action| &found.iter().find(|(_, each)| each.partial_eq(action)).unwrap().0;

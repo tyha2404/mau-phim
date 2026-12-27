@@ -14,6 +14,7 @@ use crate::{
     theme::*,
     workspace::Workspace,
 };
+use mau_phim_core::lang::tr;
 
 impl Workspace {
     pub fn show_shortcuts(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -71,7 +72,7 @@ impl Workspace {
             .id("shortcuts")
             .test_support()
             .role(Role::Dialog)
-            .aria_label("Phím tắt")
+            .aria_label(tr("Phím tắt", "Keyboard shortcuts"))
             .w(px(800.))
             .rounded(px(8.))
             .border_1()
@@ -81,14 +82,21 @@ impl Workspace {
             .flex()
             .flex_col()
             .gap_4()
-            .child(div().flex().items_center().justify_between().child(div().title().child("Phím tắt")).child(button(
-                "close-shortcuts",
-                "Đóng",
-                Look::Plain,
-                false,
-                Some("Đóng Esc".into()),
-                cx.listener(|this, _, window, cx| this.close_shortcuts(window, cx)),
-            )))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(div().title().child(tr("Phím tắt", "Keyboard shortcuts")))
+                    .child(button(
+                        "close-shortcuts",
+                        tr("Đóng", "Close"),
+                        Look::Plain,
+                        false,
+                        Some(tr("Đóng Esc", "Close Esc").into()),
+                        cx.listener(|this, _, window, cx| this.close_shortcuts(window, cx)),
+                    )),
+            )
             .child(
                 div().flex().gap_8().child(column([Group::Photos, Group::App])).child(column([Group::Edit, Group::Ai])),
             );

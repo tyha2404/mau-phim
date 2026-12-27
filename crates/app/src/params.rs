@@ -1,6 +1,6 @@
 //! Các thanh kéo: tên, giới hạn, câu giải thích và cách ghi giá trị.
 
-use mau_phim_core::edits::Params;
+use mau_phim_core::{edits::Params, lang::tr};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Slider {
@@ -40,29 +40,35 @@ impl Slider {
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::Strength => "Cường độ",
-            Self::Exposure => "Sáng",
-            Self::Temperature => "Ấm / lạnh",
-            Self::Contrast => "Tương phản",
-            Self::Highlights => "Vùng sáng",
-            Self::Shadows => "Vùng tối",
-            Self::Tint => "Xanh lá / hồng",
-            Self::Saturation => "Độ đậm màu",
-            Self::Grain => "Hạt phim",
+            Self::Strength => tr("Cường độ", "Strength"),
+            Self::Exposure => tr("Sáng", "Brightness"),
+            Self::Temperature => tr("Ấm / lạnh", "Warm / cool"),
+            Self::Contrast => tr("Tương phản", "Contrast"),
+            Self::Highlights => tr("Vùng sáng", "Highlights"),
+            Self::Shadows => tr("Vùng tối", "Shadows"),
+            Self::Tint => tr("Xanh lá / hồng", "Green / pink"),
+            Self::Saturation => tr("Độ đậm màu", "Colour intensity"),
+            Self::Grain => tr("Hạt phim", "Film grain"),
         }
     }
 
     pub fn help(self) -> &'static str {
         match self {
-            Self::Strength => "Kéo về trái để màu phim nhẹ đi.",
-            Self::Exposure => "Làm cả ảnh sáng lên hoặc tối đi.",
-            Self::Temperature => "Phải thì ngả vàng, trái thì ngả xanh.",
-            Self::Contrast => "Phải thì sáng tối tách rõ, trái thì ảnh dịu.",
-            Self::Highlights => "Kéo về trái để cứu trời và chỗ bị chói.",
-            Self::Shadows => "Kéo về phải để thấy rõ chi tiết trong bóng.",
-            Self::Tint => "Sửa ảnh bị ám màu, như dưới đèn tuýp.",
-            Self::Saturation => "Phải thì màu rực, trái hết cỡ thì đen trắng.",
-            Self::Grain => "Thêm hạt mịn như ảnh chụp bằng phim.",
+            Self::Strength => tr("Kéo về trái để màu phim nhẹ đi.", "Drag left for a lighter film look."),
+            Self::Exposure => tr("Làm cả ảnh sáng lên hoặc tối đi.", "Makes the whole photo lighter or darker."),
+            Self::Temperature => tr("Phải thì ngả vàng, trái thì ngả xanh.", "Right turns yellower, left turns bluer."),
+            Self::Contrast => {
+                tr("Phải thì sáng tối tách rõ, trái thì ảnh dịu.", "Right separates light and dark, left is softer.")
+            }
+            Self::Highlights => tr("Kéo về trái để cứu trời và chỗ bị chói.", "Drag left to rescue skies and glare."),
+            Self::Shadows => {
+                tr("Kéo về phải để thấy rõ chi tiết trong bóng.", "Drag right to see detail in the shade.")
+            }
+            Self::Tint => tr("Sửa ảnh bị ám màu, như dưới đèn tuýp.", "Fixes a colour cast, as under tube lights."),
+            Self::Saturation => {
+                tr("Phải thì màu rực, trái hết cỡ thì đen trắng.", "Right is vivid, fully left is black and white.")
+            }
+            Self::Grain => tr("Thêm hạt mịn như ảnh chụp bằng phim.", "Adds fine grain like a photo shot on film."),
         }
     }
 
@@ -115,14 +121,10 @@ impl Slider {
         } = value;
     }
 
-    /// Giá trị như người dùng đọc: dấu phẩy thập phân, dấu trừ thật, dấu + khi thanh có hai chiều.
+    /// Giá trị như người dùng đọc: dấu thập phân theo ngôn ngữ, dấu trừ thật, dấu + khi thanh có hai chiều.
     pub fn written(self, value: f32) -> String {
-        let text = if self == Self::Exposure {
-            format!("{value:.2}").replace('.', ",")
-        } else {
-            format!("{:.0}", value.round())
-        };
-        let text = text.replace("-0,00", "0,00").replace('-', "−");
+        let text = if self == Self::Exposure { format!("{value:.2}") } else { format!("{:.0}", value.round()) };
+        let text = text.replace("-0.00", "0.00").replace('-', "−").replace('.', tr(",", "."));
         let text = if text == "−0" { "0".into() } else { text };
         if self.range().0 < 0.0 && value > 0.0 { format!("+{text}") } else { text }
     }
@@ -135,6 +137,8 @@ pub fn is_edited(params: &Params) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use mau_phim_core::lang::{self, Lang};
+
     use super::*;
 
     #[test]
@@ -144,6 +148,17 @@ mod tests {
         assert!(!is_edited(&Params { strength: 40.0, ..default.clone() }));
         assert!(is_edited(&Params { film: "velvia".into(), ..default.clone() }));
         assert!(is_edited(&Params { grain: 1.0, ..default }));
+    }
+
+    #[test]
+    fn numbers_follow_the_language() {
+        let shown = || Slider::Exposure.written(0.5);
+        assert_eq!(shown(), "+0,50");
+        lang::use_lang(Lang::En);
+        assert_eq!(shown(), "+0.50");
+        assert_eq!(Slider::Exposure.written(-1.25), "−1.25");
+        assert_eq!(Slider::Exposure.written(-0.001), "0.00");
+        assert_eq!((lang::photos(1), lang::photos(3)), ("1 photo".into(), "3 photos".into()));
     }
 
     #[test]

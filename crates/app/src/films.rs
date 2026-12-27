@@ -7,11 +7,12 @@ use gpui_kit::{
 use mau_phim_core::film::FILMS;
 
 use crate::{theme::*, workspace::Workspace};
+use mau_phim_core::{lang::tr, say};
 
 /// `none` rồi tới các màu phim, đúng thứ tự phím 0…9.
 pub fn all() -> impl Iterator<Item = (&'static str, &'static str, &'static str)> {
-    let plain = ("none", "Không phim", "Màu gốc của máy ảnh");
-    std::iter::once(plain).chain(FILMS.iter().map(|film| (film.id, film.name, film.description)))
+    let plain = ("none", tr("Không phim", "No film"), tr("Màu gốc của máy ảnh", "The camera's own colours"));
+    std::iter::once(plain).chain(FILMS.iter().map(|film| (film.id, film.name, film.description.text())))
 }
 
 impl Workspace {
@@ -27,7 +28,7 @@ impl Workspace {
         let cells: Vec<_> = all()
             .enumerate()
             .map(|(key, (id, name, description))| {
-                let tip = SharedString::from(format!("{description}. Phím {key}"));
+                let tip = SharedString::from(say!("{description}. Phím {key}", "{description}. Key {key}").to_string());
                 let chosen = id == now;
                 let sample = self.samples.get(id).cloned();
                 div()

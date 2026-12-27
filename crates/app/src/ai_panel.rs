@@ -14,7 +14,11 @@ use gpui_kit::{
     prelude::*,
     px,
 };
-use mau_phim_core::edits::{Params, Suggestion};
+use mau_phim_core::{
+    edits::{Params, Suggestion},
+    lang::{self, tr},
+    say,
+};
 use mau_phim_service::Failure;
 
 use crate::{
@@ -48,14 +52,13 @@ pub struct AiPanel {
     glide: Option<Glide>,
 }
 
+fn hint() -> &'static str {
+    tr("Ví dụ: ấm, hoài cổ. Để trống thì AI tự chọn.", "For example: warm, nostalgic")
+}
+
 impl AiPanel {
     pub fn new(window: &mut Window, cx: &mut Context<Workspace>) -> Self {
-        let wish = cx.new(|cx| {
-            TextareaState::new(window, cx)
-                .rows(2)
-                .submit_on_enter(true)
-                .placeholder("Ví dụ: ấm, hoài cổ. Để trống thì AI tự chọn.")
-        });
+        let wish = cx.new(|cx| TextareaState::new(window, cx).rows(2).submit_on_enter(true).placeholder(hint()));
         cx.subscribe_in(&wish, window, |this, _, event: &InputEvent, window, cx| match event {
             InputEvent::PressEnter { shift: false, .. } => {
                 // Bộ gõ đang ghép dấu: Enter này là nhận chữ.
@@ -78,6 +81,11 @@ impl AiPanel {
             copied: false,
             glide: None,
         }
+    }
+
+    /// Ô chữ tự giữ câu gợi ý của nó, nên phải được báo khi đổi ngôn ngữ.
+    pub fn translate(&self, window: &mut Window, cx: &mut Context<Workspace>) {
+        self.wish.update(cx, |wish, cx| wish.set_placeholder(hint(), window, cx));
     }
 
     pub fn is_typing(&self, window: &Window, cx: &App) -> bool {
@@ -133,7 +141,8 @@ impl Workspace {
         cx.notify();
         let wish: String = self.ai.wish.read(cx).value().chars().take(LONGEST_WISH).collect();
         let (service, reference, file) = (self.service.clone(), self.ai.reference.clone(), path.clone());
-        let answer = work_apart(move || service.suggest(&file, &wish, reference.as_deref(), true));
+        let lang = lang::now();
+        let answer = work_apart(move || service.suggest(&file, &wish, reference.as_deref(), true, lang));
         cx.spawn(async move |this, cx| {
             let answer = answer.await;
             this.update(cx, |this, cx| {
@@ -162,7 +171,8 @@ impl Workspace {
         if self.current.as_ref() == Some(&path) {
             self.start_glide(before, cx);
         } else {
-            let text = format!("AI đã chỉnh xong {}.", short(&path));
+            let name = short(&path);
+            let text = say!("AI đã chỉnh xong {name}.", "AI has edited {name}.");
             self.tell(Notice::new("ai", Kind::Done, text).act(Act::OpenPhoto(path.clone())), cx);
         }
         // Thêm một bước kể cả khi trùng thông số cũ, để hoàn tác luôn bỏ đúng đề xuất này.
@@ -228,7 +238,7 @@ impl Workspace {
     fn tell_ai_trouble(&mut self, path: &Path, error: Failure, cx: &mut Context<Self>) {
         let command = command_for(error.kind);
         // Lỗi cài đặt hay đăng nhập không phải của riêng ảnh nào.
-        let text = if command.is_some() { error.message } else { format!("{}: {}", short(path), error.message) };
+        let text = if command.is_some() { error.message } else { error.message.after(&format!("{}: ", short(path))) };
         let mut notice = Notice::new("ai", Kind::Error, text).act(Act::RetryAi);
         notice.command = command;
         self.tell(notice, cx);
@@ -248,7 +258,7 @@ impl Workspace {
             .child(div().flex_1().min_w_0().font_family("Menlo").caption().child(command))
             .child(link(
                 "copy-command",
-                if self.ai.copied { "Đã chép" } else { "Sao chép" },
+                if self.ai.copied { tr("Đã chép", "Copied") } else { tr("Sao chép", "Copy") },
                 cx.listener(move |this, _, _, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(command.into()));
                     this.ai.copied = true;
@@ -258,7 +268,7 @@ impl Workspace {
     }
 
     pub fn choose_reference(&mut self, cx: &mut Context<Self>) {
-        self.ask_path("Chọn ảnh mẫu", false, cx, |this, path, cx| {
+        self.ask_path(tr("Chọn ảnh mẫu", "Choose a reference photo"), false, cx, |this, path, cx| {
             this.ai.reference = Some(path);
             cx.notify();
         });
@@ -267,9 +277,14 @@ impl Workspace {
     pub fn render_ai(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let ready = self.is_open() && self.ai.asking.is_none();
         let label = match &self.ai.asking {
-            None => "AI chỉnh ảnh".to_string(),
-            Some(path) if self.current.as_ref() == Some(path) => "AI đang xem ảnh…".into(),
-            Some(path) => format!("AI đang chỉnh {}…", short(path)),
+            None => tr("AI chỉnh ảnh", "Edit with AI").to_string(),
+            Some(path) if self.current.as_ref() == Some(path) => {
+                tr("AI đang xem ảnh…", "AI is looking at the photo…").into()
+            }
+            Some(path) => {
+                let name = short(path);
+                say!("AI đang chỉnh {name}…", "AI is editing {name}…").to_string()
+            }
         };
         let look = if is_edited(&self.params()) || self.picked.is_some() { Look::Ai } else { Look::Main };
         let reference = match &self.ai.reference {
@@ -279,10 +294,10 @@ impl Workspace {
                 .gap_2()
                 .min_w_0()
                 .caption()
-                .child(div().min_w_0().truncate().child(format!("Ảnh mẫu: {}", file_name(path))))
+                .child(div().min_w_0().truncate().child(format!("{}: {}", tr("Ảnh mẫu", "Reference"), file_name(path))))
                 .child(link(
                     "drop-reference",
-                    "Bỏ",
+                    tr("Bỏ", "Remove"),
                     cx.listener(|this, _, _, cx| {
                         this.ai.reference = None;
                         cx.notify();
@@ -291,7 +306,7 @@ impl Workspace {
                 .into_any_element(),
             None => link(
                 "reference",
-                "Thêm ảnh mẫu có màu bạn thích",
+                tr("Thêm ảnh mẫu có màu bạn thích", "Add a photo whose colours you like"),
                 cx.listener(|this, _, _, cx| this.choose_reference(cx)),
             )
             .into_any_element(),
@@ -309,15 +324,17 @@ impl Workspace {
             .flex()
             .flex_col()
             .gap_2()
-            .child(div().font_weight(FontWeight::SEMIBOLD).child("Bạn muốn ảnh trông thế nào?"))
             .child(
                 div()
-                    .id("wish")
-                    .test_support()
-                    .w_full()
-                    .rounded(px(6.))
-                    .bg(colour(WELL))
-                    .child(Textarea::new(&self.ai.wish).bg(colour(WELL)).aria_label("Bạn muốn ảnh trông thế nào?")),
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(tr("Bạn muốn ảnh trông thế nào?", "How should the photo look?")),
+            )
+            .child(
+                div().id("wish").test_support().w_full().rounded(px(6.)).bg(colour(WELL)).child(
+                    Textarea::new(&self.ai.wish)
+                        .bg(colour(WELL))
+                        .aria_label(tr("Bạn muốn ảnh trông thế nào?", "How should the photo look?")),
+                ),
             )
             .child(reference)
             .child(if self.ai.asking.is_some() {
@@ -327,7 +344,11 @@ impl Workspace {
             })
             .children(reason.map(|text| div().child(text)))
             .when(self.can_undo_ai(), |this| {
-                this.child(link("undo-ai", "Hoàn tác đề xuất", cx.listener(|this, _, _, cx| this.undo_one(cx))))
+                this.child(link(
+                    "undo-ai",
+                    tr("Hoàn tác đề xuất", "Undo the suggestion"),
+                    cx.listener(|this, _, _, cx| this.undo_one(cx)),
+                ))
             })
     }
 
@@ -337,16 +358,19 @@ impl Workspace {
             return None;
         }
         let photo = self.current.as_deref().map(stem).unwrap_or_default();
-        let sample = if self.ai.reference.is_some() { ", ảnh mẫu" } else { "" };
-        let what = format!(
+        let sample = if self.ai.reference.is_some() { tr(", ảnh mẫu", ", the reference photo") } else { "" };
+        let what = say!(
             "Một bản thu nhỏ của {photo}{sample} và điều bạn ghi sẽ được gửi tới Claude của Anthropic, qua tài khoản \
-             Claude trên máy này."
-        );
+             Claude trên máy này.",
+            "A small copy of {photo}{sample} and what you write will be sent to Claude by Anthropic, through the Claude \
+             account on this Mac."
+        )
+        .to_string();
         let card = div()
             .id("consent")
             .test_support()
             .role(Role::AlertDialog)
-            .aria_label("Gửi ảnh cho AI?")
+            .aria_label(tr("Gửi ảnh cho AI?", "Send the photo to AI?"))
             .w(px(448.))
             .rounded(px(8.))
             .border_1()
@@ -356,12 +380,14 @@ impl Workspace {
             .flex()
             .flex_col()
             .gap_3()
-            .child(div().title().child("Gửi ảnh cho AI?"))
+            .child(div().title().child(tr("Gửi ảnh cho AI?", "Send the photo to AI?")))
             .child(div().body_large().child(what))
-            .child(div().text_color(colour(QUIET)).child(
+            .child(div().text_color(colour(QUIET)).child(tr(
                 "Ngày chụp, máy ảnh và vị trí không được gửi. App chỉ gửi khi bạn nhờ AI chỉnh ảnh, và chỉ hỏi một \
                  lần này.",
-            ))
+                "The date, camera and location are not sent. The app only sends when you ask AI to edit a photo, and only \
+                 asks this once.",
+            )))
             .child(
                 div()
                     .mt_3()
@@ -370,7 +396,7 @@ impl Workspace {
                     .gap_3()
                     .child(button(
                         "decline",
-                        "Không gửi",
+                        tr("Không gửi", "Do not send"),
                         Look::Plain,
                         false,
                         None,
@@ -378,7 +404,7 @@ impl Workspace {
                     ))
                     .child(button(
                         "agree",
-                        "Đồng ý và chỉnh",
+                        tr("Đồng ý và chỉnh", "Agree and edit"),
                         Look::Main,
                         false,
                         None,
@@ -396,7 +422,7 @@ impl Workspace {
         self.shown_reason()
     }
     pub fn ai_problem(&self) -> Option<SharedString> {
-        self.notice("ai").filter(|notice| notice.kind == Kind::Error).map(|notice| notice.text.clone())
+        self.notice("ai").filter(|notice| notice.kind == Kind::Error).map(|notice| notice.text.to_string().into())
     }
     pub fn wish(&self) -> Entity<TextareaState> {
         self.ai.wish.clone()

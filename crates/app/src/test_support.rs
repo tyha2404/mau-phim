@@ -125,6 +125,10 @@ impl Bench {
         self.dir.path().join("photos")
     }
 
+    pub fn settings_file(&self) -> PathBuf {
+        self.dir.path().join("settings.json")
+    }
+
     /// Thư mục trống mới cạnh thư mục ảnh.
     pub fn folder(&self, name: &str) -> PathBuf {
         let path = self.dir.path().join(name);

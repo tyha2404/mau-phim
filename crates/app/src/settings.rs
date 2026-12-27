@@ -13,6 +13,19 @@ pub struct Settings {
     pub folder: Option<PathBuf>,
     /// Người dùng đã đồng ý gửi ảnh cho AI.
     pub ai_consent: bool,
+    pub language: Language,
+}
+
+/// Lựa chọn trong menu.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Language {
+    Vi,
+    En,
+    /// Cả khi file ghi một ngôn ngữ mà bản này chưa biết.
+    #[default]
+    #[serde(other)]
+    System,
 }
 
 /// `~/Library/Application Support/app.mau-phim.desktop/settings.json`
@@ -59,7 +72,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("app/settings.json");
         assert_eq!(Settings::load(&file), Settings::default());
-        let settings = Settings { folder: Some("/Ảnh/Đà Lạt".into()), ai_consent: true };
+        let settings = Settings { folder: Some("/Ảnh/Đà Lạt".into()), ai_consent: true, language: Language::En };
         settings.save(&file).unwrap();
         assert_eq!(Settings::load(&file), settings);
         assert_eq!(fs::read_dir(file.parent().unwrap()).unwrap().count(), 1, "không để lại file tạm");
@@ -68,5 +81,18 @@ mod tests {
         // File của bản khác, thiếu trường, thì phần đọc được vẫn dùng.
         fs::write(&file, r#"{"ai_consent": true, "lạ": 1}"#).unwrap();
         assert!(Settings::load(&file).ai_consent);
+    }
+
+    #[test]
+    fn old_settings_follow_the_system() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.json");
+        let folder = Some(PathBuf::from("/Anh"));
+        fs::write(&file, r#"{"folder": "/Anh", "ai_consent": true}"#).unwrap();
+        let wanted = Settings { folder: folder.clone(), ai_consent: true, language: Language::System };
+        assert_eq!(Settings::load(&file), wanted);
+        // Ngôn ngữ của một bản mới hơn: không vì nó mà mất thư mục.
+        fs::write(&file, r#"{"folder": "/Anh", "ai_consent": true, "language": "ja"}"#).unwrap();
+        assert_eq!(Settings::load(&file), wanted);
     }
 }

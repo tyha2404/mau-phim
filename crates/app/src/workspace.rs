@@ -12,12 +12,13 @@ use std::{
 
 use gpui_kit::{
     App, AsyncApp, Bounds, Context, FocusHandle, Focusable, FontWeight, IntoElement, MouseButton, PathPromptOptions,
-    Pixels, Render, RenderImage, SharedString, Task, UniformListScrollHandle, Window, base::TestSupportExt as _, div,
-    prelude::*, px,
+    Pixels, Render, RenderImage, Task, UniformListScrollHandle, Window, base::TestSupportExt as _, div, prelude::*, px,
 };
 use mau_phim_core::{
     edits::{Edit, Params, Suggestion},
     film,
+    lang::{self, Lang, Say, both, photos, tr},
+    say,
 };
 use mau_phim_service::{Detail, Entry, Failure, Opened, Service};
 
@@ -33,7 +34,7 @@ use crate::{
     photo_view::to_render,
     render_queue::{Finished, RenderQueue, Turn},
     saver::Saver,
-    settings::Settings,
+    settings::{Language, Settings},
     strip::{Thumb, columns},
     theme::*,
     zoom::Zoom,
@@ -73,7 +74,7 @@ pub struct Workspace {
     pub(crate) folder_round: usize,
     /// `None` là chưa đọc xong, khác với thư mục trống.
     pub(crate) photos: Option<Vec<Entry>>,
-    pub(crate) folder_error: Option<SharedString>,
+    pub(crate) folder_error: Option<Say>,
     pub(crate) thumbs: HashMap<PathBuf, Thumb>,
     pub(crate) strip: UniformListScrollHandle,
     columns: usize,
@@ -81,7 +82,7 @@ pub struct Workspace {
     pub(crate) current: Option<PathBuf>,
     pub(crate) photo_round: usize,
     pub(crate) info: Option<Opened>,
-    pub(crate) photo_error: Option<SharedString>,
+    pub(crate) photo_error: Option<Say>,
     pub(crate) edits: HashMap<PathBuf, History<Params>>,
     pub(crate) edited: Option<Arc<RenderImage>>,
     original: Option<Arc<RenderImage>>,
@@ -105,7 +106,7 @@ pub struct Workspace {
     pub(crate) saver: Saver,
     autosave: Option<Task<()>>,
     /// Ảnh chưa lưu được, và vì sao.
-    pub(crate) unsaved: BTreeMap<PathBuf, String>,
+    pub(crate) unsaved: BTreeMap<PathBuf, Say>,
     /// Ảnh có bản chỉnh của app mới hơn: không được ghi đè.
     locked: HashSet<PathBuf>,
     closing: bool,
@@ -168,12 +169,25 @@ pub fn stem(path: &Path) -> String {
     path.file_stem().unwrap_or_default().to_string_lossy().into_owned()
 }
 
-fn why_not_saved(error: &Failure) -> String {
+fn use_language(language: Language, cx: &App) {
+    lang::use_lang(match language {
+        Language::System => lang::system(),
+        Language::Vi => Lang::Vi,
+        Language::En => Lang::En,
+    });
+    cx.set_menus(menus(language));
+}
+
+fn why_not_saved(error: &Failure) -> Say {
     if error.kind == "read_only" {
-        return "Chưa lưu được bản chỉnh vì thư mục ảnh đang bị khoá ghi. Bạn vẫn chỉnh tiếp và xuất ra chỗ khác được."
-            .into();
+        return both(
+            "Chưa lưu được bản chỉnh vì thư mục ảnh đang bị khoá ghi. Bạn vẫn chỉnh tiếp và xuất ra chỗ khác được.",
+            "Your edit is not saved because the photo folder is locked. You can keep editing and export elsewhere.",
+        )
+        .into();
     }
-    format!("Chưa lưu được bản chỉnh. {}", error.message)
+    let Say { vi, en } = &error.message;
+    say!("Chưa lưu được bản chỉnh. {vi}", "Your edit is not saved. {en}")
 }
 
 /// Như `short`, nhưng giữ đuôi file.
@@ -195,6 +209,7 @@ pub fn short(path: &Path) -> String {
 impl Workspace {
     pub fn new(service: Service, settings_file: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let settings = settings_file.as_deref().map(Settings::load).unwrap_or_default();
+        use_language(settings.language, cx);
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         // Nút đang được chọn biến mất thì phím vẫn phải có chỗ nhận.
@@ -272,14 +287,22 @@ impl Workspace {
         this
     }
 
-    pub fn say(&mut self, key: &'static str, kind: Kind, text: impl Into<SharedString>, cx: &mut Context<Self>) {
+    pub fn say(&mut self, key: &'static str, kind: Kind, text: impl Into<Say>, cx: &mut Context<Self>) {
         self.tell(Notice::new(key, kind, text), cx);
+    }
+
+    pub fn set_language(&mut self, language: Language, window: &mut Window, cx: &mut Context<Self>) {
+        self.settings.language = language;
+        self.save_settings(cx);
+        use_language(language, cx);
+        self.ai.translate(window, cx);
+        cx.notify();
     }
 
     // Thư mục
 
     pub fn choose_folder(&mut self, cx: &mut Context<Self>) {
-        self.ask_path("Chọn thư mục ảnh", true, cx, |this, folder, cx| {
+        self.ask_path(tr("Chọn thư mục ảnh", "Choose photo folder"), true, cx, |this, folder, cx| {
             this.settings.folder = Some(folder);
             this.save_settings(cx);
             this.load_folder(cx);
@@ -313,7 +336,12 @@ impl Workspace {
                     }
                     Ok(Err(error)) => {
                         eprintln!("mau-phim: folder dialog: {error}");
-                        this.say("folder", Kind::Error, "Không mở được hộp chọn. Thử lại.", cx);
+                        this.say(
+                            "folder",
+                            Kind::Error,
+                            both("Không mở được hộp chọn. Thử lại.", "The chooser could not be opened. Try again."),
+                            cx,
+                        );
                     }
                     // Người dùng bấm Huỷ.
                     _ => {}
@@ -365,7 +393,7 @@ impl Workspace {
                             this.open_photo(first, cx);
                         }
                     }
-                    Err(error) => this.folder_error = Some(error.message.into()),
+                    Err(error) => this.folder_error = Some(error.message),
                 }
                 cx.notify();
             })
@@ -446,7 +474,7 @@ impl Workspace {
                 Err(error) => {
                     this.update(cx, |this, cx| {
                         if this.photo_round == round {
-                            this.photo_error = Some(error.message.into());
+                            this.photo_error = Some(error.message);
                             cx.notify();
                         }
                     })
@@ -610,7 +638,9 @@ impl Workspace {
         match self.group.take() {
             Some(group) => {
                 self.step_group(&group, History::undo, cx);
-                self.say("apply", Kind::Done, format!("Đã hoàn tác cho {} ảnh.", group.paths.len()), cx);
+                let count = group.paths.len();
+                let en = photos(count);
+                self.say("apply", Kind::Done, say!("Đã hoàn tác cho {count} ảnh.", "Undone for {en}."), cx);
                 self.undone = Some(group);
             }
             None => self.undo_one(cx),
@@ -626,7 +656,9 @@ impl Workspace {
     pub fn redo(&mut self, cx: &mut Context<Self>) {
         if let Some(group) = self.undone.take() {
             self.step_group(&group, History::redo, cx);
-            self.say("apply", Kind::Done, format!("Đã áp lại cho {} ảnh.", group.paths.len()), cx);
+            let count = group.paths.len();
+            let en = photos(count);
+            self.say("apply", Kind::Done, say!("Đã áp lại cho {count} ảnh.", "Applied to {en} again."), cx);
             self.group = Some(group);
             return;
         }
@@ -726,7 +758,7 @@ impl Workspace {
     }
 
     pub fn tell_unsaved(&mut self, cx: &mut Context<Self>) {
-        let first = self.unsaved.iter().next().map(|(path, why)| format!("{}: {why}", short(path)));
+        let first = self.unsaved.iter().next().map(|(path, why)| why.after(&format!("{}: ", short(path))));
         match first {
             Some(text) => self.tell(Notice::new("save", Kind::Error, text).act(Act::SaveAgain), cx),
             None => {
@@ -834,10 +866,13 @@ impl Workspace {
         let edited = is_edited(&params);
         let ready = self.info.is_some();
         let pad = px(if wide { 24. } else { 16. });
-        let (name, description) = film::by_id(&params.film)
-            .map_or(("Không phim", "Chọn một màu phim ở dưới ảnh để bắt đầu."), |film| {
-                (film.name, film.description)
-            });
+        let (name, description) = film::by_id(&params.film).map_or(
+            (
+                tr("Không phim", "No film"),
+                tr("Chọn một màu phim ở dưới ảnh để bắt đầu.", "Pick a film look below the photo to start."),
+            ),
+            |film| (film.name, film.description.text()),
+        );
         let details = self.info.as_ref().zip(self.current.as_ref()).map(|(info, path)| {
             let size = Some(format!("{} × {}", info.width, info.height));
             let facts: Vec<String> = [info.camera.clone(), info.lens.clone(), size].into_iter().flatten().collect();
@@ -857,7 +892,7 @@ impl Workspace {
         let can_undo = ready && (self.group.is_some() || history.is_some_and(History::can_undo));
         let undo = button(
             "undo",
-            "Hoàn tác",
+            tr("Hoàn tác", "Undo"),
             Look::Plain,
             !can_undo,
             Some(tip(&Undo)),
@@ -865,7 +900,7 @@ impl Workspace {
         );
         let reset = button(
             "reset",
-            "Đặt lại",
+            tr("Đặt lại", "Reset"),
             Look::Plain,
             !ready || !edited,
             Some(tip(&Reset)),
@@ -878,21 +913,26 @@ impl Workspace {
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.compare(true, cx)))
             .child(button(
                 "compare-button",
-                "Giữ xem ảnh gốc",
+                tr("Giữ xem ảnh gốc", "Hold to see original"),
                 Look::Plain,
                 !ready || !edited,
-                Some("Giữ để xem ảnh gốc \\".into()),
+                Some(tr("Giữ để xem ảnh gốc \\", "Hold to see the original \\").into()),
                 |_, _, _| {},
             ));
         let export = self.render_export(edited || self.picked.is_some(), cx);
         let above = match &self.picked {
             Some(picked) => {
                 let others = self.others().len();
-                let label =
-                    if self.applying { "Đang áp…".into() } else { format!("Áp kiểu này cho {others} ảnh") };
+                let en = photos(others);
+                let label = if self.applying {
+                    tr("Đang áp…", "Applying…").to_string()
+                } else {
+                    say!("Áp kiểu này cho {others} ảnh", "Apply this look to {en}").to_string()
+                };
                 let off = !ready || self.applying || self.is_exporting() || others == 0;
                 let apply = cx.listener(|this, _, _, cx| this.apply_to_picked(cx));
-                let count = format!("Đã chọn {} ảnh", picked.len());
+                let (count, en) = (picked.len(), photos(picked.len()));
+                let count = say!("Đã chọn {count} ảnh", "{en} selected").to_string();
                 vec![
                     div().font_weight(FontWeight::SEMIBOLD).child(count).into_any_element(),
                     button("apply", label, Look::Plain, off, None, apply).into_any_element(),
@@ -1003,6 +1043,9 @@ impl Render for Workspace {
                     .on_action(cx.listener(|this, _: &StopPicking, _, cx| this.stop_picking(cx)))
                     .on_action(cx.listener(|this, _: &ShowShortcuts, window, cx| this.show_shortcuts(window, cx)))
             })
+            .on_action(
+                cx.listener(|this, language: &SetLanguage, window, cx| this.set_language(language.0, window, cx)),
+            )
             .on_action(|_: &HideApp, _, cx| cx.hide())
             .on_action(|_: &Minimize, window, _| window.minimize_window())
             .on_action(cx.listener(|this, _: &Quit, window, cx| {

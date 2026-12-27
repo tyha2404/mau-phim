@@ -49,11 +49,10 @@ Muốn góp code hoặc ảnh RAW mẫu: xem [CONTRIBUTING.md](CONTRIBUTING.md) 
 
 ## Lộ trình
 
-1. Giao diện tiếng Anh
-2. Cắt, xoay, làm thẳng; đường cong tone; chỉnh từng màu (HSL); nét, rõ, khử nhiễu, tối góc; histogram; kiểu chỉnh tự lưu
-3. Chỉnh từng vùng: cọ, dải chuyển, theo màu hoặc độ sáng
-4. Quản lý ảnh: chấm sao, giữ hoặc loại, lọc, so sánh hai ảnh
-5. Sửa méo ống kính, thêm máy ảnh, thêm định dạng xuất
+1. Cắt, xoay, làm thẳng; đường cong tone; chỉnh từng màu (HSL); nét, rõ, khử nhiễu, tối góc; histogram; kiểu chỉnh tự lưu
+2. Chỉnh từng vùng: cọ, dải chuyển, theo màu hoặc độ sáng
+3. Quản lý ảnh: chấm sao, giữ hoặc loại, lọc, so sánh hai ảnh
+4. Sửa méo ống kính, thêm máy ảnh, thêm định dạng xuất
 
 Nhiều mục lấy cảm hứng từ [RapidRAW](https://github.com/CyberTimon/RapidRAW).
 

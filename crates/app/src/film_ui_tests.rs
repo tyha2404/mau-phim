@@ -40,7 +40,7 @@ fn picks_a_film_and_exports(cx: &mut TestAppContext) {
     let chosen = out.clone();
     cx.simulate_path_prompt_response(move |_| Some(vec![chosen]));
     bench.wait(cx, "xuất xong", |view| view.notice("export").is_some_and(|n| n.kind == crate::notices::Kind::Done));
-    let text = cx.read_entity(&bench.view, |view, _| view.notice("export").unwrap().text.clone());
+    let text = cx.read_entity(&bench.view, |view, _| view.notice("export").unwrap().text.to_string());
     assert_eq!(text, "Đã xuất IMG_0001.jpg");
     let files: Vec<_> = fs::read_dir(&out).unwrap().map(|f| f.unwrap().file_name()).collect();
     assert_eq!(files, ["IMG_0001.jpg"]);

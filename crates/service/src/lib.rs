@@ -18,6 +18,7 @@ use mau_phim_core::{
     develop::{self, preview},
     edits::{self, Edit, Params, Suggestion},
     export, folder,
+    lang::{Lang, Say, both},
     photo::{self, Photo},
 };
 
@@ -28,7 +29,7 @@ const THUMBNAILS: usize = 3;
 #[derive(Clone, Debug)]
 pub struct Failure {
     pub kind: &'static str,
-    pub message: String,
+    pub message: Say,
 }
 
 impl Failure {
@@ -36,21 +37,55 @@ impl Failure {
     fn new(kind: &'static str, detail: &str) -> Self {
         eprintln!("mau-phim: {kind}: {detail}");
         let message = match kind {
-            "not_found" => "Không tìm thấy ảnh hoặc thư mục này. Chọn lại thư mục ảnh.",
-            "unreadable_photo" => "Không đọc được ảnh này, có thể file bị hỏng hoặc chép dở. Chép lại ảnh từ thẻ nhớ.",
-            "read_only" => "Không ghi được vào thư mục này. Chọn một thư mục khác, hoặc mở khoá ghi.",
-            "disk_full" => "Ổ đĩa đã đầy. Dọn bớt dung lượng rồi làm lại.",
-            "newer_version" => "Ảnh này được chỉnh bằng bản Màu Phim mới hơn. Cập nhật app để chỉnh tiếp.",
-            "consent_needed" => "Bạn cần đồng ý gửi ảnh trước khi nhờ AI chỉnh.",
+            "not_found" => both(
+                "Không tìm thấy ảnh hoặc thư mục này. Chọn lại thư mục ảnh.",
+                "This photo or folder could not be found. Choose the photo folder again.",
+            ),
+            "unreadable_photo" => both(
+                "Không đọc được ảnh này, có thể file bị hỏng hoặc chép dở. Chép lại ảnh từ thẻ nhớ.",
+                "This photo could not be read. The file may be damaged or only partly copied. Copy it from the memory card again.",
+            ),
+            "read_only" => both(
+                "Không ghi được vào thư mục này. Chọn một thư mục khác, hoặc mở khoá ghi.",
+                "This folder cannot be written to. Choose another folder, or unlock it.",
+            ),
+            "disk_full" => both(
+                "Ổ đĩa đã đầy. Dọn bớt dung lượng rồi làm lại.",
+                "The disk is full. Free up some space, then try again.",
+            ),
+            "newer_version" => both(
+                "Ảnh này được chỉnh bằng bản Màu Phim mới hơn. Cập nhật app để chỉnh tiếp.",
+                "This photo was edited with a newer version of Màu Phim. Update the app to keep editing it.",
+            ),
+            "consent_needed" => both(
+                "Bạn cần đồng ý gửi ảnh trước khi nhờ AI chỉnh.",
+                "You need to agree to send the photo before asking AI to edit it.",
+            ),
             // Giao diện hiện lệnh cần chạy ngay dưới câu này.
-            "ai_missing" => {
-                "Máy chưa có Claude Code. Cài bằng cách mở Terminal và dán lệnh này, rồi chạy claude để đăng nhập."
-            }
-            "ai_login" => "Claude chưa đăng nhập. Mở Terminal, chạy claude và đăng nhập, rồi nhờ AI lại.",
-            "ai_timeout" => "Claude trả lời quá lâu. Thử lại, và kiểm tra mạng nếu vẫn vậy.",
-            "ai_failed" => "Claude chưa chỉnh được ảnh này. Thử lại, và kiểm tra mạng nếu vẫn lỗi.",
-            "busy" => "AI đang chỉnh một ảnh khác. Đợi xong rồi bấm lại.",
-            _ => "Có lỗi ngoài dự kiến. Thử lại, và nếu vẫn lỗi thì mở lại app.",
+            "ai_missing" => both(
+                "Máy chưa có Claude Code. Cài bằng cách mở Terminal và dán lệnh này, rồi chạy claude để đăng nhập.",
+                "Claude Code is not installed. Open Terminal and paste this command, then run claude to sign in.",
+            ),
+            "ai_login" => both(
+                "Claude chưa đăng nhập. Mở Terminal, chạy claude và đăng nhập, rồi nhờ AI lại.",
+                "Claude is not signed in. Open Terminal, run claude and sign in, then ask AI again.",
+            ),
+            "ai_timeout" => both(
+                "Claude trả lời quá lâu. Thử lại, và kiểm tra mạng nếu vẫn vậy.",
+                "Claude took too long to answer. Try again, and check your connection if it keeps happening.",
+            ),
+            "ai_failed" => both(
+                "Claude chưa chỉnh được ảnh này. Thử lại, và kiểm tra mạng nếu vẫn lỗi.",
+                "Claude could not edit this photo. Try again, and check your connection if it still fails.",
+            ),
+            "busy" => both(
+                "AI đang chỉnh một ảnh khác. Đợi xong rồi bấm lại.",
+                "AI is editing another photo. Wait for it to finish, then try again.",
+            ),
+            _ => both(
+                "Có lỗi ngoài dự kiến. Thử lại, và nếu vẫn lỗi thì mở lại app.",
+                "Something unexpected went wrong. Try again, and reopen the app if it still fails.",
+            ),
         };
         Self { kind, message: message.into() }
     }
@@ -234,6 +269,7 @@ impl Service {
         wish: &str,
         reference: Option<&Path>,
         consent: bool,
+        lang: Lang,
     ) -> Result<Suggestion, Failure> {
         if !consent {
             return Err(Failure::new("consent_needed", ""));
@@ -243,7 +279,7 @@ impl Service {
         let small = |photo: &Photo| develop::to_jpeg(&preview(photo, &Params::default(), ai::SENT), 85);
         let photo = small(&self.open(path)?.draft)?;
         let reference = reference.map(|path| small(&photo::open(path)?)).transpose()?;
-        turn.suggest(&photo, reference.as_deref(), wish)
+        turn.suggest(&photo, reference.as_deref(), wish, lang)
     }
 
     pub fn export_status(&self, job: u64) -> Result<Job, Failure> {

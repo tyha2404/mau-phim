@@ -170,7 +170,7 @@ fn long_errors_have_room(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn beginners_see_there_is_more(cx: &mut TestAppContext) {
-    let settings = |folder| Settings { folder: Some(folder), ai_consent: true };
+    let settings = |folder| Settings { folder: Some(folder), ai_consent: true, ..Default::default() };
     let setup = Setup::new().photo("IMG_1.jpg", 1);
     let folder = setup.photos();
     let bench = setup.open_with(cx, settings(folder));

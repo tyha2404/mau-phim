@@ -15,6 +15,7 @@ use crate::{
     photo_view::to_render,
     workspace::{Workspace, drop_later, work},
 };
+use mau_phim_core::lang::tr;
 
 /// Chỗ của ảnh trên màn hình ở lần vẽ gần nhất.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -184,7 +185,7 @@ impl Workspace {
             .id("picture")
             .test_support()
             .role(Role::Image)
-            .aria_label("Ảnh đang chỉnh")
+            .aria_label(tr("Ảnh đang chỉnh", "Photo being edited"))
             .size_full()
             .overflow_hidden()
             .child(draw.size_full())

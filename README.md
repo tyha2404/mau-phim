@@ -9,7 +9,7 @@
 ![Màu Phim with a photo, ten film looks below it and the sliders AI has moved](docs/img/mau-phim.png)
 *Shown with a CC0 test photo and example edits.*
 
-> **Early version.** It is built and tested for the Canon EOS M3 on one Mac. The interface is in Vietnamese; English is the next thing on the roadmap.
+> **Early version.** It is built and tested for the Canon EOS M3 on one Mac. The interface is in English and Vietnamese.
 
 ## What it does
 
@@ -56,11 +56,10 @@ AI is optional and needs [Claude Code](https://claude.com/claude-code), signed i
 
 ## Roadmap
 
-1. English interface
-2. Crop, rotate and straighten; tone curve; colour mixer (HSL); sharpening, clarity, noise reduction, vignette; histogram; your own presets
-3. Masks: brush, gradients, by colour or brightness
-4. Library: ratings, pick and reject, filters, side-by-side compare
-5. Lens correction, more cameras, more export formats
+1. Crop, rotate and straighten; tone curve; colour mixer (HSL); sharpening, clarity, noise reduction, vignette; histogram; your own presets
+2. Masks: brush, gradients, by colour or brightness
+3. Library: ratings, pick and reject, filters, side-by-side compare
+4. Lens correction, more cameras, more export formats
 
 [RapidRAW](https://github.com/CyberTimon/RapidRAW) is the inspiration for much of this list. If you need those features today, or Windows, Linux and Android, use it.
 

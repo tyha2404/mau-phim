@@ -1,6 +1,8 @@
 # Màu Phim
 
-App GPUI chỉnh ảnh RAW/JPEG cho một người dùng mới học chỉnh ảnh. Giao diện, lỗi và chú thích trong code bằng tiếng Việt.
+App GPUI mã nguồn mở (AGPL-3.0) chỉnh ảnh RAW/JPEG cho người mới học chỉnh ảnh. Chú thích trong code bằng tiếng Việt.
+
+Mọi câu người dùng thấy được viết bằng cả tiếng Việt và tiếng Anh ngay tại chỗ: `tr("…", "…")`, hoặc `say!`/`both` khi câu đó được giữ lại (thông báo, lỗi). Test `every_text_has_two_languages` bắt câu bị thiếu.
 
 - `crates/core`: đọc ảnh, thông số, màu phim, xuất file. Không biết gì về giao diện.
 - `crates/service`: mọi việc giao diện nhờ (đọc, dựng, lưu, xuất ảnh), và gọi `claude` (`ai.rs`).

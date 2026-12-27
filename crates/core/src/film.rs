@@ -1,11 +1,14 @@
 //! Chín màu phim, dựng theo đặc điểm của các màu Fujifilm. Đây là bản xấp xỉ, không phải dữ liệu của Fujifilm.
 
-use crate::develop::{decode, encode};
+use crate::{
+    develop::{decode, encode},
+    lang::{Both, both},
+};
 
 pub struct Film {
     pub id: &'static str,
     pub name: &'static str,
-    pub description: &'static str,
+    pub description: Both,
     /// Đường cong sáng qua các mức 0, ¼, ½, ¾, 1.
     curve: [f32; 5],
     tone: Tone,
@@ -50,7 +53,7 @@ pub static FILMS: [Film; 9] = [
     Film {
         id: "provia",
         name: "Provia",
-        description: "Trung thực, trong trẻo, hợp mọi ảnh",
+        description: both("Trung thực, trong trẻo, hợp mọi ảnh", "True to life and clear, good for any photo"),
         curve: [0.0, 0.22, 0.51, 0.79, 1.0],
         tone: Tone::Colour(Colours {
             chroma: 1.08,
@@ -64,7 +67,7 @@ pub static FILMS: [Film; 9] = [
     Film {
         id: "velvia",
         name: "Velvia",
-        description: "Rực rỡ, tương phản mạnh, hợp phong cảnh",
+        description: both("Rực rỡ, tương phản mạnh, hợp phong cảnh", "Vivid with strong contrast, good for landscapes"),
         curve: [0.0, 0.185, 0.5, 0.815, 1.0],
         tone: Tone::Colour(Colours {
             chroma: 1.32,
@@ -87,7 +90,7 @@ pub static FILMS: [Film; 9] = [
     Film {
         id: "astia",
         name: "Astia",
-        description: "Mềm mại, da mịn, hợp chân dung",
+        description: both("Mềm mại, da mịn, hợp chân dung", "Soft with smooth skin, good for portraits"),
         curve: [0.008, 0.25, 0.535, 0.79, 0.998],
         tone: Tone::Colour(Colours {
             chroma: 1.07,
@@ -110,7 +113,7 @@ pub static FILMS: [Film; 9] = [
     Film {
         id: "classic-chrome",
         name: "Classic Chrome",
-        description: "Trầm, ít màu, chất phóng sự",
+        description: both("Trầm, ít màu, chất phóng sự", "Muted, less colour, a documentary feel"),
         curve: [0.0, 0.215, 0.475, 0.745, 0.975],
         tone: Tone::Colour(Colours {
             chroma: 0.8,
@@ -133,7 +136,10 @@ pub static FILMS: [Film; 9] = [
     Film {
         id: "classic-neg",
         name: "Classic Negative",
-        description: "Hoài cổ như phim âm bản, tối ngả lục lam, sáng ngả ấm",
+        description: both(
+            "Hoài cổ như phim âm bản, tối ngả lục lam, sáng ngả ấm",
+            "Nostalgic like negative film: teal shadows, warm highlights",
+        ),
         curve: [0.018, 0.2, 0.49, 0.79, 0.988],
         tone: Tone::Colour(Colours {
             chroma: 0.9,
@@ -156,7 +162,7 @@ pub static FILMS: [Film; 9] = [
     Film {
         id: "pro-neg-std",
         name: "Pro Neg Std",
-        description: "Dịu, sắc độ da êm, hợp ánh sáng trong phòng",
+        description: both("Dịu, sắc độ da êm, hợp ánh sáng trong phòng", "Gentle skin tones, good for indoor light"),
         curve: [0.014, 0.25, 0.51, 0.76, 0.985],
         tone: Tone::Colour(Colours {
             chroma: 0.86,
@@ -170,7 +176,7 @@ pub static FILMS: [Film; 9] = [
     Film {
         id: "eterna",
         name: "Eterna",
-        description: "Chất điện ảnh, nhạt màu, tương phản thấp",
+        description: both("Chất điện ảnh, nhạt màu, tương phản thấp", "Cinematic, pale colour, low contrast"),
         curve: [0.045, 0.27, 0.49, 0.7, 0.93],
         tone: Tone::Colour(Colours {
             chroma: 0.68,
@@ -184,7 +190,7 @@ pub static FILMS: [Film; 9] = [
     Film {
         id: "nostalgic-neg",
         name: "Nostalgic Negative",
-        description: "Ấm, vùng sáng ngả hổ phách như ảnh album cũ",
+        description: both("Ấm, vùng sáng ngả hổ phách như ảnh album cũ", "Warm, amber highlights like an old album"),
         curve: [0.012, 0.235, 0.52, 0.785, 0.99],
         tone: Tone::Colour(Colours {
             chroma: 0.98,
@@ -207,7 +213,7 @@ pub static FILMS: [Film; 9] = [
     Film {
         id: "acros",
         name: "Acros",
-        description: "Đen trắng, chuyển sắc mịn, đen sâu",
+        description: both("Đen trắng, chuyển sắc mịn, đen sâu", "Black and white, smooth tones, deep blacks"),
         curve: [0.0, 0.2, 0.5, 0.8, 1.0],
         tone: Tone::Mono([0.3, 0.56, 0.14]),
     },
@@ -446,7 +452,7 @@ mod tests {
         let [r, g, b] = film("classic-neg").colour([0.2; 3]);
         assert!(g > r && b > r, "Classic Negative: vùng tối ngả lục lam");
         for f in &FILMS {
-            assert!(!f.name.is_empty() && !f.description.is_empty());
+            assert!(!f.name.is_empty() && !f.description.vi.is_empty());
             let [skin, white, black] = [SKIN, [1.0; 3], [0.0; 3]].map(|p| f.colour(p));
             assert!(f.id == "acros" || skin[0] > skin[1] && skin[1] > skin[2], "{}: da vẫn là màu da {skin:?}", f.id);
             assert!(depth(white) < 0.02 && luma(white) > 0.8, "{}: trắng vẫn trắng {white:?}", f.id);

@@ -1,4 +1,4 @@
-//! Các thanh kéo: ba thanh cơ bản, còn lại nằm trong "Nâng cao".
+//! Các thanh kéo: ba thanh cơ bản, còn lại nằm trong tr("Nâng cao", "More controls").
 
 use gpui_kit::{
     App, Bounds, Context, CursorStyle, FontWeight, HighlightStyle, IntoElement, MouseButton, MouseMoveEvent,
@@ -12,6 +12,7 @@ use crate::{
     wax::wax_stroke,
     workspace::Workspace,
 };
+use mau_phim_core::{lang::tr, say};
 
 /// Bán kính núm; núm không ra ngoài hai đầu rãnh.
 const KNOB: f32 = 9.;
@@ -38,8 +39,8 @@ impl Workspace {
         let changed = ADVANCED.iter().filter(|slider| slider.get(&params) != slider.default()).count();
         let note = match (by_ai, changed) {
             (0, 0) => None,
-            (0, changed) => Some((format!("đã chỉnh {changed}"), QUIET)),
-            (by_ai, _) => Some((format!("AI đã chỉnh {by_ai} thanh"), WAX)),
+            (0, changed) => Some((say!("đã chỉnh {changed}", "{changed} changed").to_string(), QUIET)),
+            (by_ai, _) => Some((say!("AI đã chỉnh {by_ai} thanh", "AI changed {by_ai}").to_string(), WAX)),
         };
         let open = self.advanced;
         let toggle = div()
@@ -47,7 +48,7 @@ impl Workspace {
             .test_support()
             .key_context("Button")
             .role(Role::Button)
-            .aria_label("Nâng cao")
+            .aria_label(tr("Nâng cao", "More controls"))
             .aria_expanded(open)
             .focusable()
             .tab_index(0)
@@ -60,7 +61,7 @@ impl Workspace {
             .rounded(px(4.))
             .focus_visible(|s| ring(s, PANEL))
             .child(arrow(open))
-            .child(div().flex_1().child("Nâng cao"))
+            .child(div().flex_1().child(tr("Nâng cao", "More controls")))
             .children(note.map(|(text, hue)| div().caption().text_color(colour(hue)).child(text)))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.advanced = !this.advanced;
@@ -112,7 +113,8 @@ impl Workspace {
         let spots = self.spots.clone();
         let written: SharedString = slider.written(value).into();
         // Dấu AI nối ngay sau câu giúp, để bảng không dài thêm một dòng cho mỗi thanh.
-        let mark = was.map(|was| format!(" AI đã kéo từ {}.", slider.written(was))).unwrap_or_default();
+        let mark = was.map(|was| slider.written(was));
+        let mark = mark.map(|was| say!(" AI đã kéo từ {was}.", " AI: was {was}.").to_string()).unwrap_or_default();
         let start = slider.help().len();
         let help = StyledText::new(format!("{}{mark}", slider.help()))
             .with_highlights([(start..start + mark.len(), HighlightStyle::color(colour(WAX).into()))]);

@@ -3,7 +3,11 @@
 use std::{path::PathBuf, time::Duration};
 
 use gpui_kit::SharedString;
-use mau_phim_core::edits::Params;
+use mau_phim_core::{
+    edits::Params,
+    lang::{Say, both, photos, tr},
+    say,
+};
 
 /// Nhiều nhất bấy nhiêu thông báo hiện cùng lúc.
 pub const SHOWN: usize = 3;
@@ -55,13 +59,15 @@ impl Act {
 
     pub fn label(&self) -> &'static str {
         match self {
-            Self::Reveal(_) => "Hiện trong Finder",
-            Self::StopExport => "Dừng",
-            Self::RetryExport { folder: None, .. } => "Chọn nơi khác",
-            Self::UndoGroup => "Hoàn tác",
-            Self::SaveAgain => "Lưu lại",
-            Self::OpenPhoto(_) => "Xem ảnh",
-            Self::RetryExport { .. } | Self::RetryApply { .. } | Self::RetryDraw | Self::RetryAi => "Thử lại",
+            Self::Reveal(_) => tr("Hiện trong Finder", "Show in Finder"),
+            Self::StopExport => tr("Dừng", "Stop"),
+            Self::RetryExport { folder: None, .. } => tr("Chọn nơi khác", "Choose another place"),
+            Self::UndoGroup => tr("Hoàn tác", "Undo"),
+            Self::SaveAgain => tr("Lưu lại", "Save again"),
+            Self::OpenPhoto(_) => tr("Xem ảnh", "View photo"),
+            Self::RetryExport { .. } | Self::RetryApply { .. } | Self::RetryDraw | Self::RetryAi => {
+                tr("Thử lại", "Try again")
+            }
         }
     }
 }
@@ -74,17 +80,33 @@ pub enum Ended {
 }
 
 /// Câu gửi qua macOS; `None` khi người dùng đang nhìn cửa sổ của app.
-pub fn outside(active: bool, ended: Ended) -> Option<String> {
+pub fn outside(active: bool, ended: Ended) -> Option<Say> {
     if active {
         return None;
     }
     Some(match ended {
         Ended::Export { made: 0, failed: 0 } => return None,
-        Ended::Export { made, failed: 0 } => format!("Đã xuất {made} ảnh."),
-        Ended::Export { made: 0, failed } => format!("Không xuất được {failed} ảnh. Mở app để xem lý do."),
-        Ended::Export { made, failed } => format!("Đã xuất {made} ảnh, {failed} ảnh bị lỗi."),
-        Ended::Ai { done: true } => "AI đã chỉnh xong ảnh.".into(),
-        Ended::Ai { done: false } => "AI chưa chỉnh được ảnh. Mở app để xem lý do.".into(),
+        Ended::Export { made, failed: 0 } => {
+            let en = photos(made);
+            say!("Đã xuất {made} ảnh.", "Exported {en}.")
+        }
+        Ended::Export { made: 0, failed } => {
+            let en = photos(failed);
+            say!(
+                "Không xuất được {failed} ảnh. Mở app để xem lý do.",
+                "Could not export {en}. Open the app to see why."
+            )
+        }
+        Ended::Export { made, failed } => {
+            let en = photos(made);
+            say!("Đã xuất {made} ảnh, {failed} ảnh bị lỗi.", "Exported {en}, {failed} failed.")
+        }
+        Ended::Ai { done: true } => both("AI đã chỉnh xong ảnh.", "AI has finished editing the photo.").into(),
+        Ended::Ai { done: false } => both(
+            "AI chưa chỉnh được ảnh. Mở app để xem lý do.",
+            "AI could not edit the photo. Open the app to see why.",
+        )
+        .into(),
     })
 }
 
@@ -93,7 +115,7 @@ pub struct Notice {
     /// Việc sinh ra nó: cùng việc thì thông báo mới thay thông báo cũ.
     pub key: SharedString,
     pub kind: Kind,
-    pub text: SharedString,
+    pub text: Say,
     pub acts: Vec<Act>,
     /// Lệnh để người dùng chép sang Terminal.
     pub command: Option<&'static str>,
@@ -104,7 +126,7 @@ pub struct Notice {
 }
 
 impl Notice {
-    pub fn new(key: impl Into<SharedString>, kind: Kind, text: impl Into<SharedString>) -> Self {
+    pub fn new(key: impl Into<SharedString>, kind: Kind, text: impl Into<Say>) -> Self {
         Self {
             key: key.into(),
             kind,
@@ -214,7 +236,7 @@ mod tests {
         push("export", Kind::Done, "xong");
         push("apply", Kind::Done, "đã áp");
         assert_eq!(keys(&notices), ["save", "export", "apply"]);
-        assert_eq!(notices.get("export").unwrap().text, "xong");
+        assert_eq!(notices.get("export").unwrap().text.vi, "xong");
 
         // Quá ba cái thì bỏ thông báo thành công cũ nhất, không bỏ lỗi.
         notices.push(Notice::new("ai", Kind::Error, "hết giờ"));
@@ -244,7 +266,7 @@ mod tests {
         for (ended, body) in ended {
             assert_eq!(outside(true, ended), None);
             // Chỉ có tên việc và số ảnh: người đứng cạnh nhìn thấy được thông báo này.
-            assert_eq!(outside(false, ended).as_deref(), Some(body));
+            assert_eq!(outside(false, ended).map(|say| say.vi).as_deref(), Some(body));
         }
         // Người dùng tự bấm dừng trước khi có ảnh nào thì không có gì để báo.
         assert_eq!(outside(false, Ended::Export { made: 0, failed: 0 }), None);

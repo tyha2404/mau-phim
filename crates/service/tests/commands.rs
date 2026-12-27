@@ -42,9 +42,9 @@ fn errors_say_what_to_do() {
     ];
     for (failure, kind, advice) in all {
         assert_eq!(failure.kind, kind);
-        assert!(failure.message.contains(advice), "{kind}: {}", failure.message);
+        assert!(failure.message.vi.contains(advice), "{kind}: {}", failure.message.vi);
         for raw in ["os error", "Unreadable", "missing field", "No such"] {
-            assert!(!failure.message.contains(raw), "chi tiết kỹ thuật chỉ vào log: {}", failure.message);
+            assert!(!failure.message.vi.contains(raw), "chi tiết kỹ thuật chỉ vào log: {}", failure.message.vi);
         }
     }
 }

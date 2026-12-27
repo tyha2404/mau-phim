@@ -91,13 +91,13 @@ fn closing_keeps_the_last_edit(cx: &mut TestAppContext) {
     bench.click(cx, "film-velvia");
     close(&bench, cx);
     bench.wait(cx, "báo chưa lưu", |view| view.notice("save").is_some_and(|n| n.kind == Kind::Error));
-    let text = cx.read_entity(&bench.view, |view, _| view.notice("save").unwrap().text.clone());
+    let text = cx.read_entity(&bench.view, |view, _| view.notice("save").unwrap().text.to_string());
     assert!(text.contains("IMG_1") && text.contains("Chưa lưu được"), "{text}");
     assert_eq!(cx.windows().len(), 1);
     // Sang ảnh khác thì vẫn nêu đúng ảnh chưa lưu.
     bench.click(cx, "photo-IMG_2");
     bench.wait(cx, "ảnh thứ hai", |view| view.is_ready());
-    let text = cx.read_entity(&bench.view, |view, _| view.notice("save").unwrap().text.clone());
+    let text = cx.read_entity(&bench.view, |view, _| view.notice("save").unwrap().text.to_string());
     assert!(text.contains("IMG_1"), "{text}");
 
     // Mở khoá rồi lưu lại thì hết báo lỗi.

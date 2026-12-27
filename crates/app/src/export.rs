@@ -3,6 +3,10 @@
 use std::{path::PathBuf, time::Duration};
 
 use gpui_kit::{AnyElement, Context, IntoElement as _};
+use mau_phim_core::{
+    lang::{Say, both, photos, tr},
+    say,
+};
 use mau_phim_service::{Item, Job};
 
 use crate::{
@@ -33,7 +37,9 @@ impl Workspace {
         if self.exporting.is_some() || self.applying || paths.is_empty() {
             return;
         }
-        self.ask_path("Chọn nơi lưu ảnh", true, cx, |this, folder, cx| this.export_to(paths, folder, cx));
+        self.ask_path(tr("Chọn nơi lưu ảnh", "Choose where to save"), true, cx, |this, folder, cx| {
+            this.export_to(paths, folder, cx)
+        });
     }
 
     pub fn export_to(&mut self, paths: Vec<PathBuf>, folder: PathBuf, cx: &mut Context<Self>) {
@@ -82,9 +88,10 @@ impl Workspace {
     fn show_progress(&mut self, cx: &mut Context<Self>) {
         let Some(Exporting { done, total, stopping, .. }) = self.exporting else { return };
         let text = if stopping {
-            "Đang dừng, chờ xong ảnh này…".to_string()
+            both("Đang dừng, chờ xong ảnh này…", "Stopping after this photo…").into()
         } else {
-            format!("Đang xuất {}/{total}", (done + 1).min(total))
+            let now = (done + 1).min(total);
+            say!("Đang xuất {now}/{total}", "Exporting {now} of {total}")
         };
         let mut notice = Notice::new("export", Kind::Running, text);
         notice.progress = Some(done as f32 / total as f32);
@@ -98,15 +105,20 @@ impl Workspace {
         // Chỗ cũ không ghi được thì xuất lại vào đó cũng vô ích.
         let blocked = job.errors.iter().any(|failed| ["read_only", "disk_full"].contains(&failed.error.kind));
         let failed: Vec<_> = job.errors.into_iter().map(|failed| (failed.path, failed.error.message)).collect();
+        let count = job.files.len();
+        let en = photos(count);
         let made = match job.files.as_slice() {
-            [file] if total == 1 => Some(format!("Đã xuất {}", short_file(file))),
-            files if job.stopped => Some(format!("Đã dừng, xuất được {} ảnh.", files.len())),
+            [file] if total == 1 => {
+                let name = short_file(file);
+                Some(say!("Đã xuất {name}", "Exported {name}"))
+            }
+            _ if job.stopped => Some(say!("Đã dừng, xuất được {count} ảnh.", "Stopped. Exported {en}.")),
             [] => None,
-            files => Some(format!("Đã xuất {} ảnh.", files.len())),
+            _ => Some(say!("Đã xuất {count} ảnh.", "Exported {en}.")),
         };
         let kind = if failed.is_empty() { Kind::Done } else { Kind::Error };
-        let text: Vec<_> = made.into_iter().chain(list_of("Không xuất được", &failed)).collect();
-        let mut notice = Notice::new("export", kind, text.join(" "));
+        let text = made.into_iter().chain(list_of(both("Không xuất được", "Could not export"), &failed));
+        let mut notice = Notice::new("export", kind, Say::join(text));
         if !failed.is_empty() {
             let paths = failed.iter().map(|(path, _)| path.clone()).collect();
             notice = notice.act(Act::RetryExport { paths, folder: (!blocked).then_some(folder) });
@@ -130,9 +142,12 @@ impl Workspace {
     pub fn render_export(&self, main: bool, cx: &mut Context<Self>) -> AnyElement {
         let count = self.picked.as_ref().map(|picked| picked.len());
         let label = match count {
-            _ if self.is_exporting() => "Đang xuất…".to_string(),
-            Some(count) => format!("Xuất {count} ảnh"),
-            None => "Xuất ảnh".into(),
+            _ if self.is_exporting() => tr("Đang xuất…", "Exporting…").to_string(),
+            Some(count) => {
+                let en = photos(count);
+                say!("Xuất {count} ảnh", "Export {en}").to_string()
+            }
+            None => tr("Xuất ảnh", "Export").into(),
         };
         button(
             "export",

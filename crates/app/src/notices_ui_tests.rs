@@ -195,7 +195,7 @@ fn progress_stays_visible(cx: &mut TestAppContext) {
     assert!(bench.find(cx, "stop-export").unwrap().visible());
     assert!(bench.find(cx, "close-export").is_none(), "việc đang chạy thì dừng chứ không đóng");
     bench.click(cx, "stop-export");
-    bench.wait(cx, "đã dừng", |view| view.notice("export").is_some_and(|n| n.text.contains("Đã dừng")));
+    bench.wait(cx, "đã dừng", |view| view.notice("export").is_some_and(|n| n.text.vi.contains("Đã dừng")));
     assert!(bench.find(cx, "stop-export").is_none());
 }
 
@@ -248,7 +248,7 @@ fn notices_fit_the_smallest_window(cx: &mut TestAppContext) {
     // Cùng lúc ba lỗi dài nhất có thể có.
     cx.update_entity(&bench.view, |view, cx| {
         for key in ["save", "apply"] {
-            view.say(key, Kind::Error, text.clone(), cx);
+            view.say(key, Kind::Error, text.as_str(), cx);
         }
     });
     bench.frame(cx);
@@ -276,7 +276,7 @@ fn notices_fit_the_smallest_window(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn tells_outside_when_ai_is_done(cx: &mut TestAppContext) {
     let setup = Setup::new().photo("IMG_1.JPG", 1);
-    let settings = crate::settings::Settings { folder: Some(setup.photos()), ai_consent: true };
+    let settings = crate::settings::Settings { folder: Some(setup.photos()), ai_consent: true, ..Default::default() };
     let bench = setup.open_with(cx, settings);
     cx.update(|cx| cx.set_app_identity("test", "Màu Phim"));
     bench.act(cx, |window, _| window.activate_window());

@@ -11,6 +11,7 @@ use crate::{
     wax::pulse,
     workspace::Workspace,
 };
+use mau_phim_core::lang::tr;
 
 /// GPUI nhận điểm ảnh theo thứ tự xanh dương, xanh lá, đỏ.
 pub fn to_render(rgb: RgbImage) -> Arc<RenderImage> {
@@ -32,39 +33,49 @@ pub struct Problem {
 
 impl Workspace {
     pub fn trouble(&self) -> Option<Problem> {
-        let choose: Action = ("choose-folder", "Chọn thư mục khác", |this, cx| this.choose_folder(cx));
+        let choose: Action = ("choose-folder", tr("Chọn thư mục khác", "Choose another folder"), |this, cx| {
+            this.choose_folder(cx)
+        });
         if self.settings.folder.is_none() {
             return Some(Problem {
-                title: "Mở một thư mục ảnh".into(),
-                body: "Chọn thư mục có ảnh CR2 hoặc JPEG từ máy ảnh. Màu Phim không bao giờ sửa ảnh gốc của bạn."
-                    .into(),
+                title: tr("Mở một thư mục ảnh", "Open a photo folder").into(),
+                body: tr(
+                    "Chọn thư mục có ảnh CR2 hoặc JPEG từ máy ảnh. Màu Phim không bao giờ sửa ảnh gốc của bạn.",
+                    "Choose a folder with CR2 or JPEG photos from your camera. Màu Phim never changes your originals.",
+                )
+                .into(),
                 alert: false,
-                actions: vec![("choose-folder", "Chọn thư mục ảnh", |this, cx| this.choose_folder(cx))],
+                actions: vec![("choose-folder", tr("Chọn thư mục ảnh", "Choose photo folder"), |this, cx| {
+                    this.choose_folder(cx)
+                })],
             });
         }
         if let Some(error) = &self.folder_error {
             return Some(Problem {
-                title: "Không mở được thư mục".into(),
-                body: error.clone(),
+                title: tr("Không mở được thư mục", "The folder could not be opened").into(),
+                body: error.to_string().into(),
                 alert: true,
-                actions: vec![("retry", "Thử lại", |this, cx| this.load_folder(cx)), choose],
+                actions: vec![("retry", tr("Thử lại", "Try again"), |this, cx| this.load_folder(cx)), choose],
             });
         }
         if self.photos.as_ref().is_some_and(Vec::is_empty) {
             return Some(Problem {
-                title: "Chưa có ảnh nào".into(),
-                body: "Thư mục này chưa có ảnh CR2 hoặc JPEG. Chép ảnh từ thẻ nhớ vào đây, hoặc mở thư mục khác."
-                    .into(),
+                title: tr("Chưa có ảnh nào", "No photos yet").into(),
+                body: tr(
+                    "Thư mục này chưa có ảnh CR2 hoặc JPEG. Chép ảnh từ thẻ nhớ vào đây, hoặc mở thư mục khác.",
+                    "This folder has no CR2 or JPEG photos. Copy some from your memory card, or open another folder.",
+                )
+                .into(),
                 alert: false,
-                actions: vec![choose, ("search-again", "Tìm lại", |this, cx| this.load_folder(cx))],
+                actions: vec![choose, ("search-again", tr("Tìm lại", "Look again"), |this, cx| this.load_folder(cx))],
             });
         }
         let error = self.photo_error.as_ref()?;
         Some(Problem {
             title: self.current.as_deref().map(crate::workspace::stem).unwrap_or_default().into(),
-            body: error.clone(),
+            body: error.to_string().into(),
             alert: true,
-            actions: vec![("retry-photo", "Thử lại", |this, cx| this.retry_photo(cx))],
+            actions: vec![("retry-photo", tr("Thử lại", "Try again"), |this, cx| this.retry_photo(cx))],
         })
     }
 
@@ -76,13 +87,16 @@ impl Workspace {
             return area.child(render_problem(problem, cx));
         }
         let Some(picture) = self.picture() else {
-            return area.child(pulse("reading", div().body_large().text_color(colour(QUIET)).child("Đang đọc ảnh…")));
+            return area.child(pulse(
+                "reading",
+                div().body_large().text_color(colour(QUIET)).child(tr("Đang đọc ảnh…", "Reading the photo…")),
+            ));
         };
         area.child(self.render_picture(picture, cx)).when(self.comparing || self.is_zoomed(), |this| {
             let label = match (self.comparing, self.is_zoomed()) {
-                (true, true) => "Ảnh gốc, 100%",
-                (true, false) => "Ảnh gốc",
-                _ if self.zoom.full.is_none() => "100%, đang làm nét…",
+                (true, true) => tr("Ảnh gốc, 100%", "Original, 100%"),
+                (true, false) => tr("Ảnh gốc", "Original"),
+                _ if self.zoom.full.is_none() => tr("100%, đang làm nét…", "100%, sharpening…"),
                 _ => "100%",
             };
             this.child(
