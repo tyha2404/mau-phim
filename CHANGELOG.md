@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Click a blemish, dust or a small object to remove it. The spot is filled from a nearby part of the same photo, on your Mac. Click its ring to bring it back.
 - Balance light and colour with one button or `A`, and straighten a tilted photo with one button. Both run on your Mac, without AI.
 - Export at full size, at a size for posting or small enough to send, with or without the shooting information.
 - Edit one part of a photo: a richer sky, a brighter face or darker surroundings with one click, then drag the area where you want it.

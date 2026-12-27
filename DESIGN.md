@@ -268,6 +268,11 @@ Bảng bên phải đổi hẳn sang việc cắt, khay phim ẩn đi. Khung tr�
 - Nút thêm gọi tên việc ("Trời đậm hơn"), không dùng từ kỹ thuật. Dưới đó là danh sách vùng, câu chỉ cách kéo, ba thanh, rồi "Đảo vùng" và "Xoá vùng này".
 - Trên ảnh, đường trắng mực có viền tối để thấy được trên mọi nền. Chấm vàng ở phía đổi nhiều nhất, chấm trắng ở phía kia. Hình chỉ hiện khi nhóm đang mở và ảnh vừa khung.
 
+### Xoá vết
+- Mở nhóm là vào việc: bấm vào ảnh để xoá, bấm vào vòng để lấy lại. Mở nhóm này thì "Từng vùng" gập, vì cả hai dùng chuột trên ảnh.
+- Vết đã xoá có vòng xám, vòng theo con trỏ màu trắng mực cho biết cỡ. Vòng nào cũng có viền tối. Không dùng vàng, vì vòng không phải lựa chọn.
+- Cỡ là ba nút Nhỏ, Vừa, Lớn, không phải thanh kéo.
+
 ### Lựa chọn cạnh nhau
 Tỉ lệ khung và kênh màu: ô cao 36, viền Line; ô đang chọn có viền và chữ Wax. Chấm 5px ở góc nghĩa là phần đó đã được chỉnh.
 

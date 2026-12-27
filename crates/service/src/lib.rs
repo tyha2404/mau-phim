@@ -116,6 +116,13 @@ impl From<Error> for Failure {
     }
 }
 
+/// Bản thu nhỏ đã xoá vết và cắt.
+struct Small {
+    crop: Crop,
+    spots: Vec<Spot>,
+    photo: Arc<Photo>,
+}
+
 /// Ảnh đang mở, và bản thu nhỏ của nó để kéo thanh cho nhanh.
 struct Open {
     path: PathBuf,
@@ -124,7 +131,7 @@ struct Open {
     /// Phần đã cắt và khử nhiễu của khung đang dùng, để kéo thanh màu không phải làm lại.
     exact: Mutex<Option<Stage>>,
     /// Bản thu nhỏ của phần đã cắt.
-    small: Mutex<Option<(Crop, Vec<Spot>, Arc<Photo>)>>,
+    small: Mutex<Option<Small>>,
     clean: Mutex<Option<Stage>>,
 }
 
@@ -184,15 +191,15 @@ impl Open {
     fn cut_small(&self, params: &Params) -> (Arc<Photo>, f32) {
         let (crop, spots) = (&params.crop, &params.spots);
         let mut small = lock(&self.small);
-        let photo = match small.as_ref().filter(|(each, healed, _)| each == crop && healed == spots) {
-            Some((_, _, photo)) => photo.clone(),
+        let photo = match small.as_ref().filter(|small| small.crop == *crop && small.spots == *spots) {
+            Some(small) => small.photo.clone(),
             None => {
                 let photo = Arc::new(if crop.is_none() {
                     heal::healed(&self.draft, spots).into_owned()
                 } else {
                     crop::cut(&heal::healed(&self.full, spots), crop).shrink(PREVIEW as usize)
                 });
-                *small = Some((*crop, spots.clone(), photo.clone()));
+                *small = Some(Small { crop: *crop, spots: spots.clone(), photo: photo.clone() });
                 photo
             }
         };

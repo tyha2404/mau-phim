@@ -20,6 +20,7 @@
 - **Crop, rotate and straighten**, with common frame shapes. The cropped part is never thrown away.
 - **Sliders** for exposure, white balance, contrast, highlights, shadows, saturation and grain.
 - **More when you want it**, folded away until then: eight single colours, tone curves, noise reduction, sharpness, clarity, vignette and a histogram that explains itself.
+- **Remove spots**: click a blemish, dust or a small object and it is gone. Click its ring to bring it back.
 - **Parts of a photo**: a richer sky, a brighter face or darker surroundings, then drag the area where you want it.
 - **Picking the good ones**: keep, reject, filter, and compare two photos side by side.
 - **Export for a purpose**: full size, for posting or for sending, with or without the shooting information.

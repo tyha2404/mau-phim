@@ -1,7 +1,8 @@
 //! Spec 009: xoá vết nhỏ.
 
 use gpui_kit::{
-    AppContext as _, MouseButton, Pixels, Point, TestAppContext, point, px,
+    AppContext as _, InputEvent as _, MouseButton, MouseDownEvent, MouseUpEvent, Pixels, Point, TestAppContext, point,
+    px,
     test::{ClickOptions, TestEventExt as _, TestWindowExt as _},
 };
 use mau_phim_core::{
@@ -65,8 +66,17 @@ fn heals_with_a_click(cx: &mut TestAppContext) {
 
     // Bấm đúp theo thói quen: chỉ xoá một vết, không phóng, không bỏ lại.
     let other = place(&bench, cx, 900., 500.);
-    click(&bench, cx, other, 2);
+    click(&bench, cx, other, 1);
     bench.wait(cx, "vết thứ hai", |view| view.params().spots.len() == 2);
+    bench.act(cx, |window, cx| {
+        let (button, position, click_count) = (MouseButton::Left, other, 2);
+        let down = MouseDownEvent { button, position, click_count, ..MouseDownEvent::default() };
+        window.dispatch_event(down.to_platform_input(), cx);
+        let up = MouseUpEvent { button, position, click_count, ..MouseUpEvent::default() };
+        window.dispatch_event(up.to_platform_input(), cx);
+    });
+    bench.frame(cx);
+    assert_eq!(spots(&bench, cx).len(), 2);
     assert!(!cx.read_entity(&bench.view, |view, _| view.shown()).unwrap().zoomed);
     bench.press(cx, "cmd-z");
     assert_eq!(spots(&bench, cx), first);

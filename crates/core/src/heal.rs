@@ -235,6 +235,11 @@ mod tests {
         }
         assert!(matches!(healed(&clean, &[]), Cow::Borrowed(_)));
 
+        // Chỗ lấy mẫu sáng hơn hẳn thì vẫn khớp với xung quanh.
+        let spot = Spot { centre: [0.5, 0.2], radius: 9.0 / 400.0, from: [0.5, 0.65] };
+        let left = worst(&healed(&sky(&[(200.0, 80.0)]), &[spot]), &clean);
+        assert!(left < 0.05, "còn lệch {left}");
+
         // Vết to hơn cả ảnh thì không có chỗ để lấy.
         let tiny = Photo { width: 8, height: 8, pixels: vec![[0.5; 3]; 64], gain: 1.0 };
         assert_eq!(find(&tiny, [0.5, 0.5], 0.4, &[], 0), None);
