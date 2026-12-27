@@ -15,10 +15,11 @@ use ai::Ai;
 use mau_phim_core::{
     Error,
     develop::{self, preview},
-    edits::{self, Edit, Params},
+    edits::{self, Edit, Params, Suggestion},
     export, film, folder,
     photo::{self, Photo},
 };
+use image::RgbImage;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 
@@ -87,15 +88,62 @@ struct Open {
     draft: Photo,
 }
 
-#[derive(Clone, Default, Serialize)]
-struct Job {
-    done: usize,
-    total: usize,
-    finished: bool,
+#[derive(Clone, Debug, Serialize)]
+pub struct Entry {
+    pub path: PathBuf,
+    pub name: String,
+    pub edited: bool,
+}
+
+/// Một ảnh vừa mở.
+#[derive(Clone, Debug, Serialize)]
+pub struct Opened {
+    pub width: usize,
+    pub height: usize,
+    pub camera: Option<String>,
+    pub lens: Option<String>,
+    pub taken: Option<String>,
+    pub edit: Option<Edit>,
+    /// Vì sao không đọc được bản chỉnh đã lưu; ảnh vẫn mở được.
+    pub warning: Option<Failure>,
+}
+
+/// Ảnh lớn tới đâu và chính xác tới đâu.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Detail {
+    /// Áp màu sau khi thu nhỏ: nhanh, dùng khi đang kéo thanh.
+    Draft,
+    /// Như ảnh xuất, thu nhỏ vừa màn hình.
+    Preview,
+    /// Ảnh mẫu nhỏ của một màu phim, cạnh dài tính bằng điểm ảnh.
+    Sample(u32),
+}
+
+/// Kết quả áp thông số cho một ảnh. `before` để hoàn tác.
+#[derive(Clone, Debug, Serialize)]
+pub struct Applied {
+    pub path: PathBuf,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub before: Option<Params>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<Failure>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Failed {
+    pub path: PathBuf,
+    pub error: Failure,
+}
+
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Job {
+    pub done: usize,
+    pub total: usize,
+    pub finished: bool,
     /// Người dùng đã bấm dừng.
-    stopped: bool,
-    files: Vec<PathBuf>,
-    errors: Vec<Value>,
+    pub stopped: bool,
+    pub files: Vec<PathBuf>,
+    pub errors: Vec<Failed>,
 }
 
 #[derive(Clone, Default)]
@@ -105,17 +153,101 @@ pub struct Service {
     ai: Arc<Ai>,
 }
 
-#[derive(Deserialize)]
-struct Item {
-    path: PathBuf,
+#[derive(Clone, Debug, Deserialize)]
+pub struct Item {
+    pub path: PathBuf,
     /// Không có thì dùng bản chỉnh đã lưu của ảnh.
-    params: Option<Params>,
+    pub params: Option<Params>,
 }
 
 impl Service {
     /// Dùng một chương trình `claude` khác và thời gian chờ khác: cho test và dev-server.
     pub fn with_claude(claude: PathBuf, patience: Duration) -> Self {
         Self { ai: Arc::new(Ai::new(claude, patience)), ..Self::default() }
+    }
+
+    /// Ảnh CR2 và JPEG trong thư mục, xếp theo tên.
+    pub fn list_folder(&self, folder: &Path) -> Result<Vec<Entry>, Failure> {
+        let entry = |path: PathBuf| Entry {
+            name: path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+            edited: edits::file_for(&path).is_file(),
+            path,
+        };
+        Ok(folder::list(folder)?.into_iter().map(entry).collect())
+    }
+
+    /// Ảnh thu nhỏ có sẵn trong file, dạng JPEG.
+    pub fn thumbnail(&self, path: &Path) -> Result<Vec<u8>, Failure> {
+        Ok(folder::thumbnail(path, THUMBNAIL)?)
+    }
+
+    pub fn open_photo(&self, path: &Path) -> Result<Opened, Failure> {
+        let open = self.open(path)?;
+        let info = photo::info(path);
+        let (edit, warning) = match edits::load(path) {
+            Ok(edit) => (edit, None),
+            Err(error) => (None, Some(error.into())),
+        };
+        Ok(Opened {
+            width: open.full.width,
+            height: open.full.height,
+            camera: info.camera,
+            lens: info.lens,
+            taken: info.taken,
+            edit,
+            warning,
+        })
+    }
+
+    /// Dựng ảnh thành điểm ảnh.
+    pub fn pixels(&self, path: &Path, params: &Params, detail: Detail) -> Result<RgbImage, Failure> {
+        let open = self.open(path)?;
+        let (source, size) = match detail {
+            Detail::Draft => (&open.draft, PREVIEW),
+            Detail::Preview => (&open.full, PREVIEW),
+            Detail::Sample(size) => (&open.draft, size.clamp(16, PREVIEW)),
+        };
+        Ok(preview(source, &params.clone().in_range(), size))
+    }
+
+    pub fn save_edit(&self, path: &Path, edit: &Edit) -> Result<(), Failure> {
+        Ok(edits::save(path, &Edit { params: edit.params.clone().in_range(), ..edit.clone() })?)
+    }
+
+    /// Áp cùng thông số cho nhiều ảnh, giữ đề xuất AI đã lưu của từng ảnh.
+    pub fn apply_edit(&self, paths: &[PathBuf], params: &Params) -> Vec<Applied> {
+        let params = params.clone().in_range();
+        paths.iter().map(|path| apply(path, &params)).collect()
+    }
+
+    /// Chỉ chạy khi người dùng đã đồng ý gửi ảnh. Mỗi lúc một yêu cầu.
+    pub fn suggest(
+        &self,
+        path: &Path,
+        wish: &str,
+        reference: Option<&Path>,
+        consent: bool,
+    ) -> Result<Suggestion, Failure> {
+        if !consent {
+            return Err(Failure::new("consent_needed", ""));
+        }
+        let turn = self.ai.begin()?;
+        // Mã hoá lại từ điểm ảnh, nên thông tin chụp và vị trí không đi theo.
+        let small = |photo: &Photo| develop::to_jpeg(&preview(photo, &Params::default(), ai::SENT), 85);
+        let photo = small(&self.open(path)?.draft)?;
+        let reference = reference.map(|path| small(&photo::open(path)?)).transpose()?;
+        turn.suggest(&photo, reference.as_deref(), wish)
+    }
+
+    pub fn export_status(&self, job: u64) -> Result<Job, Failure> {
+        lock(&self.jobs).get(&job).cloned().ok_or_else(|| Failure::new("unknown", "no such job"))
+    }
+
+    pub fn export_cancel(&self, job: u64) -> Result<(), Failure> {
+        let mut jobs = lock(&self.jobs);
+        let job = jobs.get_mut(&job).ok_or_else(|| Failure::new("unknown", "no such job"))?;
+        job.stopped = !job.finished;
+        Ok(())
     }
 
     /// Chạy một lệnh. Có thể lâu vài giây, nên đừng gọi từ luồng của giao diện.
@@ -171,78 +303,36 @@ impl Service {
                 let films = films.map(|f| json!({"id": f.id, "name": f.name, "description": f.description}));
                 Ok(Reply::Json(films.collect()))
             }
-            "list_folder" => {
-                let photos = folder::list(&read::<Folder>(args)?.folder)?;
-                let entry = |p: &PathBuf| json!({"path": p, "name": p.file_name().unwrap_or_default().to_string_lossy(), "edited": edits::file_for(p).is_file()});
-                Ok(Reply::Json(photos.iter().map(entry).collect()))
-            }
-            "thumbnail" => Ok(Reply::Jpeg(folder::thumbnail(&read::<OnePath>(args)?.path, THUMBNAIL)?)),
-            "open_photo" => {
-                let path = read::<OnePath>(args)?.path;
-                let open = self.open(&path)?;
-                let info = photo::info(&path);
-                let (edit, warning) = match edits::load(&path) {
-                    Ok(edit) => (edit, None),
-                    Err(error) => (None, Some(Failure::from(error))),
-                };
-                Ok(Reply::Json(json!({
-                    "width": open.full.width,
-                    "height": open.full.height,
-                    "camera": info.camera,
-                    "lens": info.lens,
-                    "taken": info.taken,
-                    "edit": edit,
-                    "warning": warning,
-                })))
-            }
+            "list_folder" => reply(self.list_folder(&read::<Folder>(args)?.folder)?),
+            "thumbnail" => Ok(Reply::Jpeg(self.thumbnail(&read::<OnePath>(args)?.path)?)),
+            "open_photo" => reply(self.open_photo(&read::<OnePath>(args)?.path)?),
             "render" => {
                 let Render { path, params, draft, size } = read(args)?;
-                let open = self.open(&path)?;
-                let source = if draft { &open.draft } else { &open.full };
-                Ok(Reply::Jpeg(develop::to_jpeg(
-                    &preview(source, &params.in_range(), size.unwrap_or(PREVIEW).clamp(16, PREVIEW)),
-                    90,
-                )?))
+                let detail = match (size, draft) {
+                    (Some(size), _) => Detail::Sample(size),
+                    (None, true) => Detail::Draft,
+                    (None, false) => Detail::Preview,
+                };
+                Ok(Reply::Jpeg(develop::to_jpeg(&self.pixels(&path, &params, detail)?, 90)?))
             }
             "save_edit" => {
                 let Save { path, edit } = read(args)?;
-                edits::save(&path, &Edit { params: edit.params.in_range(), ..edit })?;
-                Ok(Reply::Json(Value::Null))
+                reply(self.save_edit(&path, &edit)?)
             }
             "apply_edit" => {
                 let Apply { paths, params } = read(args)?;
-                let params = params.in_range();
-                Ok(Reply::Json(paths.iter().map(|path| apply(path, &params)).collect()))
+                reply(self.apply_edit(&paths, &params))
             }
             "suggest" => {
                 let Suggest { path, wish, reference, consent } = read(args)?;
-                if !consent {
-                    return Err(Failure::new("consent_needed", ""));
-                }
-                let turn = self.ai.begin()?;
-                // Mã hoá lại từ điểm ảnh, nên thông tin chụp và vị trí không đi theo.
-                let small = |photo: &Photo| develop::to_jpeg(&preview(photo, &Params::default(), ai::SENT), 85);
-                let photo = small(&self.open(&path)?.draft)?;
-                let reference = reference.map(|path| small(&photo::open(&path)?)).transpose()?;
-                Ok(Reply::Json(json!(turn.suggest(&photo, reference.as_deref(), &wish)?)))
+                reply(self.suggest(&path, &wish, reference.as_deref(), consent)?)
             }
             "export" => {
                 let Export { items, folder } = read(args)?;
-                Ok(Reply::Json(json!(self.export(items, folder))))
+                reply(self.export(items, folder))
             }
-            "export_status" => {
-                let job = read::<OneJob>(args)?.job;
-                let jobs = lock(&self.jobs);
-                let job = jobs.get(&job).ok_or_else(|| Failure::new("unknown", "no such job"))?;
-                Ok(Reply::Json(json!(job)))
-            }
-            "export_cancel" => {
-                let job = read::<OneJob>(args)?.job;
-                let mut jobs = lock(&self.jobs);
-                let job = jobs.get_mut(&job).ok_or_else(|| Failure::new("unknown", "no such job"))?;
-                job.stopped = !job.finished;
-                Ok(Reply::Json(Value::Null))
-            }
+            "export_status" => reply(self.export_status(read::<OneJob>(args)?.job)?),
+            "export_cancel" => reply(self.export_cancel(read::<OneJob>(args)?.job)?),
             _ => Err(Failure::new("unknown", &format!("no command {command}"))),
         }
     }
@@ -259,7 +349,8 @@ impl Service {
         Ok(loaded)
     }
 
-    fn export(&self, items: Vec<Item>, folder: PathBuf) -> u64 {
+    /// Xuất ở nền; trả về mã để hỏi tiến độ.
+    pub fn export(&self, items: Vec<Item>, folder: PathBuf) -> u64 {
         let id = {
             let mut jobs = lock(&self.jobs);
             let id = jobs.len() as u64 + 1;
@@ -287,7 +378,7 @@ impl Service {
                 let job = jobs.get_mut(&id).expect("việc vừa tạo");
                 match result {
                     Ok(file) => job.files.push(file),
-                    Err(error) => job.errors.push(json!({"path": path, "error": Failure::from(error)})),
+                    Err(error) => job.errors.push(Failed { path, error: error.into() }),
                 }
                 job.done += 1;
             }
@@ -298,17 +389,19 @@ impl Service {
 }
 
 /// Áp thông số cho một ảnh, giữ đề xuất AI đã lưu. Trả về bản trước đó để hoàn tác được.
-fn apply(path: &Path, params: &Params) -> Value {
+fn apply(path: &Path, params: &Params) -> Applied {
+    let done = |before, error: Option<Error>| Applied { path: path.into(), before, error: error.map(Failure::from) };
     let old = match edits::load(path) {
         Ok(old) => old,
-        Err(error) => return json!({"path": path, "error": Failure::from(error)}),
+        Err(error) => return done(None, Some(error)),
     };
     let before = old.as_ref().map(|edit| edit.params.clone()).unwrap_or_default();
     let edit = Edit { version: 1, params: params.clone(), ai: old.and_then(|edit| edit.ai) };
-    match edits::save(path, &edit) {
-        Ok(()) => json!({"path": path, "before": before}),
-        Err(error) => json!({"path": path, "before": before, "error": Failure::from(error)}),
-    }
+    done(Some(before), edits::save(path, &edit).err())
+}
+
+fn reply(value: impl Serialize) -> Result<Reply, Failure> {
+    serde_json::to_value(value).map(Reply::Json).map_err(|e| Failure::new("unknown", &e.to_string()))
 }
 
 fn read<T: DeserializeOwned>(args: Value) -> Result<T, Failure> {

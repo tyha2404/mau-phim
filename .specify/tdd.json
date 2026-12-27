@@ -4,7 +4,17 @@
       "runner": "cargo",
       "command": "cargo test",
       "all": [
-        "--workspace"
+        "--workspace",
+        "--",
+        "--skip",
+        "ui_tests"
+      ]
+    },
+    "app": {
+      "runner": "cargo",
+      "command": "cargo test -p mau-phim-app",
+      "all": [
+        "ui_tests"
       ]
     },
     "web": {

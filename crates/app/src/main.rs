@@ -1,0 +1,71 @@
+#![allow(dead_code)]
+#[cfg(test)]
+mod adjust_ui_tests;
+mod ai_marks;
+mod ai_panel;
+#[cfg(test)]
+mod ai_ui_tests;
+mod assets;
+mod batch;
+#[cfg(test)]
+mod batch_ui_tests;
+mod commands;
+mod controls;
+mod export;
+#[cfg(test)]
+mod film_ui_tests;
+mod films;
+mod history;
+mod notices;
+mod params;
+mod photo_view;
+mod render_queue;
+mod saver;
+mod screen;
+mod settings;
+mod sliders;
+#[cfg(test)]
+mod states_ui_tests;
+mod strip;
+#[cfg(test)]
+mod test_support;
+mod theme;
+mod wax;
+mod workspace;
+
+use gpui_kit::{App, AppContext as _, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size};
+use mau_phim_service::Service;
+
+use crate::workspace::Workspace;
+
+/// Phần chung cho app thật và cửa sổ test.
+fn start(cx: &mut App) {
+    gpui_kit::init(cx);
+    assets::load_fonts(cx);
+    theme::apply(cx);
+    commands::bind(cx);
+}
+
+fn main() {
+    gpui_kit::application().run(|cx| {
+        start(cx);
+        screen::use_dark_frame();
+        let bounds = Bounds::centered(None, size(px(1440.), px(900.)), cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            window_min_size: Some(size(px(960.), px(640.))),
+            titlebar: Some(TitlebarOptions { title: Some("Màu Phim".into()), ..Default::default() }),
+            ..Default::default()
+        };
+        let opened = gpui_kit::open_window(options, cx, |window, cx| {
+            screen::use_srgb(window);
+            cx.new(|cx| Workspace::new(Service::default(), settings::default_file(), window, cx))
+        });
+        if let Err(error) = opened {
+            eprintln!("mau-phim: window: {error}");
+            cx.quit();
+        }
+        cx.on_window_closed(|cx, _| cx.quit()).detach();
+        cx.activate(true);
+    });
+}

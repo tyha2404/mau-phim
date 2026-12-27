@@ -1,0 +1,405 @@
+//! Bảng AI, hộp đồng ý và chuyển động thanh.
+
+use std::{
+    path::PathBuf,
+    time::{Duration, Instant},
+};
+
+use gpui_kit::{
+    App, ClipboardItem, Context, Entity, FocusHandle, Focusable as _, FontWeight, IntoElement, Role, SharedString,
+    Window,
+    base::TestSupportExt as _,
+    component::input::{InputEvent, Textarea, TextareaState},
+    div,
+    prelude::*,
+    px,
+};
+use mau_phim_core::edits::{Params, Suggestion};
+
+use crate::{
+    controls::{Look, button, link},
+    params::{Slider, is_edited},
+    theme::*,
+    workspace::{Workspace, file_name, short, stem, work_apart},
+};
+
+const LONGEST_WISH: usize = 300;
+const GLIDE: Duration = Duration::from_millis(500);
+
+struct Trouble {
+    /// Ảnh gây ra lỗi; `None` khi lỗi không thuộc về ảnh nào.
+    path: Option<PathBuf>,
+    kind: &'static str,
+    text: String,
+}
+
+/// Thanh đang chạy từ chỗ cũ tới chỗ AI đặt.
+struct Glide {
+    from: Params,
+    start: Instant,
+}
+
+pub struct AiPanel {
+    wish: Entity<TextareaState>,
+    reference: Option<PathBuf>,
+    /// Ảnh AI đang chỉnh. Mỗi lúc một ảnh.
+    asking: Option<PathBuf>,
+    trouble: Option<Trouble>,
+    consenting: bool,
+    dialog: FocusHandle,
+    copied: bool,
+    glide: Option<Glide>,
+}
+
+impl AiPanel {
+    pub fn new(window: &mut Window, cx: &mut Context<Workspace>) -> Self {
+        let wish =
+            cx.new(|cx| TextareaState::new(window, cx).rows(2).submit_on_enter(true).placeholder("Ví dụ: ấm, hoài cổ"));
+        cx.subscribe_in(&wish, window, |this, _, event: &InputEvent, window, cx| match event {
+            InputEvent::PressEnter { shift: false, .. } => this.ask_ai(window, cx),
+            // Phím tắt đổi theo việc ô này có đang nhận chữ không.
+            InputEvent::Focus | InputEvent::Blur => cx.notify(),
+            _ => {}
+        })
+        .detach();
+        Self {
+            wish,
+            reference: None,
+            asking: None,
+            trouble: None,
+            consenting: false,
+            dialog: cx.focus_handle(),
+            copied: false,
+            glide: None,
+        }
+    }
+
+    pub fn is_typing(&self, window: &Window, cx: &App) -> bool {
+        self.wish.focus_handle(cx).is_focused(window)
+    }
+
+    pub fn is_consenting(&self) -> bool {
+        self.consenting
+    }
+}
+
+/// Lệnh giúp người dùng tự xử lý lỗi AI.
+fn command_for(kind: &str) -> Option<&'static str> {
+    match kind {
+        "ai_missing" => Some("curl -fsSL https://claude.ai/install.sh | bash"),
+        "ai_login" => Some("claude"),
+        _ => None,
+    }
+}
+
+impl Workspace {
+    pub fn ask_ai(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.is_open() || self.ai.asking.is_some() || self.ai.consenting {
+            return;
+        }
+        if self.settings.ai_consent {
+            return self.send_to_ai(cx);
+        }
+        self.ai.consenting = true;
+        window.focus(&self.ai.dialog, cx);
+        cx.notify();
+    }
+
+    fn answer(&mut self, agreed: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.ai.consenting {
+            return;
+        }
+        self.ai.consenting = false;
+        self.focus_photo(window, cx);
+        if agreed {
+            self.settings.ai_consent = true;
+            self.save_settings(cx);
+            self.send_to_ai(cx);
+        }
+        cx.notify();
+    }
+
+    fn send_to_ai(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = self.current.clone() else { return };
+        self.ai.asking = Some(path.clone());
+        self.ai.trouble = None;
+        self.ai.copied = false;
+        cx.notify();
+        let wish: String = self.ai.wish.read(cx).value().chars().take(LONGEST_WISH).collect();
+        let (service, reference, file) = (self.service.clone(), self.ai.reference.clone(), path.clone());
+        let answer = work_apart(move || service.suggest(&file, &wish, reference.as_deref(), true));
+        cx.spawn(async move |this, cx| {
+            let answer = answer.await;
+            this.update(cx, |this, cx| {
+                this.ai.asking = None;
+                match answer {
+                    Ok(suggestion) => this.take_suggestion(path, suggestion, cx),
+                    Err(error) => {
+                        this.ai.trouble = Some(Trouble { path: Some(path), kind: error.kind, text: error.message })
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn take_suggestion(&mut self, path: PathBuf, suggestion: Suggestion, cx: &mut Context<Self>) {
+        let Some(before) = self.edits.get(&path).map(|history| history.now().clone()) else { return };
+        let params = suggestion.params.clone();
+        self.asked.insert(path.clone(), Suggestion { before: Some(before.clone()), ..suggestion });
+        if self.current.as_ref() == Some(&path) {
+            self.start_glide(before, cx);
+        }
+        // Thêm một bước kể cả khi trùng thông số cũ, để hoàn tác luôn bỏ đúng đề xuất này.
+        self.edit_photo(&path, cx, false, |history| {
+            history.change(params, false);
+            true
+        });
+    }
+
+    fn start_glide(&mut self, from: Params, cx: &mut Context<Self>) {
+        if cx.reduce_motion() {
+            return;
+        }
+        self.ai.glide = Some(Glide { from, start: Instant::now() });
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_millis(16)).await;
+                let going = this.update(cx, |this, cx| {
+                    if this.ai.glide.as_ref().is_some_and(|glide| glide.start.elapsed() >= GLIDE) {
+                        this.ai.glide = None;
+                    }
+                    cx.notify();
+                    this.ai.glide.is_some()
+                });
+                if !going.unwrap_or(false) {
+                    return;
+                }
+            }
+        })
+        .detach();
+    }
+
+    pub fn stop_glide(&mut self) {
+        self.ai.glide = None;
+    }
+
+    /// Giá trị đang hiện trên thanh; chạy dần khi AI vừa chỉnh để người xem thấy thanh nào được kéo.
+    pub fn seen(&self, slider: Slider) -> f32 {
+        let to = slider.get(&self.params());
+        let Some(glide) = &self.ai.glide else { return to };
+        let left = (1. - glide.start.elapsed().as_secs_f32() / GLIDE.as_secs_f32()).max(0.).powi(3);
+        to + (slider.get(&glide.from) - to) * left
+    }
+
+    fn found(&self) -> Option<&Suggestion> {
+        self.asked.get(self.current.as_ref()?)
+    }
+
+    /// Lời giải thích của AI, khi trên ảnh vẫn còn thứ AI đã chỉnh.
+    fn shown_reason(&self) -> Option<SharedString> {
+        let found = self.found()?;
+        let film = self.params().film;
+        let by_ai = found.params.film == film && found.before.as_ref().is_some_and(|before| before.film != film);
+        (by_ai || !self.marks().is_empty()).then(|| found.reason.clone().into())
+    }
+
+    /// Bước vừa rồi có phải là của AI.
+    fn can_undo_ai(&self) -> bool {
+        self.found().is_some_and(|found| found.params == self.params())
+            && self.current.as_ref().and_then(|path| self.edits.get(path)).is_some_and(|history| history.can_undo())
+    }
+
+    fn trouble_text(&self) -> Option<SharedString> {
+        let trouble = self.ai.trouble.as_ref()?;
+        Some(match &trouble.path {
+            Some(path) if self.current.as_ref() != Some(path) => format!("{}: {}", short(path), trouble.text).into(),
+            _ => trouble.text.clone().into(),
+        })
+    }
+
+    pub fn choose_reference(&mut self, cx: &mut Context<Self>) {
+        self.ask_path("Chọn ảnh mẫu", false, cx, |this, path, cx| {
+            this.ai.reference = Some(path);
+            cx.notify();
+        });
+    }
+
+    pub fn render_ai(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let ready = self.is_open() && self.ai.asking.is_none();
+        let label = match &self.ai.asking {
+            None => "AI chỉnh ảnh".to_string(),
+            Some(path) if self.current.as_ref() == Some(path) => "AI đang xem ảnh…".into(),
+            Some(path) => format!("AI đang chỉnh {}…", short(path)),
+        };
+        let look = if is_edited(&self.params()) || self.picked.is_some() { Look::Ai } else { Look::Main };
+        let reference = match &self.ai.reference {
+            Some(path) => div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .min_w_0()
+                .text_xs()
+                .child(div().min_w_0().truncate().child(format!("Ảnh mẫu: {}", file_name(path))))
+                .child(link(
+                    "drop-reference",
+                    "Bỏ",
+                    cx.listener(|this, _, _, cx| {
+                        this.ai.reference = None;
+                        cx.notify();
+                    }),
+                ))
+                .into_any_element(),
+            None => link(
+                "reference",
+                "Thêm ảnh mẫu có màu bạn thích",
+                cx.listener(|this, _, _, cx| this.choose_reference(cx)),
+            )
+            .into_any_element(),
+        };
+        let trouble = self.trouble_text();
+        let command = self.ai.trouble.as_ref().and_then(|trouble| command_for(trouble.kind));
+        let reason = self.shown_reason().filter(|_| trouble.is_none());
+        let copied = self.ai.copied;
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(div().font_weight(FontWeight::SEMIBOLD).child("Bạn muốn ảnh trông thế nào?"))
+            .child(
+                div()
+                    .id("wish")
+                    .test_support()
+                    .w_full()
+                    .rounded(px(6.))
+                    .bg(colour(WELL))
+                    .child(Textarea::new(&self.ai.wish).aria_label("Bạn muốn ảnh trông thế nào?")),
+            )
+            .child(div().text_xs().text_color(colour(QUIET)).child("Để trống thì AI tự chọn."))
+            .child(reference)
+            .child(button(
+                "ask-ai",
+                label,
+                look,
+                !ready,
+                Some("AI kéo các thanh cho bạn ⌘↩".into()),
+                cx.listener(|this, _, window, cx| this.ask_ai(window, cx)),
+            ))
+            .children(trouble.map(|text| {
+                div().id("ai-error").role(Role::Alert).aria_label(text.clone()).text_color(colour(ALARM)).child(text)
+            }))
+            .children(command.map(|command| {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .rounded(px(6.))
+                    .bg(colour(WELL))
+                    .pl_3()
+                    .pr_2()
+                    .py_1()
+                    .child(div().flex_1().min_w_0().font_family("Menlo").text_xs().child(command))
+                    .child(link(
+                        "copy-command",
+                        if copied { "Đã chép" } else { "Sao chép" },
+                        cx.listener(move |this, _, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(command.into()));
+                            this.ai.copied = true;
+                            cx.notify();
+                        }),
+                    ))
+            }))
+            .children(reason.map(|text| div().child(text)))
+            .when(self.can_undo_ai(), |this| {
+                this.child(link("undo-ai", "Hoàn tác đề xuất", cx.listener(|this, _, _, cx| this.undo(cx))))
+            })
+    }
+
+    /// Hỏi trước lần gửi ảnh đầu tiên.
+    pub fn render_consent(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
+        if !self.ai.consenting {
+            return None;
+        }
+        let photo = self.current.as_deref().map(stem).unwrap_or_default();
+        let sample = if self.ai.reference.is_some() { ", ảnh mẫu" } else { "" };
+        let what = format!(
+            "Một bản thu nhỏ của {photo}{sample} và điều bạn ghi sẽ được gửi tới Claude của Anthropic, qua tài khoản \
+             Claude trên máy này."
+        );
+        let card = div()
+            .id("consent")
+            .test_support()
+            .track_focus(&self.ai.dialog)
+            .key_context("Dialog")
+            .role(Role::AlertDialog)
+            .aria_label("Gửi ảnh cho AI?")
+            .on_action(cx.listener(|this, _: &crate::commands::CloseDialog, window, cx| this.answer(false, window, cx)))
+            .w(px(448.))
+            .rounded(px(8.))
+            .border_1()
+            .border_color(colour(LINE))
+            .bg(colour(PANEL))
+            .p_6()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(div().text_size(px(20.)).line_height(px(28.)).font_weight(FontWeight::BOLD).child("Gửi ảnh cho AI?"))
+            .child(div().text_size(px(16.)).line_height(px(24.)).child(what))
+            .child(div().text_color(colour(QUIET)).child(
+                "Ngày chụp, máy ảnh và vị trí không được gửi. App chỉ gửi khi bạn nhờ AI chỉnh ảnh, và chỉ hỏi một \
+                 lần này.",
+            ))
+            .child(
+                div()
+                    .mt_3()
+                    .flex()
+                    .justify_end()
+                    .gap_3()
+                    .child(button(
+                        "decline",
+                        "Không gửi",
+                        Look::Plain,
+                        false,
+                        None,
+                        cx.listener(|this, _, window, cx| this.answer(false, window, cx)),
+                    ))
+                    .child(button(
+                        "agree",
+                        "Đồng ý và chỉnh",
+                        Look::Main,
+                        false,
+                        None,
+                        cx.listener(|this, _, window, cx| this.answer(true, window, cx)),
+                    )),
+            );
+        Some(
+            div()
+                .absolute()
+                .inset_0()
+                .occlude()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(gpui_kit::rgba(0x0e0e0eb3))
+                .child(card),
+        )
+    }
+}
+
+#[cfg(test)]
+impl Workspace {
+    pub fn reason(&self) -> Option<SharedString> {
+        self.shown_reason()
+    }
+    pub fn ai_problem(&self) -> Option<SharedString> {
+        self.trouble_text()
+    }
+    pub fn is_asking(&self) -> bool {
+        self.ai.asking.is_some()
+    }
+    pub fn picked_count(&self) -> Option<usize> {
+        self.picked.as_ref().map(|picked| picked.len())
+    }
+}

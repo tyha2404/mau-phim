@@ -1,0 +1,1002 @@
+//! View gốc: giữ thư mục, ảnh đang mở và các bản chỉnh; các file khác chỉ vẽ.
+
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, HashMap, HashSet},
+    panic::{AssertUnwindSafe, catch_unwind},
+    path::{Path, PathBuf},
+    rc::Rc,
+    sync::Arc,
+    time::Duration,
+};
+
+use gpui_kit::{
+    App, AsyncApp, Bounds, Context, FocusHandle, Focusable, FontWeight, IntoElement, MouseButton, PathPromptOptions,
+    Pixels, Render, RenderImage, SharedString, Task, UniformListScrollHandle, Window, base::TestSupportExt as _, div,
+    prelude::*, px,
+};
+use mau_phim_core::{
+    edits::{Edit, Params, Suggestion},
+    film,
+};
+use mau_phim_service::{Detail, Entry, Failure, Opened, Service};
+
+use crate::{
+    ai_panel::AiPanel,
+    commands::{
+        AskAi, Export, NextPhoto, OpenFolder, PhotoAbove, PhotoBelow, PickFilm, PreviousPhoto, Quit, Redo, Reset, Undo,
+    },
+    controls::{Look, button, link},
+    export::Exporting,
+    films,
+    history::History,
+    notices::{Kind, Notice, Notices},
+    params::{Slider, is_edited},
+    photo_view::to_render,
+    render_queue::{Finished, RenderQueue, Turn},
+    saver::Saver,
+    settings::Settings,
+    strip::{Thumb, columns},
+    theme::*,
+};
+
+/// Từ bề rộng này dải ảnh có hai cột và lề rộng hơn.
+const WIDE: f32 = 1280.;
+/// Cạnh dài của ảnh mẫu trong khay màu.
+const SAMPLE: u32 = 240;
+/// Dừng tay chừng này thì thay bản nháp bằng bản chính xác.
+const SETTLE: Duration = Duration::from_millis(180);
+/// Ngừng chỉnh chừng này thì ghi bản chỉnh.
+const AUTOSAVE: Duration = Duration::from_millis(300);
+
+#[derive(Clone)]
+struct Draw {
+    params: Params,
+    detail: Detail,
+}
+
+pub struct Workspace {
+    pub(crate) service: Service,
+    pub(crate) settings: Settings,
+    settings_file: Option<PathBuf>,
+    focus: FocusHandle,
+
+    /// Tăng mỗi lần đọc lại thư mục; kết quả của lượt cũ bị bỏ.
+    pub(crate) folder_round: usize,
+    /// `None` là chưa đọc xong, khác với thư mục trống.
+    pub(crate) photos: Option<Vec<Entry>>,
+    pub(crate) folder_error: Option<SharedString>,
+    pub(crate) thumbs: HashMap<PathBuf, Thumb>,
+    pub(crate) strip: UniformListScrollHandle,
+    columns: usize,
+
+    pub(crate) current: Option<PathBuf>,
+    photo_round: usize,
+    info: Option<Opened>,
+    pub(crate) photo_error: Option<SharedString>,
+    pub(crate) edits: HashMap<PathBuf, History<Params>>,
+    edited: Option<Arc<RenderImage>>,
+    original: Option<Arc<RenderImage>>,
+    pub(crate) comparing: bool,
+    pub(crate) samples: HashMap<&'static str, Arc<RenderImage>>,
+    queue: RenderQueue<Draw>,
+    settle: Option<Task<()>>,
+
+    pub(crate) advanced: bool,
+    /// Thanh đang được kéo bằng chuột.
+    pub(crate) dragging: Option<Slider>,
+    /// Thanh vừa đổi trong cùng một lần kéo, nên chưa phải bước mới.
+    pub(crate) moving: Option<Slider>,
+    /// Chỗ của từng rãnh trên màn hình.
+    pub(crate) spots: Rc<RefCell<HashMap<Slider, Bounds<Pixels>>>>,
+
+    /// Đề xuất AI đã áp cho từng ảnh.
+    pub(crate) asked: HashMap<PathBuf, Suggestion>,
+    pub(crate) ai: AiPanel,
+    pub(crate) saver: Saver,
+    autosave: Option<Task<()>>,
+    /// Ảnh chưa lưu được, và vì sao.
+    pub(crate) unsaved: BTreeMap<PathBuf, String>,
+    /// Ảnh có bản chỉnh của app mới hơn: không được ghi đè.
+    locked: HashSet<PathBuf>,
+    closing: bool,
+    /// Đã báo ảnh chưa lưu được; lần đóng sau thì đóng luôn.
+    warned: bool,
+
+    window: Option<gpui_kit::AnyWindowHandle>,
+    pub(crate) exporting: Option<Exporting>,
+    /// Các ảnh được chọn; `None` khi không ở chế độ chọn nhiều.
+    pub(crate) picked: Option<HashSet<PathBuf>>,
+    pub(crate) last_picked: Option<PathBuf>,
+    pub(crate) applying: bool,
+    pub(crate) notices: Notices,
+}
+
+/// Chạy việc nặng ở nền. Thư viện đọc ảnh dừng đột ngột thì cũng chỉ là một lỗi.
+pub fn work<T: Send + 'static>(
+    cx: &AsyncApp,
+    run: impl FnOnce() -> Result<T, Failure> + Send + 'static,
+) -> Task<Result<T, Failure>> {
+    cx.background_spawn(async move {
+        catch_unwind(AssertUnwindSafe(run)).unwrap_or_else(|_| Err(Failure::crashed("a background job panicked")))
+    })
+}
+
+/// Như `work`, nhưng ở luồng riêng: cho việc phải chờ lâu như gọi Claude.
+pub async fn work_apart<T: Send + 'static>(
+    run: impl FnOnce() -> Result<T, Failure> + Send + 'static,
+) -> Result<T, Failure> {
+    let (send, receive) = futures_channel::oneshot::channel();
+    std::thread::spawn(move || send.send(run()));
+    receive.await.unwrap_or_else(|_| Err(Failure::crashed("a waiting job panicked")))
+}
+
+/// Bỏ ảnh khỏi bộ nhớ đồ hoạ khi cửa sổ vẽ xong; GPUI không tự bỏ.
+pub fn drop_later(image: Arc<RenderImage>, cx: &mut App) {
+    cx.defer(move |cx| cx.drop_image(image, None));
+}
+
+pub fn file_name(path: &Path) -> String {
+    path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned()
+}
+
+pub fn stem(path: &Path) -> String {
+    path.file_stem().unwrap_or_default().to_string_lossy().into_owned()
+}
+
+fn why_not_saved(error: &Failure) -> String {
+    if error.kind == "read_only" {
+        return "Chưa lưu được bản chỉnh vì thư mục ảnh đang bị khoá ghi. Bạn vẫn chỉnh tiếp và xuất ra chỗ khác được."
+            .into();
+    }
+    format!("Chưa lưu được bản chỉnh. {}", error.message)
+}
+
+/// Tên ảnh cho một câu thông báo: tên quá dài thì giữ đầu và cuối.
+pub fn short(path: &Path) -> String {
+    let name: Vec<char> = stem(path).chars().collect();
+    if name.len() <= 28 {
+        return name.into_iter().collect();
+    }
+    let (start, end) = (&name[..16], &name[name.len() - 8..]);
+    start.iter().chain(&['…']).chain(end).collect()
+}
+
+impl Workspace {
+    pub fn new(service: Service, settings_file: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let settings = settings_file.as_deref().map(Settings::load).unwrap_or_default();
+        let focus = cx.focus_handle();
+        window.focus(&focus, cx);
+        // Nút đang được chọn biến mất thì phím vẫn phải có chỗ nhận.
+        cx.on_focus_lost(window, |this, window, cx| window.focus(&this.focus, cx)).detach();
+        cx.observe_window_activation(window, |this, _, cx| this.compare(false, cx)).detach();
+        let view = cx.weak_entity();
+        window.on_window_should_close(cx, move |window, cx| {
+            view.update(cx, |this, cx| this.may_close(window, cx)).unwrap_or(true)
+        });
+        // Thoát từ Dock không hỏi cửa sổ, nên ghi nốt ngay tại chỗ.
+        cx.on_app_quit(|this, _| {
+            this.saver.flush();
+            while let Some((path, edit)) = this.saver.next() {
+                let saved = this.service.save_edit(&path, &edit).is_ok();
+                this.saver.done(path, edit, saved);
+            }
+            async {}
+        })
+        .detach();
+        let mut this = Self {
+            service,
+            settings,
+            settings_file,
+            focus,
+            folder_round: 0,
+            photos: None,
+            folder_error: None,
+            thumbs: HashMap::new(),
+            strip: UniformListScrollHandle::new(),
+            columns: 2,
+            current: None,
+            photo_round: 0,
+            info: None,
+            photo_error: None,
+            edits: HashMap::new(),
+            edited: None,
+            original: None,
+            comparing: false,
+            samples: HashMap::new(),
+            queue: RenderQueue::default(),
+            settle: None,
+            advanced: false,
+            dragging: None,
+            moving: None,
+            spots: Rc::default(),
+            asked: HashMap::new(),
+            saver: Saver::default(),
+            autosave: None,
+            unsaved: BTreeMap::new(),
+            locked: Default::default(),
+            closing: false,
+            warned: false,
+            window: Some(window.window_handle()),
+            exporting: None,
+            picked: None,
+            last_picked: None,
+            applying: false,
+            ai: AiPanel::new(window, cx),
+            notices: Notices::default(),
+        };
+        this.load_folder(cx);
+        this
+    }
+
+    pub fn say(&mut self, key: &'static str, kind: Kind, text: impl Into<SharedString>, cx: &mut Context<Self>) {
+        self.notices.push(Notice::new(key, kind, text));
+        cx.notify();
+    }
+
+    // Thư mục
+
+    pub fn choose_folder(&mut self, cx: &mut Context<Self>) {
+        self.ask_path("Chọn thư mục ảnh", true, cx, |this, folder, cx| {
+            this.settings.folder = Some(folder);
+            this.save_settings(cx);
+            this.load_folder(cx);
+        });
+    }
+
+    /// Hỏi một thư mục, hoặc một file khi `folder` là `false`.
+    pub fn ask_path(
+        &mut self,
+        title: &'static str,
+        folder: bool,
+        cx: &mut Context<Self>,
+        then: impl FnOnce(&mut Self, PathBuf, &mut Context<Self>) + 'static,
+    ) {
+        let options =
+            PathPromptOptions { files: !folder, directories: folder, multiple: false, prompt: Some(title.into()) };
+        let answer = cx.prompt_for_paths(options);
+        cx.spawn(async move |this, cx| {
+            let answer = answer.await;
+            this.update(cx, |this, cx| match answer {
+                Ok(Ok(Some(paths))) => {
+                    if let Some(folder) = paths.into_iter().next() {
+                        then(this, folder, cx);
+                    }
+                }
+                Ok(Err(error)) => {
+                    eprintln!("mau-phim: folder dialog: {error}");
+                    this.say("folder", Kind::Error, "Không mở được hộp chọn. Thử lại.", cx);
+                }
+                // Người dùng bấm Huỷ.
+                _ => {}
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    pub fn save_settings(&self, cx: &mut Context<Self>) {
+        let Some(file) = self.settings_file.clone() else { return };
+        let settings = self.settings.clone();
+        cx.background_spawn(async move {
+            // Chỉ là không nhớ được cho lần mở sau, nên không làm phiền người dùng.
+            if let Err(error) = settings.save(&file) {
+                eprintln!("mau-phim: settings: {error}");
+            }
+        })
+        .detach();
+    }
+
+    pub fn load_folder(&mut self, cx: &mut Context<Self>) {
+        self.folder_round += 1;
+        self.close_photo(cx);
+        self.photos = None;
+        self.picked = None;
+        self.last_picked = None;
+        self.folder_error = None;
+        for (_, thumb) in self.thumbs.drain() {
+            if let Thumb::Ready(image) = thumb {
+                drop_later(image, cx);
+            }
+        }
+        cx.notify();
+        let Some(folder) = self.settings.folder.clone() else { return };
+        let (service, round) = (self.service.clone(), self.folder_round);
+        cx.spawn(async move |this, cx| {
+            let found = work(cx, move || service.list_folder(&folder)).await;
+            this.update(cx, |this, cx| {
+                if this.folder_round != round {
+                    return;
+                }
+                match found {
+                    Ok(photos) => {
+                        let first = photos.first().map(|photo| photo.path.clone());
+                        this.photos = Some(photos);
+                        if let Some(first) = first {
+                            this.open_photo(first, cx);
+                        }
+                    }
+                    Err(error) => this.folder_error = Some(error.message.into()),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    // Ảnh đang mở
+
+    pub fn position(&self) -> Option<usize> {
+        let current = self.current.as_ref()?;
+        self.photos.as_ref()?.iter().position(|photo| photo.path == *current)
+    }
+
+    fn step(&mut self, by: isize, cx: &mut Context<Self>) {
+        let next = self.position().and_then(|at| at.checked_add_signed(by));
+        let photo = next.and_then(|at| self.photos.as_ref()?.get(at));
+        if let Some(path) = photo.map(|photo| photo.path.clone()) {
+            self.open_photo(path, cx);
+        }
+    }
+
+    pub fn retry_photo(&mut self, cx: &mut Context<Self>) {
+        if let Some(path) = self.current.clone() {
+            self.forget_thumb(&path, cx);
+            self.close_photo(cx);
+            self.open_photo(path, cx);
+        }
+    }
+
+    fn close_photo(&mut self, cx: &mut Context<Self>) {
+        self.photo_round += 1;
+        self.queue.clear();
+        self.current = None;
+        self.info = None;
+        self.photo_error = None;
+        self.comparing = false;
+        self.settle = None;
+        self.dragging = None;
+        self.moving = None;
+        self.stop_glide();
+        self.save_now(cx);
+        let samples = std::mem::take(&mut self.samples).into_values();
+        for image in self.edited.take().into_iter().chain(self.original.take()).chain(samples) {
+            drop_later(image, cx);
+        }
+    }
+
+    pub fn open_photo(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        if self.current.as_ref() == Some(&path) {
+            return;
+        }
+        self.close_photo(cx);
+        self.current = Some(path.clone());
+        self.scroll_to_open(self.columns);
+        cx.notify();
+        let (service, round) = (self.service.clone(), self.photo_round);
+        let known = self.edits.get(&path).map(|history| history.now().clone());
+        cx.spawn(async move |this, cx| {
+            let draw = |params: Params, detail| {
+                let (service, path) = (service.clone(), path.clone());
+                move || Ok(to_render(service.pixels(&path, &params, detail)?))
+            };
+            let opening = {
+                let (service, path) = (service.clone(), path.clone());
+                work(cx, move || {
+                    let opened = service.open_photo(&path)?;
+                    let saved = opened.edit.as_ref().map(|edit| edit.params.clone());
+                    let params = known.or(saved).unwrap_or_default();
+                    let picture = to_render(service.pixels(&path, &params, Detail::Preview)?);
+                    Ok((opened, params, picture))
+                })
+            };
+            let (opened, params, picture) = match opening.await {
+                Ok(found) => found,
+                Err(error) => {
+                    this.update(cx, |this, cx| {
+                        if this.photo_round == round {
+                            this.photo_error = Some(error.message.into());
+                            cx.notify();
+                        }
+                    })
+                    .ok();
+                    return;
+                }
+            };
+            let plain = !is_edited(&params);
+            let current = this.update(cx, |this, cx| {
+                if this.photo_round != round {
+                    return false;
+                }
+                if let Some(asked) = opened.edit.as_ref().and_then(|edit| edit.ai.clone()) {
+                    this.asked.entry(path.clone()).or_insert(asked);
+                }
+                match &opened.warning {
+                    Some(warning) => {
+                        this.locked.insert(path.clone());
+                        this.say("locked", Kind::Error, warning.message.clone(), cx);
+                    }
+                    None => this.notices.dismiss("locked"),
+                }
+                let shown = params.clone();
+                let history = this.edits.entry(path.clone()).or_insert_with(|| History::new(params));
+                let latest = history.now().clone();
+                this.info = Some(opened);
+                this.original = plain.then(|| picture.clone());
+                this.edited = Some(picture);
+                // AI có thể vừa trả lời cho ảnh này trong lúc ảnh đang được đọc.
+                if latest != shown {
+                    this.draw(Draw { params: latest, detail: Detail::Preview }, cx);
+                }
+                cx.notify();
+                true
+            });
+            if !current.unwrap_or(false) {
+                return;
+            }
+            if !plain && let Ok(image) = work(cx, draw(Params::default(), Detail::Preview)).await {
+                let kept = this.update(cx, |this, cx| {
+                    if this.photo_round == round {
+                        this.original = Some(image);
+                        cx.notify();
+                    }
+                });
+                if kept.is_err() {
+                    return;
+                }
+            }
+            for (id, _, _) in films::all() {
+                let params = Params { film: id.into(), ..Params::default() };
+                // Thiếu một ảnh mẫu thì vẫn chọn được màu đó bằng tên.
+                let Ok(image) = work(cx, draw(params, Detail::Sample(SAMPLE))).await else { continue };
+                let current = this.update(cx, |this, cx| {
+                    let current = this.photo_round == round;
+                    if current {
+                        this.samples.insert(id, image);
+                        cx.notify();
+                    }
+                    current
+                });
+                if !current.unwrap_or(false) {
+                    return;
+                }
+            }
+        })
+        .detach();
+    }
+
+    pub fn picture(&self) -> Option<Arc<RenderImage>> {
+        let original = self.original.as_ref().filter(|_| self.comparing);
+        original.or(self.edited.as_ref()).cloned()
+    }
+
+    pub fn compare(&mut self, on: bool, cx: &mut Context<Self>) {
+        let on = on && self.info.is_some() && is_edited(&self.params());
+        if self.comparing != on {
+            self.comparing = on;
+            cx.notify();
+        }
+    }
+
+    // Chỉnh ảnh
+
+    pub fn params(&self) -> Params {
+        let history = self.current.as_ref().and_then(|path| self.edits.get(path));
+        history.map(|history| history.now().clone()).unwrap_or_default()
+    }
+
+    pub fn pick_film(&mut self, id: &str, cx: &mut Context<Self>) {
+        let params = Params { film: id.into(), ..self.params() };
+        self.change(params, cx);
+    }
+
+    /// Một bước mới, trừ khi vẫn đang trong cùng một lần kéo.
+    fn change(&mut self, params: Params, cx: &mut Context<Self>) {
+        self.edit(cx, false, |history| {
+            let new = params != *history.now();
+            if new {
+                history.change(params, false);
+            }
+            new
+        });
+    }
+
+    /// `step` sửa lịch sử của ảnh đang mở và cho biết có gì đổi không.
+    fn edit(&mut self, cx: &mut Context<Self>, dragging: bool, step: impl FnOnce(&mut History<Params>) -> bool) {
+        if let Some(path) = self.current.clone().filter(|_| self.info.is_some()) {
+            self.edit_photo(&path, cx, dragging, step);
+        }
+    }
+
+    /// Như `edit`, cho một ảnh bất kỳ đã mở trong phiên này.
+    pub fn edit_photo(
+        &mut self,
+        path: &Path,
+        cx: &mut Context<Self>,
+        dragging: bool,
+        step: impl FnOnce(&mut History<Params>) -> bool,
+    ) {
+        let Some(history) = self.edits.get_mut(path) else { return };
+        if !step(history) {
+            return;
+        }
+        let params = history.now().clone();
+        self.keep(path, params.clone(), cx);
+        cx.notify();
+        // Ảnh khác đang trên màn hình, hoặc ảnh này còn đang được đọc.
+        if self.current.as_deref() != Some(path) || self.info.is_none() {
+            return;
+        }
+        let exact = Draw { params: params.clone(), detail: Detail::Preview };
+        if !dragging {
+            self.settle = None;
+            return self.draw(exact, cx);
+        }
+        self.draw(Draw { params, detail: Detail::Draft }, cx);
+        self.settle = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(SETTLE).await;
+            this.update(cx, |this, cx| {
+                this.settle = None;
+                this.draw(exact, cx);
+            })
+            .ok();
+        }));
+    }
+
+    pub fn undo(&mut self, cx: &mut Context<Self>) {
+        self.moving = None;
+        self.edit(cx, false, History::undo);
+    }
+
+    pub fn redo(&mut self, cx: &mut Context<Self>) {
+        self.moving = None;
+        self.edit(cx, false, History::redo);
+    }
+
+    pub fn reset(&mut self, cx: &mut Context<Self>) {
+        self.change(Params::default(), cx);
+    }
+
+    /// Đặt một thanh; các lần đặt trong cùng một lần kéo là một bước.
+    pub fn slide(&mut self, slider: Slider, value: f32, cx: &mut Context<Self>) {
+        self.stop_glide();
+        let same = self.moving == Some(slider);
+        let mut changed = false;
+        self.edit(cx, true, |history| {
+            let mut params = history.now().clone();
+            slider.set(&mut params, value);
+            changed = params != *history.now();
+            if changed {
+                history.change(params, same);
+            }
+            changed
+        });
+        if changed {
+            self.moving = Some(slider);
+        }
+    }
+
+    pub fn nudge(&mut self, slider: Slider, steps: f32, cx: &mut Context<Self>) {
+        self.slide(slider, slider.get(&self.params()) + slider.step() * steps, cx);
+    }
+
+    pub fn let_go(&mut self, cx: &mut Context<Self>) {
+        self.dragging = None;
+        self.moving = None;
+        cx.notify();
+    }
+
+    pub fn is_open(&self) -> bool {
+        self.info.is_some()
+    }
+
+    /// Các thanh AI đã kéo trên ảnh đang mở, kèm vị trí cũ.
+    pub fn marks(&self) -> Vec<(Slider, f32)> {
+        let asked = self.current.as_ref().and_then(|path| self.asked.get(path));
+        let found = asked.and_then(|asked| Some((asked.before.as_ref()?, &asked.params)));
+        found.map(|(before, put)| crate::ai_marks::marks(before, put, &self.params())).unwrap_or_default()
+    }
+
+    // Lưu
+
+    fn keep(&mut self, path: &Path, params: Params, cx: &mut Context<Self>) {
+        if self.locked.contains(path) {
+            return;
+        }
+        self.warned = false;
+        self.saver.queue(path, Edit { version: 1, params, ai: self.asked.get(path).cloned() });
+        self.autosave = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(AUTOSAVE).await;
+            this.update(cx, |this, cx| this.save_now(cx)).ok();
+        }));
+    }
+
+    pub fn save_now(&mut self, cx: &mut Context<Self>) {
+        self.saver.flush();
+        self.save_next(cx);
+    }
+
+    fn save_next(&mut self, cx: &mut Context<Self>) {
+        let Some((path, edit)) = self.saver.next() else { return };
+        let service = self.service.clone();
+        cx.spawn(async move |this, cx| {
+            let (file, content) = (path.clone(), edit.clone());
+            let saved = work(cx, move || service.save_edit(&file, &content)).await;
+            this.update(cx, |this, cx| {
+                match &saved {
+                    Ok(()) => this.unsaved.remove(&path),
+                    Err(error) => this.unsaved.insert(path.clone(), why_not_saved(error)),
+                };
+                this.saver.done(path, edit, saved.is_ok());
+                this.tell_unsaved(cx);
+                this.save_next(cx);
+                this.close_if_done(cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    pub fn tell_unsaved(&mut self, cx: &mut Context<Self>) {
+        let first = self.unsaved.iter().next().map(|(path, why)| format!("{}: {why}", short(path)));
+        match first {
+            Some(text) => self.say("save", Kind::Error, text, cx),
+            None => {
+                self.notices.dismiss("save");
+                cx.notify();
+            }
+        }
+    }
+
+    // Đóng app
+
+    /// Còn bản chỉnh chưa ghi thì ghi xong đã; `close_if_done` đóng cửa sổ sau.
+    fn may_close(&mut self, _: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.saver.is_empty() || self.warned {
+            return true;
+        }
+        self.closing = true;
+        self.save_now(cx);
+        false
+    }
+
+    fn close_if_done(&mut self, cx: &mut Context<Self>) {
+        if !self.closing || self.saver.is_busy() {
+            return;
+        }
+        self.closing = false;
+        if !self.saver.is_empty() {
+            // Vẫn chưa lưu được: để người dùng thấy lỗi, lần đóng sau mới đóng thật.
+            self.warned = true;
+            return;
+        }
+        let Some(window) = self.window else { return };
+        cx.defer(move |cx| {
+            window.update(cx, |_, window, _| window.remove_window()).ok();
+        });
+    }
+
+    fn draw(&mut self, job: Draw, cx: &mut Context<Self>) {
+        if let Some(turn) = self.queue.request(job) {
+            self.run(turn, cx);
+        }
+    }
+
+    fn run(&mut self, Turn { round, job }: Turn<Draw>, cx: &mut Context<Self>) {
+        let Some(path) = self.current.clone() else { return };
+        let service = self.service.clone();
+        cx.spawn(async move |this, cx| {
+            let drawn = work(cx, move || Ok(to_render(service.pixels(&path, &job.params, job.detail)?))).await;
+            this.update(cx, |this, cx| {
+                let Finished { show, next } = this.queue.finish(round);
+                match drawn {
+                    Ok(image) if show => this.show(image, cx),
+                    Err(error) if show => this.say("draw", Kind::Error, error.message, cx),
+                    _ => {}
+                }
+                if let Some(turn) = next {
+                    this.run(turn, cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn show(&mut self, image: Arc<RenderImage>, cx: &mut Context<Self>) {
+        let old = self.edited.replace(image);
+        // Ảnh chưa chỉnh dùng chung một bản với ảnh gốc.
+        if let Some(old) = old.filter(|old| !self.original.as_ref().is_some_and(|original| Arc::ptr_eq(old, original)))
+        {
+            drop_later(old, cx);
+        }
+        cx.notify();
+    }
+
+    pub fn is_wide(&self) -> bool {
+        self.columns == 2
+    }
+
+    pub fn focus_photo(&self, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.focus, cx);
+    }
+
+    // Vẽ
+
+    fn render_panel(&self, wide: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let params = self.params();
+        let edited = is_edited(&params);
+        let ready = self.info.is_some();
+        let pad = px(if wide { 24. } else { 16. });
+        let (name, description) = film::by_id(&params.film)
+            .map_or(("Không phim", "Chọn một màu phim ở dưới ảnh để bắt đầu."), |film| {
+                (film.name, film.description)
+            });
+        let details = self.info.as_ref().zip(self.current.as_ref()).map(|(info, path)| {
+            let size = Some(format!("{} × {}", info.width, info.height));
+            let facts: Vec<String> = [info.camera.clone(), info.lens.clone(), size].into_iter().flatten().collect();
+            div()
+                .text_xs()
+                .text_color(colour(QUIET))
+                .child(
+                    div()
+                        .line_clamp(2)
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(colour(INK))
+                        .child(file_name(path)),
+                )
+                .child(facts.join(" · "))
+        });
+        let history = self.current.as_ref().and_then(|path| self.edits.get(path));
+        let can_undo = ready && history.is_some_and(History::can_undo);
+        let undo = button(
+            "undo",
+            "Hoàn tác",
+            Look::Plain,
+            !can_undo,
+            Some("Hoàn tác ⌘Z".into()),
+            cx.listener(|this, _, _, cx| this.undo(cx)),
+        );
+        let reset = button(
+            "reset",
+            "Đặt lại",
+            Look::Plain,
+            !ready || !edited,
+            Some("Đặt lại ảnh ⌘⌫".into()),
+            cx.listener(|this, _, _, cx| this.reset(cx)),
+        );
+        let steps = div().flex().gap_2().child(div().flex_1().child(undo)).child(div().flex_1().child(reset));
+        let compare = div()
+            .id("compare")
+            .test_support()
+            .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.compare(true, cx)))
+            .child(button("compare-button", "Giữ xem ảnh gốc", Look::Plain, !ready || !edited, None, |_, _, _| {}));
+        let export = self.render_export(edited || self.picked.is_some(), cx);
+        let above = match &self.picked {
+            Some(picked) => {
+                let others = self.others().len();
+                let label =
+                    if self.applying { "Đang áp…".into() } else { format!("Áp kiểu này cho {others} ảnh") };
+                let off = !ready || self.applying || self.is_exporting() || others == 0;
+                let apply = cx.listener(|this, _, _, cx| this.apply_to_picked(cx));
+                let count = format!("Đã chọn {} ảnh", picked.len());
+                vec![
+                    div().font_weight(FontWeight::SEMIBOLD).child(count).into_any_element(),
+                    button("apply", label, Look::Plain, off, None, apply).into_any_element(),
+                ]
+            }
+            None => vec![steps.into_any_element(), compare.into_any_element()],
+        };
+        div()
+            .flex()
+            .flex_col()
+            .flex_shrink_0()
+            .h_full()
+            .w(px(if wide { 330. } else { 264. }))
+            .bg(colour(PANEL))
+            .child(
+                div()
+                    .id("panel")
+                    .test_support()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .p(pad)
+                    .flex()
+                    .flex_col()
+                    .gap_5()
+                    .child(self.render_ai(cx))
+                    .child(
+                        div()
+                            .child(
+                                div()
+                                    .text_size(px(if wide { 24. } else { 20. }))
+                                    .font_weight(FontWeight::BOLD)
+                                    .child(name),
+                            )
+                            .child(div().mt_1().text_color(colour(QUIET)).child(description)),
+                    )
+                    .child(self.render_sliders(cx))
+                    .children(details),
+            )
+            .child(
+                div()
+                    .flex_shrink_0()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .border_t_1()
+                    .border_color(colour(RAISED))
+                    .px(pad)
+                    .py_4()
+                    .children(above)
+                    .child(export),
+            )
+    }
+
+    fn render_notices(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let shown: Vec<_> = self
+            .notices
+            .shown()
+            .iter()
+            .map(|notice| {
+                let key = notice.key.clone();
+                let bad = notice.kind == Kind::Error;
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_4()
+                    .rounded(px(8.))
+                    .border_1()
+                    .border_color(colour(if bad { ALARM } else { LINE }))
+                    .bg(colour(PANEL))
+                    .px_4()
+                    .py_2()
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .text_color(colour(if bad { ALARM } else { INK }))
+                            .child(notice.text.clone()),
+                    )
+                    .when(key == "save", |this| {
+                        this.child(link("save-again", "Lưu lại", cx.listener(|this, _, _, cx| this.save_now(cx))))
+                    })
+                    .when(notice.kind != Kind::Running, |this| {
+                        let id = SharedString::from(format!("close-{key}"));
+                        this.child(link(
+                            id,
+                            "Đóng",
+                            cx.listener(move |this, _, _, cx| {
+                                this.notices.dismiss(&key);
+                                cx.notify();
+                            }),
+                        ))
+                    })
+            })
+            .collect();
+        div()
+            .absolute()
+            .bottom_4()
+            .left_4()
+            .right_4()
+            .flex()
+            .justify_center()
+            .child(div().w_full().max_w(px(480.)).flex().flex_col().gap_2().children(shown))
+    }
+}
+
+impl Focusable for Workspace {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
+}
+
+impl Render for Workspace {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let width = f32::from(window.viewport_size().width);
+        let wide = width >= WIDE;
+        self.columns = columns(wide);
+        let margin = if wide { 24. } else { 16. };
+        // Có hộp thoại thì không phím nào của cửa sổ chạy; đang gõ chữ thì phím không có ⌘ là của ô chữ.
+        let context = match (self.ai.is_consenting(), self.ai.is_typing(window, cx)) {
+            (true, _) => "Blocked",
+            (_, true) => "Workspace",
+            _ => "Workspace Photo",
+        };
+        let photo_keys = context == "Workspace Photo";
+        let root = div()
+            .key_context(context)
+            .relative()
+            .track_focus(&self.focus)
+            .size_full()
+            .flex()
+            .font_family(FONT)
+            .text_size(px(14.))
+            .line_height(px(20.))
+            .text_color(colour(INK))
+            .bg(colour(TABLE))
+            .on_action(cx.listener(|this, _: &PreviousPhoto, _, cx| this.step(-1, cx)))
+            .on_action(cx.listener(|this, _: &NextPhoto, _, cx| this.step(1, cx)))
+            .on_action(cx.listener(|this, _: &PhotoAbove, _, cx| this.step(-(this.columns as isize), cx)))
+            .on_action(cx.listener(|this, _: &PhotoBelow, _, cx| this.step(this.columns as isize, cx)))
+            .on_action(cx.listener(|this, _: &OpenFolder, _, cx| this.choose_folder(cx)))
+            .on_action(cx.listener(|this, _: &Export, _, cx| this.export(cx)))
+            .on_action(cx.listener(|this, film: &PickFilm, _, cx| {
+                if let Some((id, _, _)) = films::all().nth(film.0) {
+                    this.pick_film(id, cx);
+                }
+            }))
+            .on_action(cx.listener(|this, _: &AskAi, window, cx| this.ask_ai(window, cx)))
+            .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo(cx)))
+            .on_action(cx.listener(|this, _: &Redo, _, cx| this.redo(cx)))
+            .on_action(cx.listener(|this, _: &Reset, _, cx| this.reset(cx)))
+            .on_action(cx.listener(|this, _: &Quit, window, cx| {
+                if this.may_close(window, cx) {
+                    window.remove_window();
+                }
+            }))
+            .on_key_down(cx.listener(move |this, event: &gpui_kit::KeyDownEvent, _, cx| {
+                if photo_keys && event.keystroke.key == "\\" && !event.keystroke.modifiers.modified() {
+                    this.compare(true, cx);
+                }
+            }))
+            .on_key_up(cx.listener(|this, event: &gpui_kit::KeyUpEvent, _, cx| {
+                if event.keystroke.key == "\\" {
+                    this.compare(false, cx);
+                }
+            }))
+            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| this.compare(false, cx)));
+        if self.settings.folder.is_none() {
+            return root.child(self.render_photo(margin, cx));
+        }
+        root.child(self.render_strip(wide, cx))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .relative()
+                            .flex_1()
+                            .min_h_0()
+                            .flex()
+                            .flex_col()
+                            .child(self.render_photo(margin, cx))
+                            .child(self.render_notices(cx)),
+                    )
+                    .when(self.info.is_some(), |this| this.child(self.render_films(width, cx))),
+            )
+            .child(self.render_panel(wide, cx))
+            .children(self.render_consent(cx))
+    }
+}
+
+#[cfg(test)]
+impl Workspace {
+    pub fn is_ready(&self) -> bool {
+        self.info.is_some() && self.edited.is_some()
+    }
+    pub fn is_settled(&self) -> bool {
+        self.queue.is_idle() && self.settle.is_none()
+    }
+    pub fn has_original(&self) -> bool {
+        self.original.is_some()
+    }
+    pub fn picture_id(&self) -> Option<gpui_kit::ImageId> {
+        self.picture().map(|image| image.id)
+    }
+    pub fn problem(&self) -> Option<SharedString> {
+        self.trouble().map(|problem| problem.title)
+    }
+    pub fn current_name(&self) -> Option<String> {
+        self.current.as_deref().map(stem)
+    }
+    pub fn notice(&self, key: &str) -> Option<&Notice> {
+        self.notices.get(key)
+    }
+}

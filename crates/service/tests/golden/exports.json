@@ -1,0 +1,62 @@
+[
+  [
+    {
+      "contrast": 0.0,
+      "exposure": 0.0,
+      "film": "none",
+      "grain": 0.0,
+      "highlights": 0.0,
+      "saturation": 0.0,
+      "shadows": 0.0,
+      "strength": 100.0,
+      "temperature": 0.0,
+      "tint": 0.0
+    },
+    "512525a129ba8705"
+  ],
+  [
+    {
+      "contrast": 0.0,
+      "exposure": 0.0,
+      "film": "velvia",
+      "grain": 0.0,
+      "highlights": 0.0,
+      "saturation": 0.0,
+      "shadows": 0.0,
+      "strength": 100.0,
+      "temperature": 0.0,
+      "tint": 0.0
+    },
+    "109b592188c7b299"
+  ],
+  [
+    {
+      "contrast": 20.0,
+      "exposure": 0.5,
+      "film": "classic-chrome",
+      "grain": 30.0,
+      "highlights": -30.0,
+      "saturation": 10.0,
+      "shadows": 25.0,
+      "strength": 70.0,
+      "temperature": 15.0,
+      "tint": -5.0
+    },
+    "3cbc2335b50757f9"
+  ],
+  [
+    {
+      "contrast": 0.0,
+      "exposure": 0.0,
+      "film": "acros",
+      "grain": 60.0,
+      "highlights": 0.0,
+      "saturation": 0.0,
+      "shadows": 0.0,
+      "strength": 100.0,
+      "temperature": 0.0,
+      "tint": 0.0
+    },
+    "b5c1fff9bc2b06e6"
+  ]
+]
