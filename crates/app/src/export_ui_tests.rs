@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use gpui_kit::{AppContext as _, TestAppContext};
+use gpui_kit::TestAppContext;
 
 use crate::{
     notices::Kind,

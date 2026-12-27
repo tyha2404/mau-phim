@@ -26,7 +26,7 @@ fn edits_are_still_there(cx: &mut TestAppContext) {
     let plain = cx.read_entity(&bench.view, |view, _| view.picture_id());
 
     // Người mới chỉ thấy ba thanh; phần nâng cao đang gập và mỗi thanh có một câu giải thích.
-    bench.scroll(cx, "panel", -400.);
+    bench.scroll(cx, "panel", -340.);
     for id in ["strength", "exposure", "temperature"] {
         assert!(bench.find(cx, format!("slider-{id}")).unwrap().visible(), "{id}");
     }

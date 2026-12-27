@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Export at full size, at a size for posting or small enough to send, with or without the shooting information.
 - Edit one part of a photo: a richer sky, a brighter face or darker surroundings with one click, then drag the area where you want it.
 - Choose your best photos: keep with P, reject with X, then show only the ones you kept. No photo is ever deleted or moved.
 - Compare two photos side by side with D, and keep the better one.

@@ -21,4 +21,4 @@ description: "Test-driven task list for a feature"
 
 ## Phase 2: Finish
 
-- [ ] T007 Đo SC-001, SC-002, xem app thật ở hai cỡ cửa sổ, cập nhật DESIGN.md, README, CHANGELOG, chạy cổng kiểm tra
+- [X] T007 Đo SC-001, SC-002, xem app thật ở hai cỡ cửa sổ, cập nhật DESIGN.md, README, CHANGELOG, chạy cổng kiểm tra
