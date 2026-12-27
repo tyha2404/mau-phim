@@ -141,8 +141,8 @@ impl Workspace {
         cx.notify();
         let wish: String = self.ai.wish.read(cx).value().chars().take(LONGEST_WISH).collect();
         let (service, reference, file) = (self.service.clone(), self.ai.reference.clone(), path.clone());
-        let lang = lang::now();
-        let answer = work_apart(move || service.suggest(&file, &wish, reference.as_deref(), true, lang));
+        let (lang, crop) = (lang::now(), self.params().crop);
+        let answer = work_apart(move || service.suggest(&file, &crop, &wish, reference.as_deref(), true, lang));
         cx.spawn(async move |this, cx| {
             let answer = answer.await;
             this.update(cx, |this, cx| {

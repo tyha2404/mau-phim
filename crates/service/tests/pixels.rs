@@ -1,8 +1,17 @@
 //! Các hàm mà app gọi để liệt kê, mở và dựng ảnh.
 
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
-use mau_phim_core::{develop, edits::Params};
+use image::RgbImage;
+use mau_phim_core::{
+    crop::Crop,
+    curves::Curves,
+    develop,
+    edits::{Mixer, Params},
+};
 use mau_phim_service::{Detail, Item, Service};
 
 fn copy(dir: &tempfile::TempDir, sample: &str, name: &str) -> PathBuf {
@@ -55,6 +64,25 @@ fn raw_photos_open() {
     assert_eq!(service.open_photo(&dir.path().join("none.jpg")).unwrap_err().kind, "not_found");
 }
 
+/// Xuất một ảnh và đọc lại điểm ảnh của file.
+fn exported(service: &Service, path: &Path, params: &Params, out: &Path) -> RgbImage {
+    let _ = fs::create_dir(out);
+    let job = service.export(vec![Item { path: path.into(), params: Some(params.clone()) }], out.into());
+    let status = loop {
+        let status = service.export_status(job).unwrap();
+        if status.finished {
+            break status;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
+    image::open(&status.files[0]).unwrap().into_rgb8()
+}
+
+fn through_jpeg(image: &RgbImage) -> RgbImage {
+    let jpeg = develop::to_jpeg(image, mau_phim_core::export::QUALITY).unwrap();
+    image::load_from_memory(&jpeg).unwrap().into_rgb8()
+}
+
 #[test]
 fn full_size_matches_export() {
     let dir = tempfile::tempdir().unwrap();
@@ -63,20 +91,76 @@ fn full_size_matches_export() {
     let params = Params { film: "velvia".into(), exposure: 0.3, grain: 60.0, ..Params::default() };
     let full = service.pixels(&path, &params, Detail::Full).unwrap();
     assert_eq!(full.dimensions(), (6000, 4000));
-
     // Cùng điểm ảnh trước khi nén, nên nén ra phải giống hệt phần ảnh trong file xuất.
-    let out = dir.path().join("out");
-    fs::create_dir(&out).unwrap();
-    let job = service.export(vec![Item { path, params: Some(params) }], out);
-    let status = loop {
-        let status = service.export_status(job).unwrap();
-        if status.finished {
-            break status;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
+    let file = exported(&service, &path, &params, &dir.path().join("out"));
+    assert!(file == through_jpeg(&full), "vùng đang soi phải là đúng ảnh sẽ xuất");
+}
+
+/// Chênh lệch trung bình giữa hai ảnh cùng cỡ, theo mức 0..255.
+fn apart(a: &RgbImage, b: &RgbImage) -> f32 {
+    assert_eq!(a.dimensions(), b.dimensions());
+    let sum: u64 = a.as_raw().iter().zip(b.as_raw()).map(|(a, b)| a.abs_diff(*b) as u64).sum();
+    sum as f32 / a.as_raw().len() as f32
+}
+
+#[test]
+fn cropped_preview_matches() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = copy(&dir, "m3.jpg", "IMG_1.JPG");
+    let service = Service::default();
+    service.open_photo(&path).unwrap();
+    let crop = Crop { x: 0.4, y: 0.2, width: 0.3, height: 0.5, angle: 4.0, ..Crop::default() };
+    let params = Params { crop, film: "provia".into(), ..Params::default() };
+    let file = exported(&service, &path, &params, &dir.path().join("out"));
+    assert_eq!(file.dimensions(), (1800, 2000));
+    let small = develop::shrink(&file, 1600);
+    let (draft, exact) = (
+        service.pixels(&path, &params, Detail::Draft).unwrap(),
+        service.pixels(&path, &params, Detail::Preview).unwrap(),
+    );
+    // Cắt sâu thì bản nháp vẫn đủ nét, không phải một góc của bản nháp cũ được kéo to.
+    assert!(draft.height() >= 800, "{:?}", draft.dimensions());
+    assert!(apart(&exact, &small) < 1.5 && apart(&draft, &develop::shrink(&file, draft.height())) < 3.0);
+
+    // Đổi khung thì không dùng lại phần đã cắt lần trước.
+    let other = Params { crop: Crop { x: 0.0, ..crop }, ..params.clone() };
+    assert!(service.pixels(&path, &other, Detail::Preview).unwrap() != exact);
+    assert!(service.pixels(&path, &other, Detail::Draft).unwrap() != draft);
+    assert!(service.pixels(&path, &params, Detail::Preview).unwrap() == exact);
+    let whole = service.pixels(&path, &Params::default(), Detail::Draft).unwrap();
+    assert_eq!(whole.dimensions(), (1500, 1000));
+}
+
+#[test]
+fn everything_on_matches_the_export() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = copy(&dir, "m3.jpg", "IMG_1.JPG");
+    let service = Service::default();
+    let mut mixer = Mixer::default();
+    mixer[1] = [20.0, 30.0, -10.0];
+    let params = Params {
+        film: "classic-chrome".into(),
+        grain: 20.0,
+        noise: 60.0,
+        sharpness: 50.0,
+        clarity: 40.0,
+        vignette: 50.0,
+        mixer,
+        curves: Curves { all: vec![[0.0, 0.05], [0.5, 0.55], [1.0, 1.0]], ..Curves::default() },
+        crop: Crop { x: 0.2, y: 0.1, width: 0.5, height: 0.5, angle: -3.0, turns: 1, flip: true },
+        ..Params::default()
     };
-    let exported = image::open(&status.files[0]).unwrap().into_rgb8();
-    let jpeg = develop::to_jpeg(&full, mau_phim_core::export::QUALITY).unwrap();
-    let again = image::load_from_memory(&jpeg).unwrap().into_rgb8();
-    assert!(exported == again, "vùng đang soi phải là đúng ảnh sẽ xuất");
+    // Dựng vài bản khác trước, để thấy kết quả giữ lại không lẫn sang nhau.
+    for noise in [0.0, 20.0] {
+        service.pixels(&path, &Params { noise, ..params.clone() }, Detail::Full).unwrap();
+        service.pixels(&path, &Params { noise, ..params.clone() }, Detail::Draft).unwrap();
+    }
+    let full = service.pixels(&path, &params, Detail::Full).unwrap();
+    let file = exported(&service, &path, &params, &dir.path().join("out"));
+    assert_eq!(full.dimensions(), (2000, 3000));
+    assert!(file == through_jpeg(&full));
+    let preview = service.pixels(&path, &params, Detail::Preview).unwrap();
+    assert!(preview == develop::shrink(&full, 1600));
+    let draft = service.pixels(&path, &params, Detail::Draft).unwrap();
+    assert!(apart(&draft, &develop::shrink(&full, draft.height())) < 5.0);
 }

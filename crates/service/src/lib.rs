@@ -3,6 +3,7 @@
 pub mod ai;
 
 use std::{
+    borrow::Cow,
     collections::HashMap,
     panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
@@ -15,7 +16,9 @@ use ai::Ai;
 use image::RgbImage;
 use mau_phim_core::{
     Error,
-    develop::{self, preview},
+    crop::{self, Crop},
+    detail,
+    develop::{self, Ready, preview},
     edits::{self, Edit, Params, Suggestion},
     export, folder,
     lang::{Lang, Say, both},
@@ -114,6 +117,98 @@ struct Open {
     path: PathBuf,
     full: Photo,
     draft: Photo,
+    /// Phần đã cắt và khử nhiễu của khung đang dùng, để kéo thanh màu không phải làm lại.
+    exact: Mutex<Option<Stage>>,
+    /// Bản thu nhỏ của phần đã cắt.
+    small: Mutex<Option<(Crop, Arc<Photo>)>>,
+    clean: Mutex<Option<Stage>>,
+}
+
+/// Ảnh sau khi cắt và khử nhiễu, và thông số đã dùng.
+struct Stage {
+    crop: Crop,
+    noise: f32,
+    photo: Arc<Photo>,
+}
+
+impl Stage {
+    fn find(stage: &Option<Stage>, params: &Params) -> Option<Arc<Photo>> {
+        let found = stage.as_ref().filter(|stage| stage.crop == params.crop && stage.noise == params.noise);
+        found.map(|stage| stage.photo.clone())
+    }
+
+    fn new(params: &Params, photo: Arc<Photo>) -> Option<Self> {
+        Some(Self { crop: params.crop, noise: params.noise, photo })
+    }
+}
+
+impl Open {
+    fn long(&self) -> usize {
+        self.full.width.max(self.full.height)
+    }
+
+    /// Như ảnh sẽ xuất.
+    fn render_exact(&self, params: &Params) -> RgbImage {
+        if params.crop.is_none() && params.noise == 0.0 {
+            *lock(&self.exact) = None;
+            return develop::develop(&self.full, params);
+        }
+        let photo = {
+            let mut stage = lock(&self.exact);
+            Stage::find(&stage, params).unwrap_or_else(|| {
+                // Bỏ bản cũ trước khi làm bản mới, để không giữ cả hai trong bộ nhớ.
+                *stage = None;
+                let photo = Arc::new(develop::prepare(&self.full, params, 1.0).photo.into_owned());
+                *stage = Stage::new(params, photo.clone());
+                photo
+            })
+        };
+        develop::render(&Ready { photo: Cow::Borrowed(&photo), long: self.long(), scale: 1.0 }, params)
+    }
+
+    /// Ảnh thu nhỏ của phần đã cắt, và cỡ của nó so với ảnh thật.
+    fn cut_small(&self, crop: &Crop) -> (Arc<Photo>, f32) {
+        let mut small = lock(&self.small);
+        let photo = match small.as_ref().filter(|(each, _)| each == crop) {
+            Some((_, photo)) => photo.clone(),
+            None => {
+                let photo = Arc::new(crop::cut(&self.full, crop).shrink(PREVIEW as usize));
+                *small = Some((*crop, photo.clone()));
+                photo
+            }
+        };
+        let scale = photo.width as f32 / crop.size(self.full.width, self.full.height).0 as f32;
+        (photo, scale)
+    }
+
+    /// Nhanh, để kéo thanh: áp màu trên bản đã thu nhỏ.
+    fn render_draft(&self, params: &Params) -> RgbImage {
+        let small = (!params.crop.is_none()).then(|| self.cut_small(&params.crop));
+        let (cut, scale) = match &small {
+            Some((photo, scale)) => (&**photo, *scale),
+            None => (&self.draft, self.draft.width as f32 / self.full.width as f32),
+        };
+        let long = (self.long() as f32 * scale).round() as usize;
+        let ready = |photo| Ready { photo: Cow::Borrowed(photo), long, scale };
+        if params.noise == 0.0 {
+            return develop::render(&ready(cut), params);
+        }
+        let photo = {
+            let mut stage = lock(&self.clean);
+            Stage::find(&stage, params).unwrap_or_else(|| {
+                let photo = Arc::new(detail::clean(cut, params.noise, scale));
+                *stage = Stage::new(params, photo.clone());
+                photo
+            })
+        };
+        develop::render(&ready(&photo), params)
+    }
+
+    /// Cả ảnh sau khi xoay và nghiêng, chưa cắt: cho lúc đang chọn khung.
+    fn render_frame(&self, params: &Params) -> RgbImage {
+        let crop = Crop { x: 0.0, y: 0.0, width: 1.0, height: 1.0, ..params.crop };
+        develop::develop(&self.draft, &Params { crop, noise: 0.0, vignette: 0.0, ..params.clone() })
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -141,6 +236,8 @@ pub struct Opened {
 pub enum Detail {
     /// Áp màu sau khi thu nhỏ: nhanh, dùng khi đang kéo thanh.
     Draft,
+    /// Cả ảnh, chưa cắt, để chọn khung.
+    Frame,
     /// Như ảnh xuất, thu nhỏ vừa màn hình.
     Preview,
     /// Đủ mọi điểm ảnh, đúng như sẽ xuất.
@@ -244,12 +341,13 @@ impl Service {
         let open = self.open(path)?;
         let params = params.clone().in_range();
         let (source, size) = match detail {
-            Detail::Draft => (&open.draft, PREVIEW),
-            Detail::Preview => (&open.full, PREVIEW),
-            Detail::Full => return Ok(develop::develop(&open.full, &params)),
-            Detail::Sample(size) => (&open.draft, size.clamp(16, PREVIEW)),
+            Detail::Draft => (open.render_draft(&params), PREVIEW),
+            Detail::Frame => (open.render_frame(&params), PREVIEW),
+            Detail::Preview => (open.render_exact(&params), PREVIEW),
+            Detail::Full => return Ok(open.render_exact(&params)),
+            Detail::Sample(size) => (open.render_draft(&params), size.clamp(16, PREVIEW)),
         };
-        Ok(preview(source, &params, size))
+        Ok(develop::shrink(&source, size))
     }
 
     pub fn save_edit(&self, path: &Path, edit: &Edit) -> Result<(), Failure> {
@@ -266,6 +364,7 @@ impl Service {
     pub fn suggest(
         &self,
         path: &Path,
+        crop: &Crop,
         wish: &str,
         reference: Option<&Path>,
         consent: bool,
@@ -277,7 +376,7 @@ impl Service {
         let turn = self.ai.begin()?;
         // Mã hoá lại từ điểm ảnh, nên thông tin chụp và vị trí không đi theo.
         let small = |photo: &Photo| develop::to_jpeg(&preview(photo, &Params::default(), ai::SENT), 85);
-        let photo = small(&self.open(path)?.draft)?;
+        let photo = small(&self.open(path)?.cut_small(crop).0)?;
         let reference = reference.map(|path| small(&photo::open(path)?)).transpose()?;
         turn.suggest(&photo, reference.as_deref(), wish, lang)
     }
@@ -300,7 +399,14 @@ impl Service {
             return Ok(open.clone());
         }
         let full = photo::open(path)?;
-        let loaded = Arc::new(Open { path: path.into(), draft: full.shrink(PREVIEW as usize), full });
+        let loaded = Arc::new(Open {
+            path: path.into(),
+            draft: full.shrink(PREVIEW as usize),
+            full,
+            exact: Mutex::default(),
+            small: Mutex::default(),
+            clean: Mutex::default(),
+        });
         *open = Some(loaded.clone());
         Ok(loaded)
     }
@@ -353,7 +459,7 @@ fn apply(path: &Path, params: &Params) -> Applied {
         Err(error) => return done(None, None, Some(error)),
     };
     let before = old.as_ref().map(|edit| edit.params.clone()).unwrap_or_default();
-    let edit = Edit { version: 1, params: params.clone(), ai: old.and_then(|edit| edit.ai) };
+    let edit = Edit { version: 1, params: before.with_look(params), ai: old.and_then(|edit| edit.ai) };
     let error = edits::save(path, &edit).err();
     done(Some(before), edit.ai, error)
 }

@@ -2,7 +2,7 @@
 
 use std::{fs, path::PathBuf, time::Instant};
 
-use mau_phim_core::edits::Params;
+use mau_phim_core::{crop::Crop, edits::Params};
 use mau_phim_service::{Detail, Item, Service};
 
 fn timed<T>(what: &str, times: u32, mut run: impl FnMut(u32) -> T) {
@@ -47,6 +47,37 @@ fn speed() {
     timed("Phóng 100%, đủ điểm ảnh", 20, |at| service.pixels(path, &look(at), Detail::Full).unwrap());
     timed("Xuất 24 MP", 5, |at| {
         let item = Item { path: path.clone(), params: Some(look(at)) };
+        let job = service.export(vec![item], dir.path().into());
+        while !service.export_status(job).unwrap().finished {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    });
+
+    // Mọi phần của spec 004 cùng bật.
+    let all = |at: u32| Params {
+        noise: 50.0,
+        sharpness: 40.0,
+        clarity: 30.0,
+        vignette: 20.0 + at as f32 / 10.0,
+        mixer: [[10.0, 10.0, 0.0]; 8],
+        crop: Crop { x: 0.05, y: 0.05, width: 0.9, height: 0.9, angle: 2.0, ..Crop::default() },
+        ..look(at)
+    };
+    service.pixels(path, &all(0), Detail::Draft).unwrap();
+    timed("Kéo thanh, mọi thứ bật", 100, |at| service.pixels(path, &all(at), Detail::Draft).unwrap());
+    timed("Kéo khử nhiễu, bản nháp", 50, |at| {
+        service.pixels(path, &Params { noise: at as f32 + 1.0, ..all(0) }, Detail::Draft).unwrap()
+    });
+    timed("Kéo góc nghiêng", 50, |at| {
+        let crop = Crop { angle: at as f32 / 10.0, ..all(0).crop };
+        service.pixels(path, &Params { crop, ..all(0) }, Detail::Frame).unwrap()
+    });
+    timed("Bản chính xác, mọi thứ bật", 10, |at| service.pixels(path, &all(at), Detail::Preview).unwrap());
+    timed("Bản chính xác, đổi khử nhiễu", 5, |at| {
+        service.pixels(path, &Params { noise: at as f32 + 1.0, ..all(0) }, Detail::Preview).unwrap()
+    });
+    timed("Xuất 24 MP, mọi thứ bật", 3, |at| {
+        let item = Item { path: path.clone(), params: Some(all(at)) };
         let job = service.export(vec![item], dir.path().into());
         while !service.export_status(job).unwrap().finished {
             std::thread::sleep(std::time::Duration::from_millis(5));

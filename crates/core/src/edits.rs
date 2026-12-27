@@ -8,7 +8,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, Result};
+use crate::{Error, Result, crop::Crop, curves::Curves};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -23,6 +23,33 @@ pub struct Params {
     pub tint: f32,
     pub saturation: f32,
     pub grain: f32,
+    // Có từ bản chỉnh số 2; chỉ ghi khi khác mặc định, để app cũ vẫn mở được ảnh không dùng tới.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub noise: f32,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub sharpness: f32,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub clarity: f32,
+    /// Dương là tối dần ra góc.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub vignette: f32,
+    #[serde(skip_serializing_if = "is_unmixed")]
+    pub mixer: Mixer,
+    #[serde(skip_serializing_if = "Curves::is_none")]
+    pub curves: Curves,
+    #[serde(skip_serializing_if = "Crop::is_none")]
+    pub crop: Crop,
+}
+
+/// Mỗi màu trong `film::MIXED`: đổi sắc, độ đậm, độ sáng, đều −100..100.
+pub type Mixer = [[f32; 3]; 8];
+
+fn is_zero(v: &f32) -> bool {
+    *v == 0.0
+}
+
+fn is_unmixed(mixer: &Mixer) -> bool {
+    *mixer == Mixer::default()
 }
 
 impl Default for Params {
@@ -38,6 +65,13 @@ impl Default for Params {
             tint: 0.0,
             saturation: 0.0,
             grain: 0.0,
+            noise: 0.0,
+            sharpness: 0.0,
+            clarity: 0.0,
+            vignette: 0.0,
+            mixer: Mixer::default(),
+            curves: Curves::default(),
+            crop: Crop::default(),
         }
     }
 }
@@ -58,6 +92,35 @@ impl Params {
             tint: both(self.tint),
             saturation: both(self.saturation),
             grain: keep(self.grain, 0.0, 100.0, 0.0),
+            noise: keep(self.noise, 0.0, 100.0, 0.0),
+            sharpness: keep(self.sharpness, 0.0, 100.0, 0.0),
+            clarity: both(self.clarity),
+            vignette: both(self.vignette),
+            mixer: self.mixer.map(|colour| colour.map(both)),
+            curves: self.curves.in_range(),
+            crop: self.crop.in_range(),
+        }
+    }
+
+    /// Kiểu chỉnh `look` trên ảnh này: khung cắt là của riêng từng ảnh nên giữ nguyên.
+    pub fn with_look(&self, look: &Params) -> Self {
+        Self { crop: self.crop, ..look.clone() }
+    }
+
+    /// Màu phim và chín thanh AI biết; phần còn lại giữ nguyên.
+    pub fn with_suggested(&self, ai: &Params) -> Self {
+        Self {
+            film: ai.film.clone(),
+            strength: ai.strength,
+            exposure: ai.exposure,
+            contrast: ai.contrast,
+            highlights: ai.highlights,
+            shadows: ai.shadows,
+            temperature: ai.temperature,
+            tint: ai.tint,
+            saturation: ai.saturation,
+            grain: ai.grain,
+            ..self.clone()
         }
     }
 }
@@ -85,10 +148,11 @@ pub struct Edit {
     pub ai: Option<Suggestion>,
 }
 
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
+/// File không ghi số phiên bản là của app đầu tiên.
 fn version() -> u32 {
-    VERSION
+    1
 }
 
 /// Nơi lưu bản chỉnh của một ảnh, ngay cạnh ảnh.
@@ -112,13 +176,22 @@ pub fn load(photo: &Path) -> Result<Option<Edit>> {
     Ok(edit.map(|edit| Edit { params: edit.params.in_range(), ..edit }))
 }
 
+fn uses_new(edit: &Edit) -> bool {
+    let new = |params: &Params| *params != Params::default().with_suggested(params);
+    let ai = edit.ai.iter().flat_map(|ai| std::iter::once(&ai.params).chain(&ai.before));
+    std::iter::once(&edit.params).chain(ai).any(new)
+}
+
 /// Ghi file tạm rồi đổi tên, nên ghi hỏng giữa chừng vẫn còn bản cũ.
 pub fn save(photo: &Path, edit: &Edit) -> Result<()> {
     if let Err(Error::NewerVersion) = load(photo) {
         return Err(Error::NewerVersion);
     }
     let file = file_for(photo);
-    let text = serde_json::to_vec_pretty(edit).map_err(|e| Error::Other(e.to_string()))?;
+    // App cũ từ chối file có số lớn hơn, nên chỉ dùng số mới khi có thứ mà nó sẽ làm mất.
+    let version = if uses_new(edit) { VERSION } else { 1 };
+    let edit = Edit { version, ..edit.clone() };
+    let text = serde_json::to_vec_pretty(&edit).map_err(|e| Error::Other(e.to_string()))?;
     fs::create_dir_all(file.parent().unwrap_or(photo))?;
     let part = file.with_extension("json.part");
     let written = fs::write(&part, text).and_then(|()| fs::rename(&part, &file));

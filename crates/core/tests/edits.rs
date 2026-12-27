@@ -35,7 +35,7 @@ fn edits_survive_a_restart() {
     assert_eq!(load(&photo).unwrap(), None, "file hỏng thì bắt đầu lại");
     save(&photo, &edit(0.5)).unwrap();
 
-    let newer = r#"{"version": 2, "params": "kiểu mới"}"#;
+    let newer = r#"{"version": 3, "params": "kiểu mới"}"#;
     fs::write(file_for(&photo), newer).unwrap();
     assert!(matches!(load(&photo), Err(Error::NewerVersion)));
     assert!(matches!(save(&photo, &edit(0.0)), Err(Error::NewerVersion)));

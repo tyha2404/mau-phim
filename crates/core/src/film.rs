@@ -2,6 +2,7 @@
 
 use crate::{
     develop::{decode, encode},
+    edits::Mixer,
     lang::{Both, both},
 };
 
@@ -234,13 +235,13 @@ impl Film {
             Tone::Colour(colours) => colours,
         };
         let [mut l, mut a, mut b] = to_oklab(rgb.map(|v| decode(curve(&self.curve, v))));
-        let (turn, depth, light) = band(&colours.bands, b.atan2(a).to_degrees());
+        let (turn, depth, light) = band(&HUES, &colours.bands, b.atan2(a).to_degrees());
         let chroma = a.hypot(b);
         // Màu gần xám thì sắc không rõ, nên tác động tăng dần theo độ đậm.
         let sure = (chroma / 0.06).min(1.0);
         let (sin, cos) = (turn.to_radians() * sure).sin_cos();
         let mut scale = colours.chroma * (1.0 + (depth - 1.0) * sure);
-        let (skin, sky, _) = band(&SPARED, b.atan2(a).to_degrees());
+        let (skin, sky, _) = band(&HUES, &SPARED, b.atan2(a).to_degrees());
         scale += (1.0 - scale) * colours.spare.0 * skin * (1.0 - smooth((chroma - 0.09) / 0.09));
         scale *= 1.0 - colours.spare.1 * sky * smooth((chroma - 0.09) / 0.07);
         (a, b) = ((a * cos - b * sin) * scale, (a * sin + b * cos) * scale);
@@ -254,6 +255,23 @@ impl Film {
     }
 }
 
+/// Tám màu chỉnh riêng được, theo góc sắc OKLCh: đỏ, cam, vàng, lục, lam ngọc, lam, tím, hồng.
+pub const MIXED: [f32; 8] = [27.0, 55.0, 100.0, 142.0, 195.0, 255.0, 302.0, 345.0];
+
+/// Đổi riêng từng màu; màu xám đứng yên.
+pub fn remix(rgb: [f32; 3], mixer: &Mixer) -> [f32; 3] {
+    let [l, a, b] = to_oklab(rgb.map(decode));
+    let (turn, depth, light) =
+        band(&MIXED, &mixer.map(|[hue, depth, light]| (hue, depth, light)), b.atan2(a).to_degrees());
+    let chroma = a.hypot(b);
+    let sure = smooth((chroma - 0.01) / 0.06);
+    let (sin, cos) = (turn / 100.0 * 35.0 * sure).to_radians().sin_cos();
+    let depth = depth / 100.0 * sure;
+    let scale = 1.0 + if depth < 0.0 { depth } else { depth * 0.9 };
+    let l = l * (1.0 + light / 100.0 * 0.28 * sure);
+    in_gamut([l.min(1.0), (a * cos - b * sin) * scale, (a * sin + b * cos) * scale]).map(encode)
+}
+
 /// Đổi độ đậm màu: −1 thì hết màu, 0 giữ nguyên.
 pub fn saturate(rgb: [f32; 3], amount: f32) -> [f32; 3] {
     if amount == 0.0 {
@@ -265,7 +283,7 @@ pub fn saturate(rgb: [f32; 3], amount: f32) -> [f32; 3] {
 }
 
 /// Chuyển êm từ 0 tới 1.
-fn smooth(x: f32) -> f32 {
+pub fn smooth(x: f32) -> f32 {
     let x = x.clamp(0.0, 1.0);
     x * x * (3.0 - 2.0 * x)
 }
@@ -289,12 +307,12 @@ fn curve(points: &[f32; 5], x: f32) -> f32 {
 }
 
 /// Thông số ở một góc sắc, chuyển êm giữa hai dải gần nhất.
-fn band(bands: &[(f32, f32, f32); 8], hue: f32) -> (f32, f32, f32) {
+fn band(hues: &[f32; 8], bands: &[(f32, f32, f32); 8], hue: f32) -> (f32, f32, f32) {
     let hue = hue.rem_euclid(360.0);
-    let i = HUES.iter().rposition(|&h| h <= hue).unwrap_or(0);
+    let i = hues.iter().rposition(|&h| h <= hue).unwrap_or(7);
     let next = (i + 1) % 8;
-    let width = (HUES[next] - HUES[i]).rem_euclid(360.0);
-    let t = (hue - HUES[i]) / width;
+    let width = (hues[next] - hues[i]).rem_euclid(360.0);
+    let t = (hue - hues[i]).rem_euclid(360.0) / width;
     let t = t * t * (3.0 - 2.0 * t);
     let blend = |a: f32, b: f32| a + (b - a) * t;
     let (a, b) = (bands[i], bands[next]);
@@ -393,6 +411,42 @@ mod tests {
                 assert!((*h as f32 - middle).abs() <= 1.5, "50% nằm giữa: {p} {h} {f}");
             }
         }
+    }
+
+    #[test]
+    fn mixer_changes_one_colour() {
+        const SKY_BLUE: usize = 5;
+        let one = |colour: usize, change: [f32; 3]| {
+            let mut mixer = Mixer::default();
+            mixer[colour] = change;
+            Params { mixer, ..Params::default() }
+        };
+        let shown = |rgb: [f32; 3], params: &Params| {
+            let photo = Photo { width: 1, height: 1, pixels: vec![rgb.map(decode)], gain: 1.0 };
+            develop(&photo, params).get_pixel(0, 0).0.map(|v| v as f32 / 255.0)
+        };
+        let far = |a: [f32; 3], b: [f32; 3]| (0..3).map(|c| (a[c] - b[c]).abs()).fold(0.0, f32::max);
+        let plain = |rgb| shown(rgb, &Params::default());
+
+        let deep = one(SKY_BLUE, [0.0, 80.0, 0.0]);
+        assert!(depth(shown(SKY, &deep)) > depth(plain(SKY)) * 1.2);
+        for other in [GREEN, RED, SKIN, [0.5; 3]] {
+            assert!(far(shown(other, &deep), plain(other)) < 0.02, "{other:?}");
+        }
+        assert!(depth(shown(SKY, &one(SKY_BLUE, [0.0, -100.0, 0.0]))) < depth(plain(SKY)) * 0.4);
+        assert!(luma(shown(SKY, &one(SKY_BLUE, [0.0, 0.0, -80.0]))) < luma(plain(SKY)) - 0.06);
+        assert!(luma(shown(SKY, &one(SKY_BLUE, [0.0, 0.0, 80.0]))) > luma(plain(SKY)) + 0.05);
+        // Đỏ kéo sang phải thì ngả cam, sang trái thì ngả hồng.
+        let turned = |by| shown(RED, &one(0, [by, 0.0, 0.0]));
+        assert!(turned(80.0)[1] > plain(RED)[1] + 0.03 && turned(-80.0)[2] > plain(RED)[2] + 0.03);
+        // Xám đứng yên dù mọi màu đều bị đổi.
+        let all = Params { mixer: [[100.0, 100.0, 100.0]; 8], ..Params::default() };
+        for grey in [0.1, 0.5, 0.9] {
+            assert!(far(shown([grey; 3], &all), plain([grey; 3])) < 0.01);
+        }
+        // Đen trắng: trời tối đi như đặt kính lọc đỏ trước ống kính.
+        let acros = |params: Params| shown(SKY, &Params { film: "acros".into(), ..params });
+        assert!(acros(one(SKY_BLUE, [0.0, 0.0, -80.0]))[0] < acros(Params::default())[0] - 0.05);
     }
 
     #[test]

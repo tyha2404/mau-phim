@@ -3,7 +3,11 @@
 
 use std::{fs, path::Path, thread, time::Duration};
 
-use mau_phim_core::edits::{self, Params};
+use mau_phim_core::{
+    crop::Crop,
+    curves::Curves,
+    edits::{self, Params},
+};
 use mau_phim_service::{Item, Service};
 
 const GOLDEN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden");
@@ -52,4 +56,33 @@ fn old_exports_match() {
         found.push((params.clone(), hash(Path::new(&status.files[0]))));
     }
     assert_eq!(found, golden);
+}
+
+#[test]
+fn new_settings_are_versioned() {
+    let dir = tempfile::tempdir().unwrap();
+    let photo = dir.path().join("IMG_1.JPG");
+    let save = |params: &Params| {
+        Service::default().save_edit(&photo, &edits::Edit { version: 1, params: params.clone(), ai: None }).unwrap();
+        serde_json::from_str::<serde_json::Value>(&fs::read_to_string(edits::file_for(&photo)).unwrap()).unwrap()
+    };
+    // Không dùng gì mới thì app cũ vẫn mở được.
+    let plain = save(&Params { film: "velvia".into(), ..Params::default() });
+    assert_eq!(plain["version"], 1);
+    assert_eq!(plain["params"].as_object().unwrap().len(), 10, "{plain}");
+
+    let mut mixer = edits::Mixer::default();
+    mixer[2] = [0.0, 40.0, 0.0];
+    let curves = Curves { all: vec![[0.0, 0.1], [1.0, 1.0]], ..Curves::default() };
+    let crop = Crop { width: 0.5, turns: 1, angle: 3.0, ..Crop::default() };
+    let all = Params { noise: 10.0, sharpness: 20.0, clarity: -30.0, vignette: 40.0, ..Params::default() };
+    for params in [
+        all,
+        Params { mixer, ..Params::default() },
+        Params { curves, ..Params::default() },
+        Params { crop, ..Params::default() },
+    ] {
+        assert_eq!(save(&params)["version"], 2, "app cũ không biết phần này nên không được ghi đè");
+        assert_eq!(edits::load(&photo).unwrap().unwrap().params, params);
+    }
 }

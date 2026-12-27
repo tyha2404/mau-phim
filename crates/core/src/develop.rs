@@ -1,29 +1,99 @@
 //! Từ ảnh đã đọc và thông số tới điểm ảnh để xem hoặc xuất.
 
+use std::borrow::Cow;
+
 use image::{ImageEncoder, RgbImage, codecs::jpeg::JpegEncoder};
 use rayon::prelude::*;
 
-use crate::{Error, Result, edits::Params, film, photo::Photo};
+use crate::{
+    Error, Result, crop, curves,
+    detail::{self, Base, Sharpen},
+    edits::{Mixer, Params},
+    film,
+    photo::Photo,
+};
+
+/// Số hàng mỗi luồng làm một lượt.
+const STRIP: usize = 64;
+
+/// Ảnh đã cắt và khử nhiễu, sẵn sàng để áp màu. Kéo thanh màu không phải làm lại phần này.
+pub struct Ready<'a> {
+    pub photo: Cow<'a, Photo>,
+    /// Cạnh dài của ảnh chưa cắt, để hạt phim không to ra khi cắt.
+    pub long: usize,
+    /// Cỡ đang xử lý so với cỡ thật của ảnh, 0..1.
+    pub scale: f32,
+}
+
+pub fn prepare<'a>(photo: &'a Photo, params: &Params, scale: f32) -> Ready<'a> {
+    let long = photo.width.max(photo.height);
+    let cut = if params.crop.is_none() { Cow::Borrowed(photo) } else { Cow::Owned(crop::cut(photo, &params.crop)) };
+    let photo = if params.noise > 0.0 { Cow::Owned(detail::clean(&cut, params.noise, scale)) } else { cut };
+    Ready { photo, long, scale }
+}
 
 pub fn develop(photo: &Photo, params: &Params) -> RgbImage {
+    render(&prepare(photo, params, 1.0), params)
+}
+
+/// Áp mọi thứ trừ khung cắt và khử nhiễu, là phần của `prepare`.
+pub fn render(ready: &Ready, params: &Params) -> RgbImage {
+    let photo = ready.photo.as_ref();
+    let (width, height) = (photo.width, photo.height);
     let gains = white_balance(params).map(|k| photo.gain * params.exposure.exp2() * k);
-    let tones = gains.map(|gain| Curve::new(|v| shape(encode(compress(v, gain)), params)));
+    let curves = &params.curves;
+    let own = [&curves.red, &curves.green, &curves.blue];
+    let tones = [0, 1, 2].map(|c| {
+        Curve::new(|v| {
+            let shown = shape(encode(compress(v, gains[c])), params);
+            curves::at(own[c], curves::at(&curves.all, shown))
+        })
+    });
     let strength = params.strength / 100.0;
     let film = film::by_id(&params.film).filter(|_| strength > 0.0);
-    let look = (film.is_some() || params.saturation != 0.0).then(|| {
+    let mixed = params.mixer != Mixer::default();
+    let look = (film.is_some() || mixed || params.saturation != 0.0).then(|| {
         Cube::new(|p| {
+            // Từng màu trước phim, nên với phim đen trắng nó đổi độ sáng của màu đó.
+            let p = if mixed { film::remix(p, &params.mixer) } else { p };
             let filmed = film.map_or(p, |film| mix(p, film.colour(p), strength));
             film::saturate(filmed, params.saturation / 100.0)
         })
     });
-    let grain = (params.grain > 0.0).then(|| Grain::new(photo, params.grain));
+    let toned = |pixel: &[f32; 3]| {
+        let colour = [0, 1, 2].map(|c| tones[c].at(pixel[c]));
+        look.as_ref().map_or(colour, |look| look.at(colour))
+    };
+    let base = (params.clarity != 0.0).then(|| Base::new(photo, params.clarity, |p| luma(toned(&p))));
+    let sharpen = (params.sharpness > 0.0).then(|| Sharpen::new(params.sharpness, ready.scale));
+    let vignette = (params.vignette != 0.0).then(|| Vignette::new(photo, params.vignette));
+    let grain = (params.grain > 0.0).then(|| Grain::new(ready.long, params.grain));
+    let margin = sharpen.as_ref().map_or(0, Sharpen::reach);
+
     let mut bytes = vec![0u8; photo.pixels.len() * 3];
-    let rows = bytes.par_chunks_exact_mut(photo.width * 3).zip(photo.pixels.par_chunks_exact(photo.width));
-    rows.enumerate().for_each(|(y, (line, pixels))| {
-        for (x, (out, pixel)) in line.as_chunks_mut::<3>().0.iter_mut().zip(pixels).enumerate() {
-            let mut colour = [0, 1, 2].map(|c| tones[c].at(pixel[c]));
-            if let Some(look) = &look {
-                colour = look.at(colour);
+    bytes.par_chunks_mut(width * STRIP * 3).enumerate().for_each(|(at, out)| {
+        let first = at * STRIP;
+        let rows = out.len() / (width * 3);
+        // Làm nét cần thêm vài hàng ở trên và dưới.
+        let (top, bottom) = (first.saturating_sub(margin), (first + rows + margin).min(height));
+        let colours: Vec<_> = photo.pixels[top * width..bottom * width].iter().map(&toned).collect();
+        let shifts = sharpen.as_ref().map(|sharpen| {
+            let light: Vec<_> = colours.iter().map(|p| luma(*p)).collect();
+            sharpen.shifts(&light, width)
+        });
+        let skip = (first - top) * width;
+        for (i, out) in out.as_chunks_mut::<3>().0.iter_mut().enumerate() {
+            let (x, y) = (i % width, first + i / width);
+            let mut colour = colours[i + skip];
+            if let Some(base) = &base {
+                let shift = base.shift(x, y, luma(colour));
+                colour = colour.map(|v| (v + shift).clamp(0.0, 1.0));
+            }
+            if let Some(shifts) = &shifts {
+                colour = colour.map(|v| (v + shifts[i + skip]).clamp(0.0, 1.0));
+            }
+            if let Some(vignette) = &vignette {
+                colour = vignette.at(x, y, colour);
             }
             if let Some(grain) = &grain {
                 let shift = grain.at(x, y, luma(colour));
@@ -32,7 +102,31 @@ pub fn develop(photo: &Photo, params: &Params) -> RgbImage {
             *out = colour.map(|v| (v * 255.0 + 0.5) as u8);
         }
     });
-    RgbImage::from_raw(photo.width as u32, photo.height as u32, bytes).expect("đủ điểm ảnh")
+    RgbImage::from_raw(width as u32, height as u32, bytes).expect("đủ điểm ảnh")
+}
+
+/// Tối hoặc sáng dần ra bốn góc của ảnh đã cắt.
+struct Vignette {
+    amount: f32,
+    step: (f32, f32),
+}
+
+impl Vignette {
+    fn new(photo: &Photo, amount: f32) -> Self {
+        Self { amount: amount / 100.0, step: (2.0 / photo.width as f32, 2.0 / photo.height as f32) }
+    }
+
+    fn at(&self, x: usize, y: usize, colour: [f32; 3]) -> [f32; 3] {
+        let (dx, dy) = ((x as f32 + 0.5) * self.step.0 - 1.0, (y as f32 + 0.5) * self.step.1 - 1.0);
+        // 0 ở tâm, 1 ở góc.
+        let away = ((dx * dx + dy * dy) / 2.0).sqrt();
+        let part = self.amount.abs() * film::smooth((away - 0.3) / 0.7);
+        if self.amount > 0.0 {
+            colour.map(|v| v * (1.0 - 0.8 * part))
+        } else {
+            colour.map(|v| v + (1.0 - v) * 0.6 * part)
+        }
+    }
 }
 
 /// Hệ số cho đỏ, lục, lam: đổi màu ánh sáng mà không đổi độ sáng chung.
@@ -62,8 +156,8 @@ struct Grain {
 }
 
 impl Grain {
-    fn new(photo: &Photo, amount: f32) -> Self {
-        Self { amount: amount / 100.0 * 0.22, cell: (photo.width.max(photo.height) as f32 / 1500.0).max(1.0) }
+    fn new(long: usize, amount: f32) -> Self {
+        Self { amount: amount / 100.0 * 0.22, cell: (long as f32 / 1500.0).max(1.0) }
     }
 
     fn at(&self, x: usize, y: usize, light: f32) -> f32 {
@@ -208,6 +302,7 @@ pub fn encode(v: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::crop::Crop;
 
     /// Dải xám 64 mức, mỗi mức một ô 8×8.
     fn ramp(gain: f32) -> Photo {
@@ -313,5 +408,25 @@ mod tests {
         let large = grainy(0.5, 3000, 100.0);
         assert!(spread(&shrink(&large, 1000)).0 > strong.0 * 0.4, "{:?}", spread(&shrink(&large, 1000)));
         assert!(grainy(0.5, 50, 100.0).pixels().all(|p| p.0[0] == p.0[1] && p.0[1] == p.0[2]), "hạt không có màu");
+    }
+
+    #[test]
+    fn vignette_follows_the_crop() {
+        let photo = Photo { width: 300, height: 200, pixels: vec![[decode(0.5); 3]; 60000], gain: 1.0 };
+        let at = |params: &Params, x: f32, y: f32| {
+            let made = develop(&photo, params);
+            let place = |part: f32, side: u32| ((part * side as f32) as u32).min(side - 1);
+            made.get_pixel(place(x, made.width()), place(y, made.height())).0[0] as f32
+        };
+        let dark = Params { vignette: 80.0, ..Params::default() };
+        let cropped = Params { crop: Crop { x: 0.5, width: 0.5, height: 0.6, ..Crop::default() }, ..dark.clone() };
+        for params in [&dark, &cropped] {
+            assert!((at(params, 0.5, 0.5) - 128.0).abs() <= 1.0);
+            for (x, y) in [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)] {
+                assert!(at(params, x, y) < 70.0, "{x} {y}: {}", at(params, x, y));
+            }
+            assert!((at(params, 0.0, 0.5) - at(params, 1.0, 0.5)).abs() <= 1.0, "hai bên bằng nhau");
+        }
+        assert!(at(&Params { vignette: -80.0, ..Params::default() }, 0.0, 0.0) > 160.0);
     }
 }
