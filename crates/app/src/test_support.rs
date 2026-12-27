@@ -70,6 +70,17 @@ impl Setup {
         self
     }
 
+    /// Dùng chung các kiểu chỉnh với một app đã mở trước, như trên cùng một máy.
+    pub fn sharing(self, other: &Bench) -> Self {
+        let name = "looks";
+        let to = self.dir.path().join(name);
+        fs::create_dir_all(&to).unwrap();
+        for file in fs::read_dir(other.dir.path().join(name)).unwrap().flatten() {
+            fs::copy(file.path(), to.join(file.file_name())).unwrap();
+        }
+        self
+    }
+
     pub fn open(self, cx: &mut TestAppContext) -> Bench {
         let folder = self.dir.path().join("photos");
         self.open_with(cx, Settings { folder: Some(folder), ..Settings::default() })

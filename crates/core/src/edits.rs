@@ -148,7 +148,7 @@ pub struct Edit {
     pub ai: Option<Suggestion>,
 }
 
-const VERSION: u32 = 2;
+pub const VERSION: u32 = 2;
 
 /// File không ghi số phiên bản là của app đầu tiên.
 fn version() -> u32 {

@@ -10,6 +10,7 @@ pub mod export;
 pub mod film;
 pub mod folder;
 pub mod lang;
+pub mod looks;
 pub mod photo;
 
 pub use error::Error;

@@ -70,6 +70,7 @@ impl Workspace {
             Act::UndoGroup => {}
             Act::RetryApply { paths, params } => self.apply(paths, params, cx),
             Act::SaveAgain => self.save_now(cx),
+            Act::RestoreLook(look) => self.restore_look(look, cx),
             Act::RetryDraw => self.redraw(cx),
             Act::RetryAi => self.send_to_ai(cx),
             Act::OpenPhoto(path) => {

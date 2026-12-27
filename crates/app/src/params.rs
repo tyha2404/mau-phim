@@ -13,6 +13,12 @@ pub enum Slider {
     Tint,
     Saturation,
     Grain,
+    Noise,
+    Sharpness,
+    Clarity,
+    Vignette,
+    /// Một trong tám màu, và một trong ba thanh của màu đó: đổi màu, độ đậm, độ sáng.
+    Mix(u8, u8),
     /// Làm thẳng, chỉ có trong chế độ cắt.
     Angle,
 }
@@ -20,6 +26,8 @@ pub enum Slider {
 pub const BASIC: [Slider; 3] = [Slider::Strength, Slider::Exposure, Slider::Temperature];
 pub const ADVANCED: [Slider; 6] =
     [Slider::Contrast, Slider::Highlights, Slider::Shadows, Slider::Tint, Slider::Saturation, Slider::Grain];
+
+pub const DETAIL: [Slider; 4] = [Slider::Noise, Slider::Sharpness, Slider::Clarity, Slider::Vignette];
 
 impl Slider {
     pub fn all() -> impl Iterator<Item = Slider> {
@@ -37,6 +45,13 @@ impl Slider {
             Self::Tint => "tint",
             Self::Saturation => "saturation",
             Self::Grain => "grain",
+            Self::Noise => "noise",
+            Self::Sharpness => "sharpness",
+            Self::Clarity => "clarity",
+            Self::Vignette => "vignette",
+            Self::Mix(_, 0) => "hue",
+            Self::Mix(_, 1) => "depth",
+            Self::Mix(..) => "light",
             Self::Angle => "angle",
         }
     }
@@ -52,6 +67,13 @@ impl Slider {
             Self::Tint => tr("Xanh lá / hồng", "Green / pink"),
             Self::Saturation => tr("Độ đậm màu", "Colour intensity"),
             Self::Grain => tr("Hạt phim", "Film grain"),
+            Self::Noise => tr("Khử nhiễu", "Noise reduction"),
+            Self::Sharpness => tr("Độ nét", "Sharpness"),
+            Self::Clarity => tr("Độ rõ", "Clarity"),
+            Self::Vignette => tr("Tối góc", "Dark corners"),
+            Self::Mix(_, 0) => tr("Đổi màu", "Shift colour"),
+            Self::Mix(_, 1) => tr("Độ đậm", "Intensity"),
+            Self::Mix(..) => tr("Độ sáng", "Lightness"),
             Self::Angle => tr("Làm thẳng", "Straighten"),
         }
     }
@@ -73,13 +95,31 @@ impl Slider {
                 tr("Phải thì màu rực, trái hết cỡ thì đen trắng.", "Right is vivid, fully left is black and white.")
             }
             Self::Grain => tr("Thêm hạt mịn như ảnh chụp bằng phim.", "Adds fine grain like a photo shot on film."),
+            Self::Noise => tr(
+                "Xoá đốm màu và hạt trong ảnh chụp chỗ tối.",
+                "Clears specks and grain from photos taken in the dark.",
+            ),
+            Self::Sharpness => {
+                tr("Làm rõ cạnh nhỏ. Bấm Z để soi ở 100%.", "Crisper small edges. Press Z to check at 100%.")
+            }
+            Self::Clarity => {
+                tr("Phải thì khối nổi hơn, trái thì ảnh mềm mơ.", "Right adds depth, left is soft and dreamy.")
+            }
+            Self::Vignette => {
+                tr("Phải thì bốn góc tối đi, trái thì sáng lên.", "Right darkens the corners, left lightens them.")
+            }
+            Self::Mix(colour, 0) => shift_help(colour),
+            Self::Mix(_, 1) => {
+                tr("Phải thì màu này đậm hơn, trái thì nhạt đi.", "Right makes this colour richer, left paler.")
+            }
+            Self::Mix(..) => tr("Làm riêng màu này sáng lên hoặc tối đi.", "Makes only this colour lighter or darker."),
             Self::Angle => tr("Kéo tới khi đường chân trời nằm ngang.", "Drag until the horizon is level."),
         }
     }
 
     pub fn range(self) -> (f32, f32) {
         match self {
-            Self::Strength | Self::Grain => (0.0, 100.0),
+            Self::Strength | Self::Grain | Self::Noise | Self::Sharpness => (0.0, 100.0),
             Self::Exposure => (-3.0, 3.0),
             Self::Angle => (-STEEPEST, STEEPEST),
             _ => (-100.0, 100.0),
@@ -109,6 +149,11 @@ impl Slider {
             Self::Tint => params.tint,
             Self::Saturation => params.saturation,
             Self::Grain => params.grain,
+            Self::Noise => params.noise,
+            Self::Sharpness => params.sharpness,
+            Self::Clarity => params.clarity,
+            Self::Vignette => params.vignette,
+            Self::Mix(colour, part) => params.mixer[colour as usize][part as usize],
             Self::Angle => params.crop.angle,
         }
     }
@@ -129,6 +174,11 @@ impl Slider {
             Self::Tint => &mut params.tint,
             Self::Saturation => &mut params.saturation,
             Self::Grain => &mut params.grain,
+            Self::Noise => &mut params.noise,
+            Self::Sharpness => &mut params.sharpness,
+            Self::Clarity => &mut params.clarity,
+            Self::Vignette => &mut params.vignette,
+            Self::Mix(colour, part) => &mut params.mixer[colour as usize][part as usize],
             Self::Angle => &mut params.crop.angle,
         } = value;
     }
@@ -143,6 +193,34 @@ impl Slider {
         let text = text.replace("-0.00", "0.00").replace("-0.0°", "0.0°").replace('-', "−").replace('.', tr(",", "."));
         let text = if text == "−0" { "0".into() } else { text };
         if self.range().0 < 0.0 && value > 0.0 { format!("+{text}") } else { text }
+    }
+}
+
+/// Tám màu chỉnh riêng được: id, tên và màu của ô chọn. Cùng thứ tự với `film::MIXED`.
+pub fn colours() -> [(&'static str, &'static str, u32); 8] {
+    [
+        ("mix-red", tr("Đỏ", "Red"), 0xe5484d),
+        ("mix-orange", tr("Cam", "Orange"), 0xf0883a),
+        ("mix-yellow", tr("Vàng", "Yellow"), 0xe8d44a),
+        ("mix-green", tr("Lục", "Green"), 0x4cb05a),
+        ("mix-aqua", tr("Lam ngọc", "Aqua"), 0x35b8b0),
+        ("mix-blue", tr("Lam", "Blue"), 0x3f7fe0),
+        ("mix-purple", tr("Tím", "Purple"), 0x9461d6),
+        ("mix-pink", tr("Hồng", "Pink"), 0xdd5fa8),
+    ]
+}
+
+/// Kéo thanh "Đổi màu" thì màu này ngả sang màu nào.
+fn shift_help(colour: u8) -> &'static str {
+    match colour {
+        0 => tr("Trái thì ngả hồng, phải thì ngả cam.", "Left turns pinker, right more orange."),
+        1 => tr("Trái thì ngả đỏ, phải thì ngả vàng.", "Left turns redder, right yellower."),
+        2 => tr("Trái thì ngả cam, phải thì ngả lục.", "Left turns more orange, right greener."),
+        3 => tr("Trái thì ngả vàng, phải thì ngả lam ngọc.", "Left turns yellower, right more aqua."),
+        4 => tr("Trái thì ngả lục, phải thì ngả lam.", "Left turns greener, right bluer."),
+        5 => tr("Trái thì ngả lam ngọc, phải thì ngả tím.", "Left turns more aqua, right more purple."),
+        6 => tr("Trái thì ngả lam, phải thì ngả hồng.", "Left turns bluer, right pinker."),
+        _ => tr("Trái thì ngả tím, phải thì ngả đỏ.", "Left turns more purple, right redder."),
     }
 }
 

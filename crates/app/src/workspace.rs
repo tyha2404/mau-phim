@@ -28,15 +28,19 @@ use crate::{
     commands::*,
     controls::{Look, button},
     crop_view::Cropping,
+    curve_view::CurveState,
     export::Exporting,
     films,
     history::History,
+    light::Light,
+    looks_panel::Looks,
     notices::{Act, Kind, Notice, Notices},
     params::{Slider, is_edited},
     photo_view::to_render,
     render_queue::{Finished, RenderQueue, Turn},
     saver::Saver,
     settings::{Language, Settings},
+    sliders::Fold,
     strip::{Thumb, columns},
     theme::*,
     zoom::Zoom,
@@ -99,7 +103,15 @@ pub struct Workspace {
     settle: Option<Task<()>>,
     pub(crate) zoom: Zoom,
 
+    pub(crate) looks: Looks,
     pub(crate) advanced: bool,
+    pub(crate) unfolded: Vec<Fold>,
+    /// Màu đang chọn trong nhóm "Từng màu".
+    pub(crate) mixing: u8,
+    pub(crate) curve: CurveState,
+    /// Tô dấu chỗ mất chi tiết lên ảnh.
+    pub(crate) marking: bool,
+    pub(crate) light: Option<Light>,
     /// Thanh đang được kéo bằng chuột.
     pub(crate) dragging: Option<Slider>,
     /// Thanh vừa đổi trong cùng một lần kéo, nên chưa phải bước mới.
@@ -216,6 +228,8 @@ pub fn short(path: &Path) -> String {
 impl Workspace {
     pub fn new(service: Service, settings_file: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let settings = settings_file.as_deref().map(Settings::load).unwrap_or_default();
+        let shelf = settings_file.as_deref().and_then(Path::parent).map(|folder| folder.join("looks"));
+        let looks = Looks::new(shelf, window, cx);
         use_language(settings.language, cx);
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
@@ -267,7 +281,13 @@ impl Workspace {
             queue: RenderQueue::default(),
             settle: None,
             zoom: Zoom::default(),
+            looks,
             advanced: false,
+            unfolded: Vec::new(),
+            mixing: 0,
+            curve: CurveState::default(),
+            marking: false,
+            light: None,
             dragging: None,
             moving: None,
             spots: Rc::default(),
@@ -448,6 +468,7 @@ impl Workspace {
         self.settle = None;
         self.dragging = None;
         self.moving = None;
+        self.curve.forget();
         self.stop_glide();
         self.leave_zoom(cx);
         self.save_now(cx);
@@ -612,7 +633,12 @@ impl Workspace {
     }
 
     /// `step` sửa lịch sử của ảnh đang mở và cho biết có gì đổi không.
-    fn edit(&mut self, cx: &mut Context<Self>, dragging: bool, step: impl FnOnce(&mut History<Params>) -> bool) {
+    pub(crate) fn edit(
+        &mut self,
+        cx: &mut Context<Self>,
+        dragging: bool,
+        step: impl FnOnce(&mut History<Params>) -> bool,
+    ) {
         if let Some(path) = self.current.clone().filter(|_| self.info.is_some()) {
             self.undone = None;
             if self.group.take().is_some() {
@@ -736,6 +762,16 @@ impl Workspace {
         self.dragging = None;
         self.moving = None;
         cx.notify();
+    }
+
+    pub fn is_comparing(&self) -> bool {
+        self.comparing
+    }
+
+    /// Bản chỉnh đang hiện, dù người dùng đang giữ xem ảnh gốc.
+    pub fn lit_picture(&self) -> Option<Arc<RenderImage>> {
+        let full = self.zoom.full.as_ref().filter(|_| self.is_zoomed());
+        full.or(self.edited.as_ref()).cloned()
     }
 
     pub fn is_open(&self) -> bool {
@@ -1048,6 +1084,7 @@ impl Workspace {
                             .child(div().mt_1().text_color(colour(QUIET)).child(description)),
                     )
                     .child(self.render_sliders(cx))
+                    .child(self.render_looks(cx))
                     .children(details),
             )
             .child(
@@ -1077,11 +1114,12 @@ impl Render for Workspace {
         let width = f32::from(window.viewport_size().width);
         let wide = width >= WIDE;
         self.columns = columns(wide);
+        self.refresh_light(cx);
         let margin = if wide { 24. } else { 16. };
         // Có hộp thoại thì không phím nào của cửa sổ chạy; đang gõ chữ thì phím không có ⌘ là của ô chữ.
         let blocked = self.ai.is_consenting() || self.listing;
         let cropping = self.cropping.is_some();
-        let context = match (blocked, self.ai.is_typing(window, cx)) {
+        let context = match (blocked, self.ai.is_typing(window, cx) || self.looks.is_typing(window, cx)) {
             (true, _) => "Blocked",
             _ if cropping => "Workspace Crop",
             (_, true) => "Workspace",
@@ -1131,6 +1169,7 @@ impl Render for Workspace {
                     .on_action(cx.listener(|this, _: &TogglePick, _, cx| this.toggle_pick(cx)))
                     .on_action(cx.listener(|this, _: &PickAll, _, cx| this.pick_all(cx)))
                     .on_action(cx.listener(|this, _: &StopPicking, _, cx| this.stop_picking(cx)))
+                    .on_action(cx.listener(|this, _: &ToggleMarks, _, cx| this.toggle_marks(cx)))
                     .on_action(cx.listener(|this, _: &StartCrop, window, cx| this.start_crop(window, cx)))
             })
             .when(!blocked && cropping, |this| {

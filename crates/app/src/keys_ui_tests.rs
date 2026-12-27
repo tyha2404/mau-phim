@@ -99,6 +99,9 @@ fn every_shortcut_works(cx: &mut TestAppContext) {
     press(cx, "cmd-v");
     assert_eq!(film(&bench, cx), "velvia");
 
+    press(cx, "j");
+    assert!(cx.read_entity(&bench.view, |view, _| view.marking));
+    press(cx, "j");
     press(cx, "c");
     assert!(cx.read_entity(&bench.view, |view, _| view.cropping.is_some()));
     bench.press(cx, "escape");

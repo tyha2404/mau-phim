@@ -179,6 +179,7 @@ impl Workspace {
         let cropping = self.cropping.as_ref().map(|cropping| cropping.crop);
         let (centre, shown) = (self.zoom.centre, self.zoom.shown.clone());
         let zoomed = centre.is_some();
+        let marks = self.marks_over();
         let draw = canvas(
             move |view, window, _| {
                 let image = place(view, photo, preview, window.scale_factor(), centre);
@@ -189,6 +190,9 @@ impl Workspace {
             move |view, (image, grips), window, _| {
                 if let Err(error) = window.paint_image(view, image, Default::default(), picture, 0, false) {
                     eprintln!("mau-phim: paint: {error}");
+                }
+                if let Some(marks) = marks {
+                    window.paint_image(view, image, Default::default(), marks, 0, false).ok();
                 }
                 if let Some((crop, grips)) = grips {
                     paint_frame(crop, image, &grips, window);

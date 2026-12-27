@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use gpui_kit::{
     AnyElement, Bounds, Context, CursorStyle, FontWeight, Hitbox, HitboxBehavior, MouseButton, Pixels, Point,
-    RenderImage, Role, Window, base::TestSupportExt as _, div, fill, point, prelude::*, px, size,
+    RenderImage, Window, base::TestSupportExt as _, div, fill, point, prelude::*, px, size,
 };
 use mau_phim_core::{
     crop::{Crop, SMALLEST},
@@ -15,6 +15,7 @@ use mau_phim_core::{
 use crate::{
     controls::{Look, button, link},
     params::Slider,
+    sliders::choice,
     theme::*,
     workspace::{Workspace, drop_later},
 };
@@ -409,30 +410,8 @@ impl Workspace {
                 Ratio::Of(long, short) => format!("{long}:{short}"),
             };
             let chosen = cropping.ratio == ratio;
-            div().w(gpui_kit::relative(0.31)).flex().flex_col().child(
-                div()
-                    .id(id)
-                    .test_support()
-                    .key_context("Button")
-                    .role(Role::RadioButton)
-                    .aria_label(label.clone())
-                    .aria_toggled(if chosen { gpui_kit::Toggled::True } else { gpui_kit::Toggled::False })
-                    .focusable()
-                    .tab_index(0)
-                    .focus_visible(|s| ring(s, PANEL))
-                    .min_h(px(36.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded(px(6.))
-                    .border_1()
-                    .border_color(colour(if chosen { WAX } else { LINE }))
-                    .text_color(colour(if chosen { WAX } else { INK }))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .hover(|s| s.bg(colour(RAISED)))
-                    .child(label)
-                    .on_click(cx.listener(move |this, _, _, cx| this.pick_ratio(ratio, upright, cx))),
-            )
+            let pick = cx.listener(move |this, _, _, cx| this.pick_ratio(ratio, upright, cx));
+            div().w(gpui_kit::relative(0.31)).flex().child(choice(id, label, chosen, None, pick))
         });
         let ratio = cropping.ratio;
         let turnable = !matches!(ratio, Ratio::Free | Ratio::Of(1, 1));

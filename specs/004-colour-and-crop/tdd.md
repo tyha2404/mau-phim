@@ -28,3 +28,13 @@ Written by `scripts/tdd`; do not edit by hand.
 | T009 | RED | 2026-12-27 16:55 | `@app the_frame_belongs_to_its_photo` | 0 passed, 1 failed |
 | T003 | GREEN | 2026-12-27 16:55 | `@app crops_a_photo` | 1 passed, 0 failed |
 | T009 | GREEN | 2026-12-27 16:55 | `@app the_frame_belongs_to_its_photo` | 1 passed, 0 failed |
+| T011 | RED | 2026-12-27 16:59 | `@app mixes_colours_and_bends_the_curve` | 0 passed, 1 failed |
+| T017 | RED | 2026-12-27 16:59 | `@app sharpens_and_cleans` | 0 passed, 1 failed |
+| T024 | RED | 2026-12-27 16:59 | `@app shows_lost_light` | 0 passed, 1 failed |
+| T011 | GREEN | 2026-12-27 17:00 | `@app mixes_colours_and_bends_the_curve` | 1 passed, 0 failed |
+| T017 | GREEN | 2026-12-27 17:00 | `@app sharpens_and_cleans` | 1 passed, 0 failed |
+| T024 | GREEN | 2026-12-27 17:00 | `@app shows_lost_light` | 1 passed, 0 failed |
+| T027 | RED | 2026-12-27 17:02 | `@rust -p mau-phim-core odd_look_files_are_refused` | 0 passed, 1 failed |
+| T027 | GREEN | 2026-12-27 17:02 | `@rust -p mau-phim-core odd_look_files_are_refused` | 1 passed, 0 failed |
+| T026 | RED | 2026-12-27 17:03 | `@app keeps_my_looks` | 0 passed, 1 failed |
+| T026 | GREEN | 2026-12-27 17:03 | `@app keeps_my_looks` | 1 passed, 0 failed |

@@ -6,6 +6,7 @@ use gpui_kit::SharedString;
 use mau_phim_core::{
     edits::Params,
     lang::{Say, both, photos, tr},
+    looks::Look,
     say,
 };
 
@@ -13,6 +14,8 @@ use mau_phim_core::{
 pub const SHOWN: usize = 3;
 /// Thông báo thành công tự mất sau chừng này.
 const LASTS: Duration = Duration::from_secs(5);
+/// Lâu hơn khi đây là chỗ duy nhất để lấy lại thứ vừa xoá.
+const LASTS_TO_RESTORE: Duration = Duration::from_secs(20);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -40,6 +43,7 @@ pub enum Act {
     RetryDraw,
     RetryAi,
     OpenPhoto(PathBuf),
+    RestoreLook(Look),
 }
 
 impl Act {
@@ -54,12 +58,14 @@ impl Act {
             Self::RetryDraw => "retry-draw",
             Self::RetryAi => "retry-ai",
             Self::OpenPhoto(_) => "open-photo",
+            Self::RestoreLook(_) => "restore-look",
         }
     }
 
     pub fn label(&self) -> &'static str {
         match self {
             Self::Reveal(_) => tr("Hiện trong Finder", "Show in Finder"),
+            Self::RestoreLook(_) => tr("Hoàn tác", "Undo"),
             Self::StopExport => tr("Dừng", "Stop"),
             Self::RetryExport { folder: None, .. } => tr("Chọn nơi khác", "Choose another place"),
             Self::UndoGroup => tr("Hoàn tác", "Undo"),
@@ -196,7 +202,11 @@ impl Notices {
         for notice in &mut self.all {
             notice.age = if self.hovered.as_ref() == Some(&notice.key) { Duration::ZERO } else { notice.age + by };
         }
-        self.all.retain(|notice| notice.kind != Kind::Done || notice.age < LASTS);
+        let lasts = |notice: &Notice| {
+            let restores = notice.acts.iter().any(|act| matches!(act, Act::RestoreLook(_)));
+            if restores { LASTS_TO_RESTORE } else { LASTS }
+        };
+        self.all.retain(|notice| notice.kind != Kind::Done || notice.age < lasts(notice));
     }
 
     #[cfg(test)]

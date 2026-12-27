@@ -17,6 +17,7 @@ gpui_kit::actions!(
         PhotoBelow,
         ToggleZoom,
         StartCrop,
+        ToggleMarks,
         FinishCrop,
         CancelCrop,
         TurnLeft,
@@ -179,6 +180,14 @@ pub fn all() -> Vec<Command> {
             ("'", Box::new(Warmer)),
         ),
         one(tr("Cắt và xoay", "Crop and rotate"), Edit, Photo, "C", "c", Box::new(StartCrop)),
+        one(
+            tr("Tô dấu chỗ cháy trắng, đen kịt", "Mark pure white and pure black"),
+            Edit,
+            Photo,
+            "J",
+            "j",
+            Box::new(ToggleMarks),
+        ),
         two(
             tr("Xoay trái, xoay phải", "Rotate left, rotate right"),
             Edit,

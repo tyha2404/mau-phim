@@ -1,13 +1,14 @@
 //! Các thanh kéo: ba thanh cơ bản, còn lại nằm trong "Nâng cao".
 
 use gpui_kit::{
-    App, Bounds, Context, CursorStyle, FontWeight, HighlightStyle, IntoElement, MouseButton, MouseMoveEvent,
-    MouseUpEvent, PathBuilder, Pixels, Role, SharedString, StyledText, Window, base::A11yDisabledExt as _,
-    base::TestSupportExt as _, canvas, div, fill, point, prelude::*, px, size,
+    AnyElement, App, Bounds, ClickEvent, Context, CursorStyle, FontWeight, HighlightStyle, IntoElement, MouseButton,
+    MouseMoveEvent, MouseUpEvent, PathBuilder, Pixels, Role, SharedString, StyledText, Toggled, Window,
+    base::A11yDisabledExt as _, base::TestSupportExt as _, canvas, component::tooltip::Tooltip, div, fill, point,
+    prelude::*, px, size,
 };
 
 use crate::{
-    params::{ADVANCED, BASIC, Slider},
+    params::{ADVANCED, BASIC, DETAIL, Slider, colours},
     theme::*,
     wax::wax_stroke,
     workspace::Workspace,
@@ -16,6 +17,88 @@ use mau_phim_core::{lang::tr, say};
 
 /// Bán kính núm; núm không ra ngoài hai đầu rãnh.
 const KNOB: f32 = 9.;
+
+/// Các nhóm gập trong "Nâng cao".
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fold {
+    Mixer,
+    Curve,
+    Detail,
+    Light,
+    /// Nằm ngoài "Nâng cao".
+    Looks,
+}
+
+/// Hàng bấm để mở hoặc gập một nhóm; `note` nói trong nhóm có gì đã chỉnh.
+pub fn fold(
+    id: &'static str,
+    name: &'static str,
+    open: bool,
+    note: Option<(String, u32)>,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    div()
+        .id(id)
+        .test_support()
+        .key_context("Button")
+        .role(Role::Button)
+        .aria_label(name)
+        .aria_expanded(open)
+        .focusable()
+        .tab_index(0)
+        .flex()
+        .items_center()
+        .gap_2()
+        .min_h(px(40.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .hover(|s| s.text_color(colour(QUIET)))
+        .rounded(px(4.))
+        .focus_visible(|s| ring(s, PANEL))
+        .child(arrow(open))
+        .child(div().flex_1().child(name))
+        .children(note.map(|(text, hue)| div().caption().text_color(colour(hue)).child(text)))
+        .on_click(on_click)
+}
+
+/// Một trong vài lựa chọn nằm cạnh nhau, chia đều chỗ.
+pub fn choice(
+    id: &'static str,
+    label: impl Into<SharedString>,
+    chosen: bool,
+    // Chấm nhỏ ở góc: phần này đã được chỉnh.
+    mark: Option<u32>,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    let label = label.into();
+    div()
+        .id(id)
+        .test_support()
+        .key_context("Button")
+        .role(Role::RadioButton)
+        .aria_label(label.clone())
+        .aria_toggled(if chosen { Toggled::True } else { Toggled::False })
+        .focusable()
+        .tab_index(0)
+        .focus_visible(|s| ring(s, PANEL))
+        .relative()
+        .flex_1()
+        .min_w_0()
+        .min_h(px(36.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(6.))
+        .border_1()
+        .border_color(colour(if chosen { WAX } else { LINE }))
+        .text_color(colour(if chosen { WAX } else { INK }))
+        .font_weight(FontWeight::SEMIBOLD)
+        .hover(|s| s.bg(colour(RAISED)))
+        .child(label)
+        .children(
+            mark.map(|hue| div().absolute().top(px(4.)).right(px(4.)).size(px(6.)).rounded_full().bg(colour(hue))),
+        )
+        .on_click(on_click)
+}
 
 /// Vị trí 0..1 trên rãnh của điểm `x`.
 fn part_at(x: Pixels, bounds: Bounds<Pixels>) -> f32 {
@@ -36,38 +119,133 @@ impl Workspace {
         let basic: Vec<_> = BASIC.into_iter().map(&mut row).collect();
         let advanced: Vec<_> = if self.advanced { ADVANCED.into_iter().map(&mut row).collect() } else { Vec::new() };
         let by_ai = ADVANCED.iter().filter(|slider| marks.iter().any(|(each, _)| each == *slider)).count();
-        let changed = ADVANCED.iter().filter(|slider| slider.get(&params) != slider.default()).count();
-        let note = match (by_ai, changed) {
-            (0, 0) => None,
-            (0, changed) => Some((say!("đã chỉnh {changed}", "{changed} changed").to_string(), QUIET)),
-            (by_ai, _) => Some((say!("AI đã chỉnh {by_ai} thanh", "AI changed {by_ai}").to_string(), WAX)),
+        let moved = |sliders: &[Slider]| sliders.iter().filter(|s| s.get(&params) != s.default()).count();
+        let mixed: Vec<_> = (0..8).flat_map(|colour| (0..3).map(move |part| Slider::Mix(colour, part))).collect();
+        let curves = &params.curves;
+        let bent = [&curves.all, &curves.red, &curves.green, &curves.blue].iter().filter(|c| !c.is_empty()).count();
+        let (mixed, detail) = (moved(&mixed), moved(&DETAIL));
+        let changed = moved(&ADVANCED) + mixed + detail + bent;
+        let edited =
+            |count: usize| (count > 0).then(|| (say!("đã chỉnh {count}", "{count} changed").to_string(), QUIET));
+        let note = if by_ai > 0 {
+            Some((say!("AI đã chỉnh {by_ai} thanh", "AI changed {by_ai}").to_string(), WAX))
+        } else {
+            edited(changed)
         };
         let open = self.advanced;
-        let toggle = div()
-            .id("advanced")
-            .test_support()
-            .key_context("Button")
-            .role(Role::Button)
-            .aria_label(tr("Nâng cao", "More controls"))
-            .aria_expanded(open)
-            .focusable()
-            .tab_index(0)
-            .flex()
-            .items_center()
-            .gap_2()
-            .min_h(px(40.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .hover(|s| s.text_color(colour(QUIET)))
-            .rounded(px(4.))
-            .focus_visible(|s| ring(s, PANEL))
-            .child(arrow(open))
-            .child(div().flex_1().child(tr("Nâng cao", "More controls")))
-            .children(note.map(|(text, hue)| div().caption().text_color(colour(hue)).child(text)))
-            .on_click(cx.listener(|this, _, _, cx| {
+        let toggle = fold(
+            "advanced",
+            tr("Nâng cao", "More controls"),
+            open,
+            note,
+            cx.listener(|this, _, _, cx| {
                 this.advanced = !this.advanced;
                 cx.notify();
-            }));
-        div().flex().flex_col().gap_4().children(basic).child(toggle).children(advanced)
+            }),
+        );
+        let mut groups = Vec::new();
+        if open {
+            for (each, id, name, note) in [
+                (Fold::Mixer, "group-mixer", tr("Từng màu", "Single colours"), edited(mixed)),
+                (Fold::Curve, "group-curve", tr("Đường cong", "Curve"), edited(bent)),
+                (Fold::Detail, "group-detail", tr("Nét và nhiễu", "Detail and noise"), edited(detail)),
+                (Fold::Light, "group-light", tr("Biểu đồ", "Histogram"), None),
+            ] {
+                let unfolded = self.is_unfolded(each);
+                let flip = cx.listener(move |this, _, _, cx| this.flip_fold(each, cx));
+                let content = match each {
+                    _ if !unfolded => Vec::new(),
+                    Fold::Mixer => self.render_mixer(cx),
+                    Fold::Curve => self.render_curve(cx),
+                    Fold::Detail => DETAIL
+                        .into_iter()
+                        .map(|slider| {
+                            self.render_slider(slider, slider.get(&params), None, !ready, cx).into_any_element()
+                        })
+                        .collect(),
+                    Fold::Light => self.render_light(cx),
+                    Fold::Looks => Vec::new(),
+                };
+                groups.push(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_4()
+                        .border_t_1()
+                        .border_color(colour(RAISED))
+                        .pt_2()
+                        .child(fold(id, name, unfolded, note, flip))
+                        .children(content),
+                );
+            }
+        }
+        div().flex().flex_col().gap_4().children(basic).child(toggle).children(advanced).children(groups)
+    }
+
+    pub fn is_unfolded(&self, each: Fold) -> bool {
+        self.unfolded.contains(&each)
+    }
+
+    pub fn flip_fold(&mut self, each: Fold, cx: &mut Context<Self>) {
+        if self.is_unfolded(each) {
+            self.unfolded.retain(|other| *other != each);
+        } else {
+            self.unfolded.push(each);
+        }
+        cx.notify();
+    }
+
+    fn render_mixer(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let params = self.params();
+        let now = self.mixing;
+        let swatches = colours().into_iter().enumerate().map(|(i, (id, name, hue))| {
+            let (chosen, changed) = (i == now as usize, params.mixer[i] != [0.; 3]);
+            div()
+                .id(id)
+                .test_support()
+                .key_context("Button")
+                .role(Role::RadioButton)
+                .aria_label(name)
+                .aria_toggled(if chosen { Toggled::True } else { Toggled::False })
+                .focusable()
+                .tab_index(0)
+                .focus_visible(|s| ring(s, PANEL))
+                .relative()
+                .size(px(26.))
+                .rounded(px(6.))
+                .border_2()
+                .border_color(colour(if chosen { INK } else { PANEL }))
+                .bg(colour(hue))
+                .cursor(CursorStyle::PointingHand)
+                .hover(|s| s.opacity(0.85))
+                .tooltip(move |window, cx| Tooltip::new(name).build(window, cx))
+                // Chấm: màu này đã được chỉnh.
+                .when(changed, |this| {
+                    this.child(div().absolute().top(px(8.)).left(px(8.)).size(px(6.)).rounded_full().bg(colour(FILM)))
+                })
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.mixing = i as u8;
+                    this.moving = None;
+                    cx.notify();
+                }))
+        });
+        let row = div().flex().justify_between().children(swatches);
+        let name = colours()[now as usize].1;
+        let mut parts = vec![
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(row)
+                .child(div().font_weight(FontWeight::SEMIBOLD).child(name))
+                .into_any_element(),
+        ];
+        let ready = self.is_open();
+        parts.extend((0..3).map(|part| {
+            let slider = Slider::Mix(now, part);
+            self.render_slider(slider, slider.get(&params), None, !ready, cx).into_any_element()
+        }));
+        parts
     }
 
     pub fn render_slider(

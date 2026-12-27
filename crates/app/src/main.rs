@@ -8,11 +8,14 @@ mod assets;
 mod batch;
 #[cfg(test)]
 mod batch_ui_tests;
+#[cfg(test)]
+mod colour_ui_tests;
 mod commands;
 mod controls;
 #[cfg(test)]
 mod crop_ui_tests;
 mod crop_view;
+mod curve_view;
 mod export;
 #[cfg(test)]
 mod film_ui_tests;
@@ -22,6 +25,10 @@ mod history;
 mod keys_ui_tests;
 #[cfg(test)]
 mod language_ui_tests;
+mod light;
+mod looks_panel;
+#[cfg(test)]
+mod looks_ui_tests;
 mod notice_layer;
 mod notices;
 #[cfg(test)]
