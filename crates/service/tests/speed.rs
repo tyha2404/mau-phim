@@ -2,7 +2,7 @@
 
 use std::{fs, path::PathBuf, time::Instant};
 
-use mau_phim_core::export::Output;
+use mau_phim_core::export::{Output, Size};
 use mau_phim_core::{
     areas::{Area, Shape},
     crop::Crop,
@@ -106,4 +106,17 @@ fn speed() {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
     });
+
+    for size in [Size::Share, Size::Send] {
+        timed(&format!("Xuất 24 MP, cỡ {size:?}"), 5, |_| {
+            let item = Item { path: path.clone(), params: Some(Params::default()) };
+            let job = service.export(vec![item], Output { size, info: true }, dir.path().into());
+            while !service.export_status(job).unwrap().finished {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            service.export_status(job).unwrap().files.iter().for_each(|file| {
+                println!("{} KB", fs::metadata(file).unwrap().len() / 1000);
+            });
+        });
+    }
 }
