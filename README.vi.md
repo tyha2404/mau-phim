@@ -12,7 +12,7 @@ App không bao giờ sửa ảnh gốc. Bản chỉnh nằm trong thư mục ẩ
 
 1. Bấm **Chọn thư mục ảnh**.
 2. Bấm một màu phim dưới ảnh, hoặc ghi ý muốn rồi bấm **AI chỉnh ảnh**.
-3. Kéo lại các thanh nếu cần. App tự lưu.
+3. Kéo lại các thanh nếu cần, hoặc bấm **Cắt**. Các phần sâu hơn nằm trong **Nâng cao**. App tự lưu.
 4. Bấm **Xuất ảnh**. Muốn làm cả bộ thì bấm **Chọn nhiều ảnh**.
 
 | Phím | Việc |
@@ -21,6 +21,8 @@ App không bao giờ sửa ảnh gốc. Bản chỉnh nằm trong thư mục ẩ
 | 1…9, 0 | Chọn màu phim, bỏ màu phim |
 | [ ] và ; ' | Tối/sáng, lạnh/ấm |
 | Z hoặc bấm đúp vào ảnh | Phóng to 100%, rồi kéo để xem chỗ khác |
+| C, ⌘[ ⌘] | Cắt, xoay |
+| J | Tô dấu chỗ cháy trắng và đen kịt |
 | giữ `\` | Xem ảnh gốc |
 | ⌘Z, ⇧⌘Z, ⌘⌫ | Hoàn tác, làm lại, đặt lại ảnh |
 | ⌘C, ⌘V | Chép kiểu chỉnh sang ảnh khác |
@@ -49,10 +51,9 @@ Muốn góp code hoặc ảnh RAW mẫu: xem [CONTRIBUTING.md](CONTRIBUTING.md) 
 
 ## Lộ trình
 
-1. Cắt, xoay, làm thẳng; đường cong tone; chỉnh từng màu (HSL); nét, rõ, khử nhiễu, tối góc; histogram; kiểu chỉnh tự lưu
+1. Quản lý ảnh: chấm sao, giữ hoặc loại, lọc, so sánh hai ảnh
 2. Chỉnh từng vùng: cọ, dải chuyển, theo màu hoặc độ sáng
-3. Quản lý ảnh: chấm sao, giữ hoặc loại, lọc, so sánh hai ảnh
-4. Sửa méo ống kính, thêm máy ảnh, thêm định dạng xuất
+3. Sửa méo ống kính, thêm máy ảnh, thêm định dạng xuất
 
 Nhiều mục lấy cảm hứng từ [RapidRAW](https://github.com/CyberTimon/RapidRAW).
 

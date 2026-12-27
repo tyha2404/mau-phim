@@ -102,4 +102,4 @@ crates/app/src/{crop,colour,looks}_ui_tests.rs
 | EC5, EC6 | e2e | @app | crates/app/src/crop_ui_tests.rs | – |
 | EC8 | unit | @rust | crates/core/src/looks.rs | – |
 | EC9 | e2e | @app | crates/app/src/colour_ui_tests.rs | – |
-| EC10 | integration | @rust | crates/service/tests/speed.rs | ảnh mẫu, bản release |
+| EC10 | manual | – | quickstart.md | đo bằng speed.rs, ảnh mẫu, bản release |

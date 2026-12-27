@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Crop, rotate, flip and straighten. What you crop is kept, so you can bring it back.
+- Change one colour without touching the others, and bend a tone curve.
+- Noise reduction, sharpness, clarity and dark or light corners.
+- A histogram that says in words whether highlights or shadows are lost, and marks them on the photo with J.
+- Save your own looks, use them on any photo, and share them as files.
 - English and Vietnamese: the app follows the language of your Mac, or your choice in the Màu Phim menu.
 - Màu Phim is open source under the GNU AGPL 3.0.
 

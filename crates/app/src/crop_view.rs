@@ -430,8 +430,8 @@ impl Workspace {
         let steps = div()
             .flex()
             .gap_2()
-            .child(plain("turn-left", tr("Xoay trái", "Left"), |this, cx| this.turn(false, cx)))
-            .child(plain("turn-right", tr("Xoay phải", "Right"), |this, cx| this.turn(true, cx)));
+            .child(plain("turn-left", tr("Xoay trái", "Rotate left"), |this, cx| this.turn(false, cx)))
+            .child(plain("turn-right", tr("Xoay phải", "Rotate right"), |this, cx| this.turn(true, cx)));
         let body = div()
             .id("panel")
             .test_support()

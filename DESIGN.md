@@ -242,6 +242,18 @@ Dấu riêng của app: cho thấy AI đã làm gì và làm từ đâu.
 
 **The Dấu AI Rule.** Vệt sáp chỉ ở thanh còn đúng giá trị AI đặt. Người dùng kéo thanh đi chỗ khác thì dấu AI trên thanh đó biến mất.
 
+### Nhóm gập
+Mỗi nhóm là một hàng cao 40 có mũi tên, tên, và bên phải là "đã chỉnh N" khi trong nhóm có gì khác mặc định. Trong "Nâng cao", các nhóm cách nhau bằng một đường kẻ 1px Raised. Người mới chỉ thấy tên nhóm; không nhóm nào tự mở.
+
+### Đường cong và biểu đồ
+Nền Well, bo 4px, lưới Raised. Đường của kênh nào mang màu kênh đó; điểm đang chọn màu Wax. Biểu đồ luôn đi kèm một câu nói thẳng điều cần biết, vì người mới chưa đọc được biểu đồ.
+
+### Chế độ cắt
+Bảng bên phải đổi hẳn sang việc cắt, khay phim ẩn đi. Khung trắng 1px, lưới ba phần, bốn góc Wax dày 4px là chỗ nắm; phần sẽ bị cắt tối đi 72%. Hai lệnh cuối bảng: Bỏ và Xong.
+
+### Lựa chọn cạnh nhau
+Tỉ lệ khung và kênh màu: ô cao 36, viền Line; ô đang chọn có viền và chữ Wax. Chấm 5px ở góc nghĩa là phần đó đã được chỉnh.
+
 ### Ảnh lớn
 - **Vừa khung:** có lề mặt bàn quanh ảnh. Bấm đúp hoặc `Z` để phóng.
 - **100%:** một điểm ảnh trên một điểm vật lý của màn hình. Ảnh lấp hết vùng giữa, có nhãn "100%", và "đang làm nét…" tới khi bản đủ điểm ảnh sẵn sàng; con trỏ hình bàn tay, kéo hoặc cuộn để đi và dừng ở mép ảnh.

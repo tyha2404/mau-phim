@@ -95,7 +95,7 @@ pub fn choice(
         .hover(|s| s.bg(colour(RAISED)))
         .child(label)
         .children(
-            mark.map(|hue| div().absolute().top(px(4.)).right(px(4.)).size(px(6.)).rounded_full().bg(colour(hue))),
+            mark.map(|hue| div().absolute().top(px(3.)).right(px(3.)).size(px(5.)).rounded_full().bg(colour(hue))),
         )
         .on_click(on_click)
 }

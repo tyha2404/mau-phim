@@ -53,7 +53,7 @@ fn crops_a_photo(cx: &mut TestAppContext) {
         assert!(bench.find(cx, id).is_some_and(|e| e.visible()), "thiếu {id}");
     }
     let whole = frame(&bench, cx);
-    assert!(close_to(f32::from(whole.size.width / whole.size.height), 1.5));
+    assert!(close_to(whole.size.width / whole.size.height, 1.5));
 
     // Kéo góc dưới phải vào trong, rồi kéo cả khung ra quá mép.
     drag(
@@ -63,8 +63,8 @@ fn crops_a_photo(cx: &mut TestAppContext) {
         (-f32::from(whole.size.width) / 2., -f32::from(whole.size.height) / 4.),
     );
     let part = frame(&bench, cx);
-    assert!(close_to(f32::from(part.size.width / whole.size.width), 0.5));
-    assert!(close_to(f32::from(part.size.height / whole.size.height), 0.75));
+    assert!(close_to(part.size.width / whole.size.width, 0.5));
+    assert!(close_to(part.size.height / whole.size.height, 0.75));
     drag(&bench, cx, part.center(), (600., 10.));
     let moved = frame(&bench, cx);
     assert!((moved.right() - whole.right()).abs() < px(2.) && moved.size.width == part.size.width, "{moved:?}");
@@ -73,16 +73,16 @@ fn crops_a_photo(cx: &mut TestAppContext) {
     // Tỉ lệ vuông, và giữ vuông khi kéo cạnh.
     bench.click(cx, "ratio-1-1");
     let square = frame(&bench, cx);
-    assert!(close_to(f32::from(square.size.width / square.size.height), 1.));
+    assert!(close_to(square.size.width / square.size.height, 1.));
     drag(&bench, cx, point(square.left(), square.center().y), (60., 0.));
     let smaller = frame(&bench, cx);
     assert!(smaller.size.width < square.size.width - px(40.));
-    assert!(close_to(f32::from(smaller.size.width / smaller.size.height), 1.));
+    assert!(close_to(smaller.size.width / smaller.size.height, 1.));
     // 5:4 đổi được sang 4:5.
     bench.click(cx, "ratio-5-4");
     bench.click(cx, "turn-ratio");
     let upright = frame(&bench, cx);
-    assert!(close_to(f32::from(upright.size.width / upright.size.height), 0.8));
+    assert!(close_to(upright.size.width / upright.size.height, 0.8));
 
     // Bỏ thì như chưa có gì; Enter thì nhận.
     bench.press(cx, "escape");
@@ -99,7 +99,7 @@ fn crops_a_photo(cx: &mut TestAppContext) {
     let kept = crop(&bench, cx);
     assert!(!is_cropping(&bench, cx) && kept.angle > 5. && kept.width < 0.67);
     let shown = cx.read_entity(&bench.view, |view, _| view.shown().unwrap().image.size);
-    assert!(close_to(f32::from(shown.width / shown.height), 1.), "ảnh hiện phần đã cắt: {shown:?}");
+    assert!(close_to(shown.width / shown.height, 1.), "ảnh hiện phần đã cắt: {shown:?}");
 
     // File xuất đúng phần đã thấy.
     let (width, height) = kept.size(3000, 2000);

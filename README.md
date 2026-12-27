@@ -16,7 +16,10 @@
 - **Opens** Canon RAW (`.CR2`) and JPEG photos, a folder at a time.
 - **Nine film-inspired looks**, each previewed on your own photo, with an adjustable strength and film grain.
 - **AI that does not repaint your photo.** It only suggests a look and slider values. Every slider it moved shows where it came from, and one step undoes it.
+- **Crop, rotate and straighten**, with common frame shapes. The cropped part is never thrown away.
 - **Sliders** for exposure, white balance, contrast, highlights, shadows, saturation and grain.
+- **More when you want it**, folded away until then: eight single colours, tone curves, noise reduction, sharpness, clarity, vignette and a histogram that explains itself.
+- **Your own looks**, saved, reused and shared as small files.
 - **Non-destructive.** Your files are never changed. Edits live in a hidden `.mauphim` folder next to the photos, so they travel with them.
 - **Whole sets.** Copy a look to many photos, undo it in one step, export them together.
 - **100% zoom** that matches the exported file, before JPEG compression.
@@ -42,6 +45,8 @@ Move the app to `/Applications`, so that macOS can show its notifications.
 | 1…9, 0 | Pick a look, remove it |
 | [ ] and ; ' | Darker/brighter, cooler/warmer |
 | Z or double-click | Zoom to 100% |
+| C, ⌘[ ⌘] | Crop, rotate |
+| J | Mark pure white and pure black |
 | hold `\` | See the original |
 | ⌘Z, ⇧⌘Z, ⌘⌫ | Undo, redo, reset |
 | ⌘C, ⌘V | Copy a look to other photos |
@@ -56,10 +61,9 @@ AI is optional and needs [Claude Code](https://claude.com/claude-code), signed i
 
 ## Roadmap
 
-1. Crop, rotate and straighten; tone curve; colour mixer (HSL); sharpening, clarity, noise reduction, vignette; histogram; your own presets
+1. Library: ratings, pick and reject, filters, side-by-side compare
 2. Masks: brush, gradients, by colour or brightness
-3. Library: ratings, pick and reject, filters, side-by-side compare
-4. Lens correction, more cameras, more export formats
+3. Lens correction, more cameras, more export formats
 
 [RapidRAW](https://github.com/CyberTimon/RapidRAW) is the inspiration for much of this list. If you need those features today, or Windows, Linux and Android, use it.
 
