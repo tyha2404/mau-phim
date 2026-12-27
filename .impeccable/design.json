@@ -1,0 +1,416 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-27T11:50:25Z",
+  "title": "Design System: Màu Phim",
+  "extensions": {
+    "colorMeta": {
+      "wax": {
+        "role": "primary",
+        "displayName": "Vàng bút sáp",
+        "canonical": "#ffd21f",
+        "tonalRamp": [
+          "oklch(15% 0.044 92.5)",
+          "oklch(27% 0.07 92.5)",
+          "oklch(38% 0.096 92.5)",
+          "oklch(50% 0.122 92.5)",
+          "oklch(61% 0.148 92.5)",
+          "oklch(73% 0.174 92.5)",
+          "oklch(84% 0.14 92.5)",
+          "oklch(95% 0.052 92.5)"
+        ]
+      },
+      "wax-soft": {
+        "role": "primary",
+        "displayName": "Vàng sáp nhạt",
+        "canonical": "#ffe173",
+        "tonalRamp": [
+          "oklch(15% 0.033 94.3)",
+          "oklch(27% 0.053 94.3)",
+          "oklch(38% 0.073 94.3)",
+          "oklch(50% 0.094 94.3)",
+          "oklch(61% 0.114 94.3)",
+          "oklch(73% 0.134 94.3)",
+          "oklch(84% 0.107 94.3)",
+          "oklch(95% 0.04 94.3)"
+        ]
+      },
+      "on-wax": {
+        "role": "primary",
+        "displayName": "Mực trên sáp",
+        "canonical": "#161300",
+        "tonalRamp": [
+          "oklch(15% 0.01 102.4)",
+          "oklch(27% 0.015 102.4)",
+          "oklch(38% 0.021 102.4)",
+          "oklch(50% 0.027 102.4)",
+          "oklch(61% 0.033 102.4)",
+          "oklch(73% 0.039 102.4)",
+          "oklch(84% 0.031 102.4)",
+          "oklch(95% 0.012 102.4)"
+        ]
+      },
+      "film": {
+        "role": "neutral",
+        "displayName": "Đen dải phim",
+        "canonical": "#0e0e0e",
+        "tonalRamp": [
+          "oklch(15% 0.0 0)",
+          "oklch(27% 0.0 0)",
+          "oklch(38% 0.0 0)",
+          "oklch(50% 0.0 0)",
+          "oklch(61% 0.0 0)",
+          "oklch(73% 0 0)",
+          "oklch(84% 0.0 0)",
+          "oklch(95% 0.0 0)"
+        ]
+      },
+      "well": {
+        "role": "neutral",
+        "displayName": "Xám hốc",
+        "canonical": "#1a1a1a",
+        "tonalRamp": [
+          "oklch(15% 0.0 0)",
+          "oklch(27% 0.0 0)",
+          "oklch(38% 0.0 0)",
+          "oklch(50% 0.0 0)",
+          "oklch(61% 0.0 0)",
+          "oklch(73% 0 0)",
+          "oklch(84% 0.0 0)",
+          "oklch(95% 0.0 0)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Xám bảng",
+        "canonical": "#2a2a2a",
+        "tonalRamp": [
+          "oklch(15% 0.0 0)",
+          "oklch(27% 0.0 0)",
+          "oklch(38% 0.0 0)",
+          "oklch(50% 0.0 0)",
+          "oklch(61% 0.0 0)",
+          "oklch(73% 0 0)",
+          "oklch(84% 0.0 0)",
+          "oklch(95% 0.0 0)"
+        ]
+      },
+      "tray": {
+        "role": "neutral",
+        "displayName": "Xám khay",
+        "canonical": "#303030",
+        "tonalRamp": [
+          "oklch(15% 0.0 0)",
+          "oklch(27% 0.0 0)",
+          "oklch(38% 0.0 0)",
+          "oklch(50% 0.0 0)",
+          "oklch(61% 0.0 0)",
+          "oklch(73% 0 0)",
+          "oklch(84% 0.0 0)",
+          "oklch(95% 0.0 0)"
+        ]
+      },
+      "table": {
+        "role": "neutral",
+        "displayName": "Xám mặt bàn",
+        "canonical": "#3a3a3a",
+        "tonalRamp": [
+          "oklch(15% 0.0 0)",
+          "oklch(27% 0.0 0)",
+          "oklch(38% 0.0 0)",
+          "oklch(50% 0.0 0)",
+          "oklch(61% 0.0 0)",
+          "oklch(73% 0 0)",
+          "oklch(84% 0.0 0)",
+          "oklch(95% 0.0 0)"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Xám nổi",
+        "canonical": "#3d3d3d",
+        "tonalRamp": [
+          "oklch(15% 0.0 0)",
+          "oklch(27% 0.0 0)",
+          "oklch(38% 0.0 0)",
+          "oklch(50% 0.0 0)",
+          "oklch(61% 0.0 0)",
+          "oklch(73% 0 0)",
+          "oklch(84% 0.0 0)",
+          "oklch(95% 0.0 0)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Xám đường kẻ",
+        "canonical": "#767676",
+        "tonalRamp": [
+          "oklch(15% 0.0 0)",
+          "oklch(27% 0.0 0)",
+          "oklch(38% 0.0 0)",
+          "oklch(50% 0.0 0)",
+          "oklch(61% 0.0 0)",
+          "oklch(73% 0 0)",
+          "oklch(84% 0.0 0)",
+          "oklch(95% 0.0 0)"
+        ]
+      },
+      "quiet": {
+        "role": "neutral",
+        "displayName": "Xám chữ phụ",
+        "canonical": "#c4c4c4",
+        "tonalRamp": [
+          "oklch(15% 0.0 0)",
+          "oklch(27% 0.0 0)",
+          "oklch(38% 0.0 0)",
+          "oklch(50% 0.0 0)",
+          "oklch(61% 0.0 0)",
+          "oklch(73% 0 0)",
+          "oklch(84% 0.0 0)",
+          "oklch(95% 0.0 0)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Trắng mực",
+        "canonical": "#f2f2f2",
+        "tonalRamp": [
+          "oklch(15% 0.0 0)",
+          "oklch(27% 0.0 0)",
+          "oklch(38% 0.0 0)",
+          "oklch(50% 0.0 0)",
+          "oklch(61% 0.0 0)",
+          "oklch(73% 0 0)",
+          "oklch(84% 0.0 0)",
+          "oklch(95% 0.0 0)"
+        ]
+      },
+      "alarm": {
+        "role": "error",
+        "displayName": "Đỏ báo lỗi",
+        "canonical": "#ff9a8a",
+        "tonalRamp": [
+          "oklch(15% 0.031 29.8)",
+          "oklch(27% 0.05 29.8)",
+          "oklch(38% 0.068 29.8)",
+          "oklch(50% 0.087 29.8)",
+          "oklch(61% 0.105 29.8)",
+          "oklch(73% 0.124 29.8)",
+          "oklch(84% 0.099 29.8)",
+          "oklch(95% 0.037 29.8)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "tên app, tên màu phim đang dùng ở cửa sổ từ 1280px, và tiêu đề thông báo thay cho ảnh. Riêng tên app có khoảng chữ -0.025em."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "tên app và tên màu phim ở cửa sổ dưới 1280px; tiêu đề hộp thoại."
+      },
+      "body-large": {
+        "displayName": "Body large",
+        "purpose": "câu chính trong thông báo và hộp thoại, dòng \"Đang đọc ảnh…\"."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "lời giải thích của AI, mô tả màu phim, câu báo."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "tên thanh, giá trị thanh, chữ trên nút."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "câu giúp dưới thanh, tên ảnh, tên màu phim, thông tin ảnh. Lên 600 khi đang được chọn hoặc khi là một lệnh."
+      }
+    },
+    "shadows": [
+      {
+        "name": "slider-thumb",
+        "value": "0 1px 3px rgb(0 0 0 / 0.5)",
+        "purpose": "Tách núm thanh kéo khỏi rãnh; bóng duy nhất trong app."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-draw",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Đường chuyển động của nét bút sáp."
+      },
+      {
+        "name": "draw",
+        "value": "0.55s",
+        "purpose": "Vẽ vòng bút sáp quanh ảnh đang mở."
+      },
+      {
+        "name": "wait",
+        "value": "1.4s ease-in-out infinite",
+        "purpose": "Mờ tỏ nhẹ khi đang chờ."
+      },
+      {
+        "name": "glide",
+        "value": "500ms, 1 - (1 - t)^3",
+        "purpose": "Núm và vệt sáp chạy tới chỗ AI kéo."
+      },
+      {
+        "name": "control",
+        "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "Đổi màu nút."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "window-min",
+        "value": "960px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Nút chính",
+      "kind": "button",
+      "refersTo": "button-main",
+      "description": "Việc chính lúc này: AI chỉnh ảnh khi ảnh chưa chỉnh, Xuất ảnh khi đã chỉnh.",
+      "html": "<button class=\"ds-btn-main\">Xuất ảnh</button>",
+      "css": ".ds-btn-main { display:inline-flex; min-height:40px; align-items:center; justify-content:center; padding:0 16px; border-radius:6px; font:600 14px/1.45 'Archivo Variable',system-ui,sans-serif; transition:background-color 150ms cubic-bezier(.4,0,.2,1),color 150ms cubic-bezier(.4,0,.2,1),border-color 150ms cubic-bezier(.4,0,.2,1); border:0; background:#ffd21f; color:#161300; } .ds-btn-main:hover { background:#ffe173; } .ds-btn-main:active { background:#ffd21f; } .ds-btn-main:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; } .ds-btn-main:disabled { cursor:not-allowed; background:#3d3d3d; color:#c4c4c4; }"
+    },
+    {
+      "name": "Nút AI viền",
+      "kind": "button",
+      "refersTo": "button-ai",
+      "description": "AI chỉnh ảnh khi ảnh đã được chỉnh.",
+      "html": "<button class=\"ds-btn-ai\">AI chỉnh ảnh</button>",
+      "css": ".ds-btn-ai { display:inline-flex; min-height:40px; align-items:center; justify-content:center; padding:0 16px; border-radius:6px; font:600 14px/1.45 'Archivo Variable',system-ui,sans-serif; transition:background-color 150ms cubic-bezier(.4,0,.2,1),color 150ms cubic-bezier(.4,0,.2,1),border-color 150ms cubic-bezier(.4,0,.2,1); border:2px solid #ffd21f; background:transparent; color:#ffd21f; } .ds-btn-ai:hover { background:#ffd21f; color:#161300; } .ds-btn-ai:active { background:#ffe173; } .ds-btn-ai:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; } .ds-btn-ai:disabled { cursor:not-allowed; border-color:#767676; background:transparent; color:#c4c4c4; }"
+    },
+    {
+      "name": "Nút thường",
+      "kind": "button",
+      "refersTo": "button-plain",
+      "description": "Hoàn tác, Đặt lại, Giữ xem ảnh gốc và các việc phụ.",
+      "html": "<button class=\"ds-btn-plain\">Hoàn tác</button>",
+      "css": ".ds-btn-plain { display:inline-flex; min-height:40px; align-items:center; justify-content:center; padding:0 16px; border-radius:6px; font:600 14px/1.45 'Archivo Variable',system-ui,sans-serif; transition:background-color 150ms cubic-bezier(.4,0,.2,1),color 150ms cubic-bezier(.4,0,.2,1),border-color 150ms cubic-bezier(.4,0,.2,1); border:1px solid #767676; background:transparent; color:#f2f2f2; } .ds-btn-plain:hover { border-color:#f2f2f2; background:#3d3d3d; } .ds-btn-plain:active { background:#303030; } .ds-btn-plain:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; } .ds-btn-plain:disabled { cursor:not-allowed; border-color:#3d3d3d; background:transparent; color:#767676; }"
+    },
+    {
+      "name": "Ô mong muốn",
+      "kind": "input",
+      "refersTo": "wish-input",
+      "description": "Nơi người dùng tả ảnh họ muốn cho AI.",
+      "html": "<textarea class=\"ds-wish\" rows=\"2\" aria-label=\"Bạn muốn ảnh trông thế nào?\" placeholder=\"Ví dụ: ấm, hoài cổ. Để trống thì AI tự chọn.\"></textarea>",
+      "css": ".ds-wish { box-sizing:border-box; width:282px; resize:none; border:1px solid #767676; border-radius:6px; background:#1a1a1a; color:#f2f2f2; padding:8px 12px; font:400 14px/1.45 'Archivo Variable',system-ui,sans-serif; } .ds-wish::placeholder { color:#c4c4c4; } .ds-wish:hover { border-color:#c4c4c4; } .ds-wish:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; }"
+    },
+    {
+      "name": "Thanh kéo",
+      "kind": "input",
+      "refersTo": "slider-thumb",
+      "description": "Tên, giá trị, rãnh và một câu giúp.",
+      "html": "<div class=\"ds-slider\"><div class=\"ds-slider-head\"><span>Sáng</span><output>0,00</output></div><div class=\"ds-slider-rail\"><input class=\"ds-slider-input\" type=\"range\" min=\"-3\" max=\"3\" step=\"0.05\" value=\"0\" aria-label=\"Sáng\"></div><p class=\"ds-slider-help\">Làm cả ảnh sáng lên hoặc tối đi.</p></div>",
+      "css": ".ds-slider { width:282px; background:#2a2a2a; color:#f2f2f2; font:400 14px/1.45 'Archivo Variable',system-ui,sans-serif; } .ds-slider-head { display:flex; justify-content:space-between; font-weight:600; font-variant-numeric:tabular-nums; } .ds-slider-rail { position:relative; margin-top:4px; } .ds-slider-input { position:relative; display:block; width:100%; height:24px; margin:0; appearance:none; background:transparent; } .ds-slider-input::-webkit-slider-runnable-track { height:3px; border-radius:2px; background:#8a8a8a; } .ds-slider-input::-webkit-slider-thumb { appearance:none; width:18px; height:18px; margin-top:-7.5px; border-radius:50%; background:#f2f2f2; box-shadow:0 1px 3px rgb(0 0 0 / .5); } .ds-slider-input:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; } .ds-slider-input:disabled { opacity:.4; } .ds-slider-help { margin:0; font-size:12px; line-height:16px; color:#c4c4c4; }"
+    },
+    {
+      "name": "Thanh AI đã kéo",
+      "kind": "custom",
+      "refersTo": "slider-thumb-ai",
+      "description": "Vệt sáp chạy từ vị trí cũ, có vạch chéo, tới vị trí AI kéo.",
+      "html": "<div class=\"ds-aislider\"><div class=\"ds-aislider-head\"><span>Cường độ</span><output>80</output></div><div class=\"ds-aislider-rail\"><svg class=\"ds-aislider-stroke\" viewBox=\"0 0 100 10\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path d=\"M0 6C18 3 34 7.5 52 5S84 3.5 100 5.5\" stroke-width=\"5\" stroke-linecap=\"round\" vector-effect=\"non-scaling-stroke\"/></svg><svg class=\"ds-aislider-tick\" viewBox=\"0 0 10 20\" aria-hidden=\"true\"><path d=\"M6.5 2C5.5 7 5 12 3.5 18\" stroke-width=\"2.5\" stroke-linecap=\"round\"/></svg><input class=\"ds-aislider-input\" type=\"range\" min=\"0\" max=\"100\" value=\"80\" aria-label=\"Cường độ\"></div><p class=\"ds-aislider-help\">Kéo về trái để màu phim nhẹ đi. <span class=\"ds-aislider-ai\">AI đã kéo từ 100.</span></p></div>",
+      "css": ".ds-aislider { width:282px; background:#2a2a2a; color:#f2f2f2; font:400 14px/1.45 'Archivo Variable',system-ui,sans-serif; } .ds-aislider-head { display:flex; justify-content:space-between; font-weight:600; font-variant-numeric:tabular-nums; } .ds-aislider-rail { position:relative; margin-top:4px; } .ds-aislider-input { position:relative; display:block; width:100%; height:24px; margin:0; appearance:none; background:transparent; } .ds-aislider-input::-webkit-slider-runnable-track { height:3px; border-radius:2px; background:#8a8a8a; } .ds-aislider-input::-webkit-slider-thumb { appearance:none; width:18px; height:18px; margin-top:-7.5px; border-radius:50%; background:#ffd21f; box-shadow:0 1px 3px rgb(0 0 0 / .5); } .ds-aislider-input:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; } .ds-aislider-input:disabled { opacity:.4; } .ds-aislider-help { margin:0; font-size:12px; line-height:16px; color:#c4c4c4; } .ds-aislider-stroke,.ds-aislider-tick { position:absolute; fill:none; stroke:#ffd21f; } .ds-aislider-stroke { top:6px; height:12px; left:calc(9px + (100% - 18px) * .8); width:calc((100% - 18px) * .2); } .ds-aislider-tick { top:2px; width:10px; height:20px; left:calc(100% - 9px); transform:translateX(-50%); } .ds-aislider-ai { color:#ffd21f; }"
+    },
+    {
+      "name": "Ảnh đang mở trong dải ảnh",
+      "kind": "nav",
+      "refersTo": "film-label-selected",
+      "description": "Vòng bút sáp tự vẽ quanh ảnh đang mở.",
+      "html": "<button class=\"ds-frame\" aria-current=\"true\"><span class=\"ds-frame-box\"><span class=\"ds-frame-photo\"></span><svg class=\"ds-frame-wax\" viewBox=\"0 0 108 100\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path d=\"M20 12C60 0 104 14 102 48S66 100 34 92 0 60 8 34 40 6 74 10\" pathLength=\"1\" stroke-width=\"4\" stroke-linecap=\"round\" vector-effect=\"non-scaling-stroke\"/></svg></span><span class=\"ds-frame-name\">IMG_6018</span></button>",
+      "css": ".ds-frame { display:block; width:94px; margin:12px; padding:0; border:0; background:#0e0e0e; text-align:left; } .ds-frame-box { position:relative; display:flex; align-items:center; aspect-ratio:1; } .ds-frame-photo { width:100%; aspect-ratio:3/2; background:#1a1a1a; transition:opacity 150ms; } .ds-frame:hover .ds-frame-photo,.ds-frame:active .ds-frame-photo { opacity:.85; } .ds-frame-wax { position:absolute; left:-6px; top:-8px; width:calc(100% + 12px); height:calc(100% + 16px); fill:none; stroke:#ffd21f; pointer-events:none; } .ds-frame-wax path { stroke-dasharray:1; animation:ds-draw .55s cubic-bezier(.22,1,.36,1) both; } .ds-frame-name { display:block; margin-top:6px; color:#ffd21f; font:600 12px/16px 'Archivo Variable',system-ui,sans-serif; } .ds-frame:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; } @keyframes ds-draw { from { stroke-dashoffset:1; } } @media (prefers-reduced-motion:reduce) { .ds-frame-wax path { animation:none; } }"
+    },
+    {
+      "name": "Ô màu phim",
+      "kind": "chip",
+      "refersTo": "film-label",
+      "description": "Màu phim xem thử trên ảnh đang mở; đang chọn thì viền và tên vàng.",
+      "html": "<label class=\"ds-film\"><input class=\"ds-film-input\" type=\"radio\" name=\"ds-film\" checked><span class=\"ds-film-photo\"></span><span class=\"ds-film-name\">Provia</span></label>",
+      "css": ".ds-film { position:relative; display:block; width:78px; margin:6px; text-align:center; } .ds-film-input { position:absolute; inset:0; z-index:1; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; } .ds-film-photo { display:block; aspect-ratio:3/2; background:#1a1a1a; } .ds-film:hover .ds-film-photo,.ds-film:active .ds-film-photo { opacity:.85; } .ds-film-input:checked ~ .ds-film-photo { outline:3px solid #ffd21f; } .ds-film-input:focus-visible ~ .ds-film-photo { outline:2px solid #f2f2f2; outline-offset:4px; } .ds-film-name { display:block; margin-top:6px; color:#c4c4c4; font:400 12px/1.25 'Archivo Variable',system-ui,sans-serif; } .ds-film-input:checked ~ .ds-film-name { color:#ffd21f; font-weight:600; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Bàn chọn ảnh và cây bút sáp vàng",
+    "overview": "Màu Phim giống một bàn chọn ảnh: mặt bàn xám, dải ảnh tối bên trái, một tấm ảnh lớn ở giữa. Trên bàn chỉ có một cây bút sáp vàng. Chỗ nào có nét vàng là chỗ đã được chọn, là việc nên làm tiếp, hoặc là chỗ AI vừa động vào.\n\nGiao diện không tranh màu với ảnh. Mọi nền đều là xám trung tính để mắt nhìn đúng màu; ảnh là thứ nhiều màu nhất trên màn hình. Nét vẽ tay chỉ xuất hiện ở hai chỗ: vòng quanh ảnh đang mở và vệt trên thanh AI đã kéo. Nút, thanh kéo và ô chữ giữ hình dáng quen thuộc để người mới dùng được ngay.\n\nHệ này không phải một bảng xám với một màu nhấn rải khắp nơi. Màu vàng luôn trả lời được câu hỏi \"vì sao chỗ này vàng?\".",
+    "keyCharacteristics": [
+      "Nền xám trung tính, không ám màu, xếp lớp bằng độ sáng.",
+      "Một màu nhấn duy nhất là vàng bút sáp, mang nghĩa chứ không trang trí.",
+      "Một họ chữ Archivo cho mọi vai trò.",
+      "Việc AI làm hiện ngay trên từng thanh, kèm vị trí cũ.",
+      "Mỗi thanh kéo có một câu giải thích cho người mới."
+    ],
+    "rules": [
+      {
+        "name": "The Xám Trung Tính Rule",
+        "body": "Mọi màu nền quanh ảnh có ba kênh R, G, B bằng nhau. Nền ám màu làm người dùng chỉnh sai màu ảnh.",
+        "section": "colors"
+      },
+      {
+        "name": "The Bút Sáp Rule",
+        "body": "Màu vàng chỉ dành cho ba thứ: lựa chọn, việc chính lúc này, và dấu AI. Nếu một chỗ vàng không thuộc ba loại đó thì nó phải về xám hoặc trắng.",
+        "section": "colors"
+      },
+      {
+        "name": "The Số Đứng Yên Rule",
+        "body": "Số thay đổi liên tục dùng chữ số đều nhau (`tabular-nums`), dấu phẩy thập phân, dấu trừ thật (−) và dấu + khi thanh có hai chiều.",
+        "section": "typography"
+      },
+      {
+        "name": "The 960×640 Rule",
+        "body": "Mọi màn hình phải dùng được ở 960×640: ảnh, màu phim và nút việc chính đều thấy được mà không cuộn cả trang.",
+        "section": "layout"
+      },
+      {
+        "name": "The Một Việc Chính Rule",
+        "body": "Khi ảnh chưa chỉnh, \"AI chỉnh ảnh\" là nút đặc và \"Xuất ảnh\" là nút thường. Khi ảnh đã chỉnh, \"Xuất ảnh\" thành nút đặc và \"AI chỉnh ảnh\" lùi về nút viền vàng.",
+        "section": "components"
+      },
+      {
+        "name": "The Một Câu Giúp Rule",
+        "body": "Dưới mỗi thanh có đúng một câu ngắn nói kéo thì ảnh đổi ra sao, bằng lời của người mới, không dùng thuật ngữ.",
+        "section": "components"
+      },
+      {
+        "name": "The Dấu AI Rule",
+        "body": "Vệt sáp chỉ ở thanh còn đúng giá trị AI đặt. Người dùng kéo thanh đi chỗ khác thì dấu AI trên thanh đó biến mất.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "**Do** giữ mọi nền quanh ảnh là xám trung tính; vùng sát ảnh lớn luôn là #3a3a3a.",
+      "**Do** chỉ dùng vàng #ffd21f cho lựa chọn, việc chính lúc này và dấu AI.",
+      "**Do** đổi nút đặc theo trạng thái ảnh: chưa chỉnh thì \"AI chỉnh ảnh\", đã chỉnh thì \"Xuất ảnh\".",
+      "**Do** cho thấy vị trí cũ bằng vệt sáp và ghi \"AI đã kéo từ …\" trên mỗi thanh AI đổi.",
+      "**Do** viết đúng một câu giúp dưới mỗi thanh kéo.",
+      "**Do** kèm chữ hoặc hình với màu: ô chọn có dấu tích, lỗi có câu giải thích, thanh AI có vệt và lời.",
+      "**Do** kiểm tra ở cửa sổ 960×640 với tên file dài.",
+      "**Do** lấy màu từ `@theme` trong `src/styles.css` và dùng lại `Button`, `Notice`, `WaxCircle` trong `src/ui.tsx`."
+    ],
+    "donts": [
+      "**Don't** đặt nền ám màu hay chuyển màu quanh ảnh.",
+      "**Don't** dùng vàng để trang trí, làm tiêu đề hay viền cho đẹp.",
+      "**Don't** thêm màu nhấn thứ hai; đỏ #ff9a8a chỉ dành cho lỗi.",
+      "**Don't** dùng nét vẽ tay cho nút, viền ô hay biểu tượng; nét sáp chỉ khoanh ảnh đang mở và đánh dấu thanh AI kéo.",
+      "**Don't** bo góc hay đổ bóng cho ảnh.",
+      "**Don't** giữ dấu AI trên thanh mà người dùng đã tự kéo.",
+      "**Don't** dùng logo Fujifilm; tên màu phim chỉ để chỉ phong cách."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "e1808a175dd61a5efa95508b72e0a1cb26576614a47f648d695c9c4e84550788"
+  }
+}

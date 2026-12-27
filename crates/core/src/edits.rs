@@ -1,0 +1,149 @@
+//! Bản chỉnh của một ảnh: thông số và giới hạn của chúng.
+
+use std::{
+    fs,
+    io::ErrorKind,
+    path::{Path, PathBuf},
+};
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Error, Result};
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Params {
+    pub film: String,
+    pub strength: f32,
+    pub exposure: f32,
+    pub contrast: f32,
+    pub highlights: f32,
+    pub shadows: f32,
+    pub temperature: f32,
+    pub tint: f32,
+    pub saturation: f32,
+    pub grain: f32,
+}
+
+impl Default for Params {
+    fn default() -> Self {
+        Self {
+            film: "none".into(),
+            strength: 100.0,
+            exposure: 0.0,
+            contrast: 0.0,
+            highlights: 0.0,
+            shadows: 0.0,
+            temperature: 0.0,
+            tint: 0.0,
+            saturation: 0.0,
+            grain: 0.0,
+        }
+    }
+}
+
+impl Params {
+    /// Số ngoài giới hạn về giới hạn gần nhất, NaN về mặc định.
+    pub fn in_range(self) -> Self {
+        let keep = |v: f32, low: f32, high: f32, default: f32| if v.is_nan() { default } else { v.clamp(low, high) };
+        let both = |v: f32| keep(v, -100.0, 100.0, 0.0);
+        Self {
+            film: self.film,
+            strength: keep(self.strength, 0.0, 100.0, 100.0),
+            exposure: keep(self.exposure, -3.0, 3.0, 0.0),
+            contrast: both(self.contrast),
+            highlights: both(self.highlights),
+            shadows: both(self.shadows),
+            temperature: both(self.temperature),
+            tint: both(self.tint),
+            saturation: both(self.saturation),
+            grain: keep(self.grain, 0.0, 100.0, 0.0),
+        }
+    }
+}
+
+/// Đề xuất gần nhất của AI, giữ lại để biết người dùng đã sửa gì.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Suggestion {
+    pub params: Params,
+    /// Thông số ngay trước khi áp đề xuất, để cho thấy AI đã kéo thanh nào từ đâu.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<Params>,
+    pub reason: String,
+    #[serde(default)]
+    pub wish: String,
+    #[serde(default)]
+    pub at: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Edit {
+    #[serde(default = "version")]
+    pub version: u32,
+    pub params: Params,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ai: Option<Suggestion>,
+}
+
+const VERSION: u32 = 1;
+
+fn version() -> u32 {
+    VERSION
+}
+
+/// Nơi lưu bản chỉnh của một ảnh, ngay cạnh ảnh.
+pub fn file_for(photo: &Path) -> PathBuf {
+    let name = photo.file_name().unwrap_or_default().to_string_lossy();
+    photo.with_file_name(".mauphim").join(format!("{name}.json"))
+}
+
+/// Bản chỉnh đã lưu, nếu có. File hỏng thì coi như chưa chỉnh.
+pub fn load(photo: &Path) -> Result<Option<Edit>> {
+    let text = match fs::read_to_string(file_for(photo)) {
+        Ok(text) => text,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.into()),
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else { return Ok(None) };
+    if value["version"].as_u64().is_some_and(|v| v > VERSION as u64) {
+        return Err(Error::NewerVersion);
+    }
+    let edit = serde_json::from_value::<Edit>(value).ok();
+    Ok(edit.map(|edit| Edit { params: edit.params.in_range(), ..edit }))
+}
+
+/// Ghi file tạm rồi đổi tên, nên ghi hỏng giữa chừng vẫn còn bản cũ.
+pub fn save(photo: &Path, edit: &Edit) -> Result<()> {
+    if let Err(Error::NewerVersion) = load(photo) {
+        return Err(Error::NewerVersion);
+    }
+    let file = file_for(photo);
+    let text = serde_json::to_vec_pretty(edit).map_err(|e| Error::Other(e.to_string()))?;
+    fs::create_dir_all(file.parent().unwrap_or(photo))?;
+    let part = file.with_extension("json.part");
+    let written = fs::write(&part, text).and_then(|()| fs::rename(&part, &file));
+    if written.is_err() {
+        let _ = fs::remove_file(&part);
+    }
+    Ok(written?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn params_are_kept_in_range() {
+        let missing: Params = serde_json::from_str(r#"{"exposure": 9, "shadows": -500, "grain": -1}"#).unwrap();
+        let kept = missing.in_range();
+        assert_eq!((kept.exposure, kept.shadows, kept.grain), (3.0, -100.0, 0.0));
+        assert_eq!((kept.film.as_str(), kept.strength), ("none", 100.0));
+        let odd = Params { strength: f32::NAN, exposure: f32::NAN, contrast: 101.0, tint: 12.5, ..Params::default() }
+            .in_range();
+        assert_eq!((odd.strength, odd.exposure, odd.contrast, odd.tint), (100.0, 0.0, 100.0, 12.5));
+        let high =
+            Params { strength: 200.0, highlights: 200.0, temperature: 200.0, saturation: -200.0, ..Params::default() }
+                .in_range();
+        assert_eq!((high.strength, high.highlights, high.temperature, high.saturation), (100.0, 100.0, 100.0, -100.0));
+    }
+}

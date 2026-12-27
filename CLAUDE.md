@@ -1,0 +1,38 @@
+# Màu Phim
+
+App Tauri chỉnh ảnh RAW/JPEG cho một người dùng mới học chỉnh ảnh. Giao diện, lỗi và chú thích trong code bằng tiếng Việt.
+
+- `crates/core`: đọc ảnh, thông số, màu phim, xuất file. Không biết gì về giao diện.
+- `crates/service`: mọi lệnh giao diện gọi (`contracts/commands.md`), và gọi `claude` (`ai.rs`). `src-tauri` và `dev-server` chỉ chuyển tiếp lệnh.
+- `src`: React. `App.tsx` giữ trạng thái; `api.ts` gọi Tauri trong app, gọi `dev-server` khi chạy test.
+- E2e dùng `e2e/fake-claude/claude`; test không bao giờ gọi AI thật. Chỉ một yêu cầu AI chạy mỗi lúc trên một server, nên test AI phải chạy lần lượt.
+- `samples/` không lên git. Ngoài `m3.*` và `bang-mau*`, đó là ảnh riêng của người dùng: không sửa, xoá hay gửi đi đâu.
+- Bản xem trước phải khớp ảnh xuất: áp màu ở cỡ đầy đủ rồi mới thu nhỏ. Chỉ bản nháp khi đang kéo thanh được làm ngược lại.
+- Không bao giờ ghi đè ảnh, hay bản chỉnh của phiên bản app mới hơn.
+
+<!-- sdd-tdd:start -->
+## Workflow: spec first, test first
+
+New features and changes to what the user sees go through Spec Kit, with TDD inside it (`docs/sdd-tdd.md`):
+`/speckit-specify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement` →
+`/speckit-converge`. Wait for the user's review after the spec, the plan and the tasks.
+`.specify/memory/constitution.md` holds the principles.
+
+```sh
+scripts/tdd suites                        # the test suites of this project (.specify/tdd.json)
+scripts/tdd red   T004 [@suite] <test>    # the new test must fail (recorded in specs/<feature>/tdd.md)
+scripts/tdd green T004 [@suite] <test>    # the same test must pass
+scripts/tdd gate                          # red and green for every test task, linters, every suite
+scripts/tdd gate --no-feature             # the same without a feature: bug fixes, refactoring, CI
+scripts/tdd mutate [--since main] [@suite]  # breaks the changed lines one by one: does a test notice?
+```
+
+A feature needs unit, integration and e2e tests, unless `plan.md` gives a reason (`scripts/tdd check` enforces this).
+
+A bug fix needs no spec: write a test that reproduces the bug, record it with `scripts/tdd red BUG-12 [@suite] <test>`, fix the
+bug, then record `green` with the same id and arguments. The id is the ticket's, or a short name such as `BUG-empty-cart`. Docs,
+packaging and pure styling are done directly.
+
+The `speckit-*` skills, `scripts/tdd` and `.specify/` (except `memory/`, `project/` and `tdd.json`) are installed by `sdd-tdd`. Do
+not edit them by hand: rules of this project for a step or template go into `.specify/project/`, then run `sdd-tdd init` again.
+<!-- sdd-tdd:end -->

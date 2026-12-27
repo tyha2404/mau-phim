@@ -1,0 +1,11 @@
+node_modules/
+target/
+dist/
+samples/
+.DS_Store
+test-results/
+playwright-report/
+.impeccable/mocks/
+.impeccable/review/
+src-tauri/gen/
+e2e/fake-claude/calls.jsonl
