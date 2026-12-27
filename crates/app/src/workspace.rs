@@ -1117,7 +1117,7 @@ impl Workspace {
     pub fn picture_id(&self) -> Option<gpui_kit::ImageId> {
         self.picture().map(|image| image.id)
     }
-    pub fn problem(&self) -> Option<SharedString> {
+    pub fn problem(&self) -> Option<gpui_kit::SharedString> {
         self.trouble().map(|problem| problem.title)
     }
     pub fn current_name(&self) -> Option<String> {
