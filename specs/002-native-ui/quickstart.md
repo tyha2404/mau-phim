@@ -32,6 +32,11 @@ Bộ nhớ với một ảnh 24 MP: khoảng 0,83 GB, 1,03 GB khi phóng. Trư�
 
 Đo lại: `cargo test --release -p mau-phim-service --test speed -- --ignored --nocapture`
 
+## Thử phá code
+
+`@rust` mặc định bỏ qua test giao diện, nên phải chạy với mọi test: `scripts/tdd mutate --since main @rust --workspace`.
+2026-12-27: test nhận ra 16 trên 23 chỗ bị phá. Đã thêm test cho 4 chỗ. Ba chỗ để nguyên: hai nét vẽ trong `wax.rs`, và việc dùng bản nháp khi kéo thanh (chỉ đổi độ mượt).
+
 ## Đối chiếu test cũ
 
 Không xoá file nào ở cột trái trước khi mọi test trong đó có test mới đã đạt.

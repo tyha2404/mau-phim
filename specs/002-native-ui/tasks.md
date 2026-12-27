@@ -151,7 +151,7 @@ description: "Test-driven task list for a feature"
 - [X] T081 Đo trên app đóng gói: kéo thanh 100 lần, phóng to, mở app, mở RAW, xuất; sửa chỗ không đạt SC-002, SC-003, SC-004, SC-006; ghi số vào specs/002-native-ui/quickstart.md
 - [X] T082 Rà soát hình thức bằng `impeccable-finish-reviewer` trên ảnh chụp app thật và sửa lỗi; cập nhật DESIGN.md, .impeccable/design.json, PRODUCT.md
 - [X] T083 Cập nhật README.md và phần dự án trong CLAUDE.md
-- [ ] T084 Chạy `scripts/tdd gate` và `scripts/tdd mutate` trên phần logic; sửa những gì chúng báo
+- [X] T084 Chạy `scripts/tdd gate` và `scripts/tdd mutate` trên phần logic; sửa những gì chúng báo
 - [ ] T085 Đóng gói bản cuối; người dùng thử các mục tay trong quickstart.md: EC2 bộ gõ thật, US3/AC5, EC7, SC-005
 
 ---
