@@ -119,3 +119,64 @@ fn names_are_not_covered(cx: &mut TestAppContext) {
         }
     }
 }
+
+#[gpui_kit::test]
+fn shortcuts_open_before_any_folder(cx: &mut TestAppContext) {
+    let bench = Setup::new().open_with(cx, Settings::default());
+    bench.press(cx, "cmd-/");
+    assert!(bench.find(cx, "shortcuts").is_some(), "bảng phím tắt phải hiện");
+    bench.press(cx, "escape");
+    assert!(bench.find(cx, "shortcuts").is_none());
+    bench.press(cx, "cmd-o");
+    let photos = bench.photos();
+    cx.simulate_path_prompt_response(move |_| Some(vec![photos]));
+    bench.wait(cx, "thư mục đã chọn", |view| view.problem() == Some("Chưa có ảnh nào".into()));
+}
+
+#[gpui_kit::test]
+fn tab_stays_inside_a_dialog(cx: &mut TestAppContext) {
+    let bench = Setup::new().photo("IMG_1.jpg", 1).open(cx);
+    bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
+    for (open, dialog) in [("cmd-/", "shortcuts"), ("cmd-enter", "consent")] {
+        bench.press(cx, open);
+        for _ in 0..7 {
+            bench.press(cx, "tab");
+        }
+        // Tiêu điểm còn ở một nút của hộp thoại, nên Enter trả lời hộp thoại.
+        bench.press(cx, "enter");
+        assert!(bench.find(cx, dialog).is_none(), "{dialog}: Tab đã ra khỏi hộp thoại");
+    }
+}
+
+#[gpui_kit::test]
+fn long_errors_have_room(cx: &mut TestAppContext) {
+    let mut setup = Setup::new().window(960., 640.).photo("IMG_0.jpg", 1);
+    for n in 1..=3 {
+        setup = setup.file(&format!("IMG_hỏng_tên_khá_dài_{n}.jpg"), "không phải ảnh");
+    }
+    let bench = setup.open(cx);
+    bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
+    bench.press(cx, "cmd-a");
+    bench.press(cx, "cmd-e");
+    let out = bench.folder("xuất");
+    cx.simulate_path_prompt_response(move |_| Some(vec![out]));
+    bench.wait(cx, "lỗi xuất", |view| view.notice("export").is_some_and(|n| n.kind == Kind::Error));
+    let card = bench.find(cx, "notice-export").unwrap().bounds();
+    let text = bench.find(cx, "text-export").expect("chữ của thông báo").bounds();
+    let close = bench.find(cx, "close-export").unwrap().bounds();
+    assert!(text.bottom() <= close.top(), "các lệnh lấy mất chỗ của câu lỗi");
+    assert!(f32::from(text.size.width) > 0.8 * f32::from(card.size.width));
+}
+
+#[gpui_kit::test]
+fn beginners_see_there_is_more(cx: &mut TestAppContext) {
+    let settings = |folder| Settings { folder: Some(folder), ai_consent: true };
+    let setup = Setup::new().photo("IMG_1.jpg", 1);
+    let folder = setup.photos();
+    let bench = setup.open_with(cx, settings(folder));
+    bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
+    bench.click(cx, "ask-ai");
+    bench.wait(cx, "AI chỉnh xong", |view| !view.is_asking() && view.reason().is_some());
+    let (panel, more) = (bench.find(cx, "panel").unwrap().bounds(), bench.find(cx, "advanced").unwrap().bounds());
+    assert!(more.bottom() <= panel.bottom(), "\"Nâng cao\" {more:?} nằm ngoài bảng {panel:?}");
+}

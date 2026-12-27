@@ -1,9 +1,11 @@
 //! Màu và cỡ chữ của DESIGN.md.
 
+use std::sync::Arc;
+
 use gpui_kit::{
-    App, Hsla, Rgba,
+    App, BoxShadow, FontFeatures, FontWeight, Hsla, Rgba, Styled,
     component::{Theme, ThemeMode},
-    px, rgb,
+    point, px, rgb,
 };
 
 pub const FONT: &str = "Archivo";
@@ -28,6 +30,40 @@ pub const ALARM: u32 = 0xff9a8a;
 pub fn colour(hex: u32) -> Rgba {
     rgb(hex)
 }
+
+/// Vòng tiêu điểm khi đi bằng bàn phím: vòng trắng, cách ra bằng một vòng màu nền `ground`.
+pub fn ring<S: Styled>(style: S, ground: u32) -> S {
+    let layer = |spread: f32, hue: u32| BoxShadow {
+        color: rgb(hue).into(),
+        offset: point(px(0.), px(0.)),
+        blur_radius: px(0.),
+        spread_radius: px(spread),
+        inset: false,
+    };
+    style.shadow(vec![layer(4., INK), layer(2., ground)])
+}
+
+/// Cỡ chữ của DESIGN.md: cỡ và chiều cao dòng luôn đi cùng nhau.
+pub trait Type: Styled + Sized {
+    /// Tên app và tên màu phim; nhỏ lại một bậc ở cửa sổ hẹp.
+    fn headline(self, wide: bool) -> Self {
+        if wide { self.text_size(px(24.)).line_height(px(32.)).font_weight(FontWeight::BOLD) } else { self.title() }
+    }
+    fn title(self) -> Self {
+        self.text_size(px(20.)).line_height(px(28.)).font_weight(FontWeight::BOLD)
+    }
+    fn body_large(self) -> Self {
+        self.text_size(px(16.)).line_height(px(24.))
+    }
+    fn caption(self) -> Self {
+        self.text_size(px(12.)).line_height(px(16.))
+    }
+    /// Số thay đổi liên tục mà không xô chữ bên cạnh.
+    fn steady_digits(self) -> Self {
+        self.font_features(FontFeatures(Arc::new(vec![("tnum".into(), 1)])))
+    }
+}
+impl<S: Styled> Type for S {}
 
 pub fn apply(cx: &mut App) {
     Theme::change(ThemeMode::Dark, None, cx);

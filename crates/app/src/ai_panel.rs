@@ -18,11 +18,13 @@ use mau_phim_core::edits::{Params, Suggestion};
 use mau_phim_service::Failure;
 
 use crate::{
-    commands::{AskAi, tip},
+    commands::{AskAi, CloseDialog, tip},
     controls::{Look, button, link},
     notices::{Act, Ended, Kind, Notice},
     params::{Slider, is_edited},
+    shortcuts::dialog,
     theme::*,
+    wax::pulse,
     workspace::{Workspace, file_name, short, stem, work_apart},
 };
 
@@ -48,8 +50,12 @@ pub struct AiPanel {
 
 impl AiPanel {
     pub fn new(window: &mut Window, cx: &mut Context<Workspace>) -> Self {
-        let wish =
-            cx.new(|cx| TextareaState::new(window, cx).rows(2).submit_on_enter(true).placeholder("Ví dụ: ấm, hoài cổ"));
+        let wish = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .rows(2)
+                .submit_on_enter(true)
+                .placeholder("Ví dụ: ấm, hoài cổ. Để trống thì AI tự chọn.")
+        });
         cx.subscribe_in(&wish, window, |this, _, event: &InputEvent, window, cx| match event {
             InputEvent::PressEnter { shift: false, .. } => {
                 // Bộ gõ đang ghép dấu: Enter này là nhận chữ.
@@ -239,7 +245,7 @@ impl Workspace {
             .pl_3()
             .pr_2()
             .py_1()
-            .child(div().flex_1().min_w_0().font_family("Menlo").text_xs().child(command))
+            .child(div().flex_1().min_w_0().font_family("Menlo").caption().child(command))
             .child(link(
                 "copy-command",
                 if self.ai.copied { "Đã chép" } else { "Sao chép" },
@@ -272,7 +278,7 @@ impl Workspace {
                 .items_center()
                 .gap_2()
                 .min_w_0()
-                .text_xs()
+                .caption()
                 .child(div().min_w_0().truncate().child(format!("Ảnh mẫu: {}", file_name(path))))
                 .child(link(
                     "drop-reference",
@@ -291,6 +297,14 @@ impl Workspace {
             .into_any_element(),
         };
         let reason = self.shown_reason();
+        let ask = div().flex().flex_col().child(button(
+            "ask-ai",
+            label,
+            look,
+            !ready,
+            Some(tip(&AskAi)),
+            cx.listener(|this, _, window, cx| this.ask_ai(window, cx)),
+        ));
         div()
             .flex()
             .flex_col()
@@ -303,18 +317,14 @@ impl Workspace {
                     .w_full()
                     .rounded(px(6.))
                     .bg(colour(WELL))
-                    .child(Textarea::new(&self.ai.wish).aria_label("Bạn muốn ảnh trông thế nào?")),
+                    .child(Textarea::new(&self.ai.wish).bg(colour(WELL)).aria_label("Bạn muốn ảnh trông thế nào?")),
             )
-            .child(div().text_xs().text_color(colour(QUIET)).child("Để trống thì AI tự chọn."))
             .child(reference)
-            .child(button(
-                "ask-ai",
-                label,
-                look,
-                !ready,
-                Some(tip(&AskAi)),
-                cx.listener(|this, _, window, cx| this.ask_ai(window, cx)),
-            ))
+            .child(if self.ai.asking.is_some() {
+                pulse("asking", ask).into_any_element()
+            } else {
+                ask.into_any_element()
+            })
             .children(reason.map(|text| div().child(text)))
             .when(self.can_undo_ai(), |this| {
                 this.child(link("undo-ai", "Hoàn tác đề xuất", cx.listener(|this, _, _, cx| this.undo_one(cx))))
@@ -335,11 +345,8 @@ impl Workspace {
         let card = div()
             .id("consent")
             .test_support()
-            .track_focus(&self.ai.dialog)
-            .key_context("Dialog")
             .role(Role::AlertDialog)
             .aria_label("Gửi ảnh cho AI?")
-            .on_action(cx.listener(|this, _: &crate::commands::CloseDialog, window, cx| this.answer(false, window, cx)))
             .w(px(448.))
             .rounded(px(8.))
             .border_1()
@@ -349,8 +356,8 @@ impl Workspace {
             .flex()
             .flex_col()
             .gap_3()
-            .child(div().text_size(px(20.)).line_height(px(28.)).font_weight(FontWeight::BOLD).child("Gửi ảnh cho AI?"))
-            .child(div().text_size(px(16.)).line_height(px(24.)).child(what))
+            .child(div().title().child("Gửi ảnh cho AI?"))
+            .child(div().body_large().child(what))
             .child(div().text_color(colour(QUIET)).child(
                 "Ngày chụp, máy ảnh và vị trí không được gửi. App chỉ gửi khi bạn nhờ AI chỉnh ảnh, và chỉ hỏi một \
                  lần này.",
@@ -378,7 +385,8 @@ impl Workspace {
                         cx.listener(|this, _, window, cx| this.answer(true, window, cx)),
                     )),
             );
-        Some(crate::shortcuts::veil().child(card))
+        let close = cx.listener(|this, _: &CloseDialog, window, cx| this.answer(false, window, cx));
+        Some(dialog("consent-trap", &self.ai.dialog, card, close))
     }
 }
 

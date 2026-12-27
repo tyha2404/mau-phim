@@ -842,7 +842,7 @@ impl Workspace {
             let size = Some(format!("{} × {}", info.width, info.height));
             let facts: Vec<String> = [info.camera.clone(), info.lens.clone(), size].into_iter().flatten().collect();
             div()
-                .text_xs()
+                .caption()
                 .text_color(colour(QUIET))
                 .child(
                     div()
@@ -921,12 +921,7 @@ impl Workspace {
                     .child(self.render_ai(cx))
                     .child(
                         div()
-                            .child(
-                                div()
-                                    .text_size(px(if wide { 24. } else { 20. }))
-                                    .font_weight(FontWeight::BOLD)
-                                    .child(name),
-                            )
+                            .child(div().headline(wide).child(name))
                             .child(div().mt_1().text_color(colour(QUIET)).child(description)),
                     )
                     .child(self.render_sliders(cx))
@@ -1034,7 +1029,10 @@ impl Render for Workspace {
                 }),
             );
         if self.settings.folder.is_none() {
-            return root.child(self.render_photo(margin, cx));
+            return root
+                .child(self.render_photo(margin, cx))
+                .child(self.render_notices(cx))
+                .children(self.render_shortcuts(cx));
         }
         root.child(self.render_strip(wide, cx))
             .child(

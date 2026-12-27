@@ -38,6 +38,10 @@ impl Setup {
         Self { dir, size: size(px(1440.), px(900.)), claude: true }
     }
 
+    pub fn photos(&self) -> PathBuf {
+        self.dir.path().join("photos")
+    }
+
     pub fn window(mut self, width: f32, height: f32) -> Self {
         self.size = size(px(width), px(height));
         self

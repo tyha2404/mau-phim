@@ -17,32 +17,32 @@ colors:
   alarm: "#ff9a8a"
 typography:
   headline:
-    fontFamily: "Archivo Variable, system-ui, sans-serif"
+    fontFamily: "Archivo, system-ui, sans-serif"
     fontSize: "24px"
     fontWeight: 700
     lineHeight: "32px"
   title:
-    fontFamily: "Archivo Variable, system-ui, sans-serif"
+    fontFamily: "Archivo, system-ui, sans-serif"
     fontSize: "20px"
     fontWeight: 700
     lineHeight: "28px"
   body-large:
-    fontFamily: "Archivo Variable, system-ui, sans-serif"
+    fontFamily: "Archivo, system-ui, sans-serif"
     fontSize: "16px"
     fontWeight: 400
     lineHeight: "24px"
   body:
-    fontFamily: "Archivo Variable, system-ui, sans-serif"
+    fontFamily: "Archivo, system-ui, sans-serif"
     fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.45
   label:
-    fontFamily: "Archivo Variable, system-ui, sans-serif"
+    fontFamily: "Archivo, system-ui, sans-serif"
     fontSize: "14px"
     fontWeight: 600
     lineHeight: 1.45
   caption:
-    fontFamily: "Archivo Variable, system-ui, sans-serif"
+    fontFamily: "Archivo, system-ui, sans-serif"
     fontSize: "12px"
     fontWeight: 400
     lineHeight: "16px"
@@ -136,12 +136,12 @@ Hệ này không phải một bảng xám với một màu nhấn rải khắp n
 Một thang xám không ám màu, một màu vàng có nghĩa, và một màu đỏ nhạt cho lỗi.
 
 ### Primary
-- **Vàng bút sáp** (`wax`, #ffd21f): vòng quanh ảnh đang mở, tên ảnh và màu phim đang chọn, ô đã đánh dấu, nút của việc chính, thanh tiến độ xuất, và mọi dấu AI.
+- **Vàng bút sáp** (`wax`, #ffd21f): vòng quanh ảnh đang mở, tên ảnh và màu phim đang chọn, ô đã đánh dấu, nút của việc chính, và mọi dấu AI.
 - **Vàng sáp nhạt** (`wax-soft`, #ffe173): chỉ là trạng thái rê chuột của nút chính và các lệnh dạng chữ; cũng là lúc nhấn nút AI viền.
 - **Mực trên sáp** (`on-wax`, #161300): chữ và dấu tích nằm trên nền vàng.
 
 ### Neutral
-- **Đen dải phim** (`film`, #0e0e0e): cột ảnh bên trái, nhãn "Ảnh gốc", lớp phủ sau hộp thoại (70%).
+- **Đen dải phim** (`film`, #0e0e0e): cột ảnh bên trái, nhãn "Ảnh gốc" và "100%", thông báo nổi, lớp phủ sau hộp thoại (70%).
 - **Xám hốc** (`well`, #1a1a1a): chỗ lõm xuống: ô chữ, ô lệnh, ô ảnh chưa tải hoặc không đọc được.
 - **Xám bảng** (`panel`, #2a2a2a): bảng thông số bên phải và hộp thoại.
 - **Xám khay** (`tray`, #303030): khay màu phim dưới ảnh.
@@ -161,8 +161,8 @@ Một thang xám không ám màu, một màu vàng có nghĩa, và một màu đ
 
 ## Typography
 
-**Display Font:** Archivo Variable (dự phòng system-ui, sans-serif)
-**Body Font:** Archivo Variable (dự phòng system-ui, sans-serif)
+**Display Font:** Archivo (dự phòng system-ui, sans-serif)
+**Body Font:** Archivo (dự phòng system-ui, sans-serif)
 
 **Character:** Một họ chữ không chân, rõ và hơi rộng, dùng cho mọi vai trò. Thứ bậc đến từ độ đậm và cỡ chữ. Phông chữ đơn cách của máy chỉ dùng cho lệnh để dán vào Terminal.
 
@@ -184,7 +184,7 @@ Cửa sổ là lưới ba cột cao hết màn hình, không cuộn cả trang: 
 - **Từ 1280px:** cột 232px, phần còn lại, 330px. Dải ảnh hai cột, lề ảnh và lề bảng 24px.
 - **Dưới 1280px:** cột 132px, phần còn lại, 264px. Dải ảnh một cột, lề 16px.
 - **Khay màu phim:** 10 ô một hàng từ 1024px, 5 ô hai hàng khi hẹp hơn; rộng tối đa 1024px, khe 8px. Ô ảnh mẫu tỉ lệ 3:2, thành 2:1 dưới 1024px.
-- **Bảng thông số:** phần trên cuộn riêng, các khối cách nhau 20px. Nhóm nút đáy đứng yên nên "Xuất ảnh" luôn thấy được. Thông báo ở đáy cao tối đa 144px rồi tự cuộn.
+- **Bảng thông số:** phần trên cuộn riêng, các khối cách nhau 20px. Nhóm nút đáy đứng yên nên "Xuất ảnh" luôn thấy được. Thông báo nổi ở đáy vùng ảnh, không nằm trong bảng.
 
 Khoảng cách trong một nhóm là 4 đến 12px, giữa các nhóm là 16 đến 24px. Tên file dài được cắt bằng dấu ba chấm hoặc xuống dòng, không đẩy nút ra ngoài.
 
@@ -193,10 +193,11 @@ Khoảng cách trong một nhóm là 4 đến 12px, giữa các nhóm là 16 đ�
 
 ## Elevation & Depth
 
-Hệ này phẳng. Chiều sâu đến từ độ sáng của xám: dải phim tối nhất, bảng và khay ở giữa, mặt bàn quanh ảnh sáng nhất; ô nhập liệu lõm xuống bằng màu tối hơn bảng. Hộp thoại nổi lên nhờ viền 1px và lớp phủ đen dải phim 70%, không có bóng.
+Hệ này phẳng. Chiều sâu đến từ độ sáng của xám: dải phim tối nhất, bảng và khay ở giữa, mặt bàn quanh ảnh sáng nhất; ô nhập liệu lõm xuống bằng màu tối hơn bảng. Hộp thoại nổi lên nhờ viền 1px và lớp phủ đen dải phim 70%, không có bóng. Chỉ thông báo nổi có bóng, vì nó nằm trên ảnh với màu bất kỳ.
 
 ### Shadow Vocabulary
-- **Núm thanh kéo** (`box-shadow: 0 1px 3px rgb(0 0 0 / 0.5)`): bóng duy nhất trong app, tách núm tròn khỏi rãnh.
+- **Núm thanh kéo** (`box-shadow: 0 1px 3px rgb(0 0 0 / 0.5)`): tách núm tròn khỏi rãnh.
+- **Thông báo nổi** (`0 4px 16px rgb(0 0 0 / 0.5)`): tách thông báo khỏi ảnh.
 
 ## Shapes
 
@@ -241,15 +242,24 @@ Dấu riêng của app: cho thấy AI đã làm gì và làm từ đâu.
 
 **The Dấu AI Rule.** Vệt sáp chỉ ở thanh còn đúng giá trị AI đặt. Người dùng kéo thanh đi chỗ khác thì dấu AI trên thanh đó biến mất.
 
+### Ảnh lớn
+- **Vừa khung:** có lề mặt bàn quanh ảnh. Bấm đúp hoặc `Z` để phóng.
+- **100%:** một điểm ảnh trên một điểm vật lý của màn hình. Ảnh lấp hết vùng giữa, có nhãn "100%"; con trỏ hình bàn tay, kéo hoặc cuộn để đi và dừng ở mép ảnh.
+
+### Phím tắt
+Phím hiện ở ba chỗ, đều lấy từ một bảng trong `commands.rs`: thanh menu, lời nhắc khi rê chuột, và bảng phím tắt (⌘/). Trong bảng, mỗi phím nằm trong ô xám hốc bo 4px.
+
 ### Inputs / Fields
 - **Ô "Bạn muốn ảnh trông thế nào?":** nền xám hốc, viền xám đường kẻ 1px, bo 6px, hai dòng. Rê chuột thì viền sáng lên; focus dùng viền trắng chung. Chữ gợi ý dùng xám chữ phụ.
 - **Ô lệnh:** nền xám hốc, phông đơn cách 12px, nút "Sao chép" đổi thành "Đã chép".
 
 ### Thông báo và hộp thoại
 - **Thông báo thay cho ảnh:** tiêu đề, một câu, rồi nút để làm tiếp; canh trái trong khối rộng tối đa 448px giữa mặt bàn. Dùng cho lần đầu mở, thư mục trống và lỗi.
-- **Câu báo ở đáy bảng:** thành công chữ trắng mực, lỗi chữ đỏ nhạt, ngay trên các nút liên quan.
-- **Đang chờ:** chữ mờ tỏ nhẹ (1,4 giây một nhịp) với câu nói rõ đang làm gì. Xuất ảnh có thanh vàng cao 6px, số ảnh và nút "Dừng".
-- **Hộp thoại:** chỉ dùng để hỏi trước khi gửi ảnh cho AI lần đầu. Nền xám bảng, viền 1px, bo 8px, nút chính ở bên phải.
+- **Thông báo nổi:** nền đen dải phim, viền 1px, bo 8px, rộng tối đa 560px, ở giữa đáy vùng ảnh. Mỗi loại có hình riêng: dấu tích, mũi tên xuống, tam giác. Lỗi thêm viền và chữ đỏ nhạt. Lệnh dạng chữ nằm bên phải, như "Hiện trong Finder" hay "Thử lại".
+  - Việc xong tự tắt sau 5 giây, trừ khi con trỏ đang ở trên. Lỗi ở lại tới khi được đóng hoặc xử lý xong.
+  - Việc đang chạy có số ảnh, thanh trắng mực cao 4px và lệnh "Dừng". Không dùng vàng, vì nó không phải lựa chọn hay dấu AI.
+- **Đang chờ:** chữ mờ tỏ nhẹ (1,4 giây một nhịp) với câu nói rõ đang làm gì.
+- **Hộp thoại:** chỉ có hai: hỏi trước khi gửi ảnh cho AI lần đầu, và bảng phím tắt. Nền xám bảng, viền 1px, bo 8px, nút chính ở bên phải.
 
 ## Do's and Don'ts
 
@@ -261,7 +271,7 @@ Dấu riêng của app: cho thấy AI đã làm gì và làm từ đâu.
 - **Do** viết đúng một câu giúp dưới mỗi thanh kéo.
 - **Do** kèm chữ hoặc hình với màu: ô chọn có dấu tích, lỗi có câu giải thích, thanh AI có vệt và lời.
 - **Do** kiểm tra ở cửa sổ 960×640 với tên file dài.
-- **Do** lấy màu từ `@theme` trong `src/styles.css` và dùng lại `Button`, `Notice`, `WaxCircle` trong `src/ui.tsx`.
+- **Do** lấy màu từ `crates/app/src/theme.rs`, và dùng lại nút trong `controls.rs`, nét sáp trong `wax.rs`, thông báo qua `tell` trong `notice_layer.rs`.
 
 ### Don't:
 - **Don't** đặt nền ám màu hay chuyển màu quanh ảnh.

@@ -1,9 +1,9 @@
 //! Các thanh kéo: ba thanh cơ bản, còn lại nằm trong "Nâng cao".
 
 use gpui_kit::{
-    App, Bounds, Context, CursorStyle, FontWeight, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent, PathBuilder,
-    Pixels, Role, SharedString, Window, base::A11yDisabledExt as _, base::TestSupportExt as _, canvas, div, fill,
-    point, prelude::*, px, size,
+    App, Bounds, Context, CursorStyle, FontWeight, HighlightStyle, IntoElement, MouseButton, MouseMoveEvent,
+    MouseUpEvent, PathBuilder, Pixels, Role, SharedString, StyledText, Window, base::A11yDisabledExt as _,
+    base::TestSupportExt as _, canvas, div, fill, point, prelude::*, px, size,
 };
 
 use crate::{
@@ -56,16 +56,17 @@ impl Workspace {
             .gap_2()
             .min_h(px(40.))
             .font_weight(FontWeight::SEMIBOLD)
-            .hover(|s| s.text_color(colour(WAX_SOFT)))
-            .focus_visible(|s| s.text_color(colour(WAX_SOFT)))
+            .hover(|s| s.text_color(colour(QUIET)))
+            .rounded(px(4.))
+            .focus_visible(|s| ring(s, PANEL))
             .child(arrow(open))
             .child(div().flex_1().child("Nâng cao"))
-            .children(note.map(|(text, hue)| div().text_xs().text_color(colour(hue)).child(text)))
+            .children(note.map(|(text, hue)| div().caption().text_color(colour(hue)).child(text)))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.advanced = !this.advanced;
                 cx.notify();
             }));
-        div().flex().flex_col().gap_5().children(basic).child(toggle).children(advanced)
+        div().flex().flex_col().gap_4().children(basic).child(toggle).children(advanced)
     }
 
     fn render_slider(
@@ -110,6 +111,11 @@ impl Workspace {
             .size_full();
         let spots = self.spots.clone();
         let written: SharedString = slider.written(value).into();
+        // Dấu AI nối ngay sau câu giúp, để bảng không dài thêm một dòng cho mỗi thanh.
+        let mark = was.map(|was| format!(" AI đã kéo từ {}.", slider.written(was))).unwrap_or_default();
+        let start = slider.help().len();
+        let help = StyledText::new(format!("{}{mark}", slider.help()))
+            .with_highlights([(start..start + mark.len(), HighlightStyle::color(colour(WAX).into()))]);
         div()
             .child(
                 div()
@@ -117,7 +123,7 @@ impl Workspace {
                     .justify_between()
                     .font_weight(FontWeight::SEMIBOLD)
                     .child(slider.name())
-                    .child(written.clone()),
+                    .child(div().steady_digits().child(written.clone())),
             )
             .child(
                 div()
@@ -140,7 +146,7 @@ impl Workspace {
                         this.focusable()
                             .tab_index(0)
                             .cursor(CursorStyle::PointingHand)
-                            .focus_visible(|s| s.bg(colour(RAISED)))
+                            .focus_visible(|s| ring(s, PANEL))
                             .on_action(cx.listener(move |this, _: &crate::commands::SliderDown, _, cx| {
                                 this.nudge(slider, -1., cx)
                             }))
@@ -169,9 +175,7 @@ impl Workspace {
                     .child(track)
                     .a11y_disabled(disabled),
             )
-            .child(div().text_xs().text_color(colour(QUIET)).child(slider.help()).children(
-                was.map(|was| div().text_color(colour(WAX)).child(format!("AI đã kéo từ {}.", slider.written(was)))),
-            ))
+            .child(div().caption().text_color(colour(QUIET)).child(help))
     }
 }
 

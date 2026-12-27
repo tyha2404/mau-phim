@@ -8,6 +8,7 @@ use image::{Frame, RgbImage, RgbaImage};
 use crate::{
     controls::{Look, button},
     theme::*,
+    wax::pulse,
     workspace::Workspace,
 };
 
@@ -75,12 +76,13 @@ impl Workspace {
             return area.child(render_problem(problem, cx));
         }
         let Some(picture) = self.picture() else {
-            return area.child(div().text_size(px(16.)).text_color(colour(QUIET)).child("Đang đọc ảnh…"));
+            return area.child(pulse("reading", div().body_large().text_color(colour(QUIET)).child("Đang đọc ảnh…")));
         };
         area.child(self.render_picture(picture, cx)).when(self.comparing || self.is_zoomed(), |this| {
             let label = match (self.comparing, self.is_zoomed()) {
                 (true, true) => "Ảnh gốc, 100%",
                 (true, false) => "Ảnh gốc",
+                _ if self.zoom.full.is_none() => "100%, đang làm nét…",
                 _ => "100%",
             };
             this.child(
@@ -90,7 +92,7 @@ impl Workspace {
                         .bg(colour(FILM))
                         .px_3()
                         .py_1()
-                        .text_xs()
+                        .caption()
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(label),
                 ),
@@ -119,7 +121,7 @@ fn render_problem(problem: Problem, cx: &mut Context<Workspace>) -> impl IntoEle
         .flex()
         .flex_col()
         .gap_3()
-        .child(div().text_size(px(24.)).line_height(px(32.)).font_weight(FontWeight::BOLD).child(problem.title))
-        .child(div().text_size(px(16.)).line_height(px(24.)).text_color(colour(QUIET)).child(problem.body))
+        .child(div().headline(true).child(problem.title))
+        .child(div().body_large().text_color(colour(QUIET)).child(problem.body))
         .child(div().mt_3().flex().flex_wrap().gap_3().children(buttons))
 }

@@ -6,11 +6,11 @@
 
 web
 
-App desktop cho macOS, giao diện web chạy trong cửa sổ Tauri.
+App desktop cho macOS, giao diện native bằng GPUI. Impeccable không có giá trị cho desktop native; `web` là gần nhất vì dùng chuột, bàn phím và cửa sổ rộng.
 
 ## Stack
 
-Tauri 2, Rust, React 19, Tailwind CSS 4 (người dùng đã duyệt trong plan.md; Tailwind là quy định chung của họ).
+Rust và GPUI (`gpui-kit`), như Rowlens. Không có phần web nào.
 
 ## Users
 
@@ -34,6 +34,7 @@ Máy Mac cá nhân, thường ngồi lâu với một ảnh. Ảnh vào từ th�
 - AI chỉ chạy khi bấm nút, dùng tài khoản Claude trên máy; gửi bản thu nhỏ đã bỏ thông tin chụp
 - Không bao giờ sửa file gốc
 - Cửa sổ nhỏ nhất 960×640
+- Làm trọn một ảnh bằng bàn phím; phóng to 100% để soi nét và hạt phim
 - Chưa có: cắt xoay, sửa méo ống kính, khử nhiễu AI, chỉnh từng vùng
 - Từ dùng trong app: màu phim, cường độ, hạt phim, ảnh gốc, đặt lại, xuất ảnh
 
@@ -44,7 +45,7 @@ Máy Mac cá nhân, thường ngồi lâu với một ảnh. Ảnh vào từ th�
 
 ## Evidence on Hand
 
-- `samples/m3.CR2`: ảnh thật từ EOS M3, CC0. Chưa có ảnh của người dùng, logo hay lời nhận xét nào.
+- `samples/m3.CR2`: ảnh thật từ EOS M3, CC0. Các ảnh khác trong `samples/` là ảnh riêng của người dùng, không dùng làm hình minh hoạ.
 
 ## Product Principles
 

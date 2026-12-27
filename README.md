@@ -13,10 +13,18 @@ App không bao giờ sửa ảnh gốc. Bản chỉnh nằm trong thư mục ẩ
 
 | Phím | Việc |
 |---|---|
-| ← → | Đổi ảnh |
+| ← → ↑ ↓ | Đổi ảnh |
+| 1…9, 0 | Chọn màu phim, bỏ màu phim |
+| [ ] và ; ' | Tối/sáng, lạnh/ấm |
+| Z hoặc bấm đúp vào ảnh | Phóng to 100%, rồi kéo để xem chỗ khác |
 | giữ `\` | Xem ảnh gốc |
-| ⌘Z, ⇧⌘Z | Hoàn tác, làm lại |
-| ⌘-bấm, ⇧-bấm | Chọn nhiều ảnh |
+| ⌘Z, ⇧⌘Z, ⌘⌫ | Hoàn tác, làm lại, đặt lại ảnh |
+| ⌘C, ⌘V | Chép kiểu chỉnh sang ảnh khác |
+| dấu cách, ⌘-bấm, ⇧-bấm, ⌘A, Esc | Chọn nhiều ảnh, thôi chọn |
+| ⌘↩ | AI chỉnh ảnh |
+| ⌘E | Xuất ảnh |
+| ⌘O | Mở thư mục ảnh |
+| ⌘/ | Bảng phím tắt đầy đủ |
 
 ## AI
 

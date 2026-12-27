@@ -1,7 +1,11 @@
 //! Bảng phím tắt, đọc thẳng từ bảng lệnh.
 
 use gpui_kit::{
-    Context, FontWeight, IntoElement, Role, SharedString, Window, base::TestSupportExt as _, div, prelude::*, px,
+    AnyElement, App, Context, FocusHandle, FontWeight, IntoElement, Role, SharedString, Window,
+    base::{FocusTrapElement as _, TestSupportExt as _},
+    div,
+    prelude::*,
+    px,
 };
 
 use crate::{
@@ -66,11 +70,8 @@ impl Workspace {
         let card = div()
             .id("shortcuts")
             .test_support()
-            .track_focus(&self.list_focus)
-            .key_context("Dialog")
             .role(Role::Dialog)
             .aria_label("Phím tắt")
-            .on_action(cx.listener(|this, _: &CloseDialog, window, cx| this.close_shortcuts(window, cx)))
             .w(px(800.))
             .rounded(px(8.))
             .border_1()
@@ -80,31 +81,38 @@ impl Workspace {
             .flex()
             .flex_col()
             .gap_4()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .child(
-                        div().text_size(px(20.)).line_height(px(28.)).font_weight(FontWeight::BOLD).child("Phím tắt"),
-                    )
-                    .child(button(
-                        "close-shortcuts",
-                        "Đóng",
-                        Look::Plain,
-                        false,
-                        Some("Đóng Esc".into()),
-                        cx.listener(|this, _, window, cx| this.close_shortcuts(window, cx)),
-                    )),
-            )
+            .child(div().flex().items_center().justify_between().child(div().title().child("Phím tắt")).child(button(
+                "close-shortcuts",
+                "Đóng",
+                Look::Plain,
+                false,
+                Some("Đóng Esc".into()),
+                cx.listener(|this, _, window, cx| this.close_shortcuts(window, cx)),
+            )))
             .child(
                 div().flex().gap_8().child(column([Group::Photos, Group::App])).child(column([Group::Edit, Group::Ai])),
             );
-        Some(veil().child(card))
+        let close = cx.listener(|this, _: &CloseDialog, window, cx| this.close_shortcuts(window, cx));
+        Some(dialog("shortcuts-trap", &self.list_focus, card, close))
     }
 }
 
-/// Lớp mờ phía sau một hộp thoại; chặn chuột tới phần bên dưới.
-pub fn veil() -> gpui_kit::Div {
-    div().absolute().inset_0().occlude().flex().items_center().justify_center().bg(gpui_kit::rgba(0x0e0e0eb3))
+/// Đặt `card` lên trên cửa sổ: lớp mờ chặn chuột tới phần bên dưới, và Tab chỉ đi trong hộp thoại.
+pub fn dialog(
+    id: &'static str,
+    focus: &FocusHandle,
+    card: impl IntoElement,
+    close: impl Fn(&CloseDialog, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    let trap = div().key_context("Dialog").on_action(close).child(card.into_any_element()).focus_trap(id, focus);
+    div()
+        .absolute()
+        .inset_0()
+        .occlude()
+        .flex()
+        .items_center()
+        .justify_center()
+        .bg(gpui_kit::rgba(0x0e0e0eb3))
+        .child(trap)
+        .into_any_element()
 }

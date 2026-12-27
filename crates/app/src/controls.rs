@@ -50,7 +50,7 @@ pub fn button(
         .min_h(px(40.))
         .px_4()
         .rounded(px(6.))
-        .border_1()
+        .map(|this| if look == Look::Ai { this.border_2() } else { this.border_1() })
         .border_color(colour(border))
         .bg(colour(back))
         .text_color(colour(text))
@@ -60,7 +60,7 @@ pub fn button(
         .when(!disabled, |this| {
             this.focusable()
                 .tab_index(0)
-                .focus_visible(|s| s.border_color(colour(INK)))
+                .focus_visible(|s| ring(s, PANEL))
                 .hover(|s| match look {
                     Look::Main => s.bg(colour(WAX_SOFT)),
                     Look::Ai => s.bg(colour(WAX)).text_color(colour(ON_WAX)),
@@ -71,7 +71,7 @@ pub fn button(
         .a11y_disabled(disabled)
 }
 
-/// Việc phụ: chữ gạch chân, không khung.
+/// Việc phụ: chữ gạch chân, không khung. Nằm trên nhiều nền khác nhau, nên tiêu điểm là đảo màu chữ và nền.
 pub fn link(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
@@ -90,11 +90,12 @@ pub fn link(
         .flex()
         .items_center()
         .min_w_0()
-        .text_xs()
+        .caption()
+        .rounded(px(4.))
         .text_color(colour(QUIET))
         .underline()
         .hover(|s| s.text_color(colour(INK)))
-        .focus_visible(|s| s.text_color(colour(WAX_SOFT)))
+        .focus_visible(|s| s.bg(colour(INK)).text_color(colour(FILM)))
         .child(div().min_w_0().truncate().child(label))
         .on_click(on_click)
 }

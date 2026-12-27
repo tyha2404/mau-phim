@@ -114,6 +114,19 @@ impl Workspace {
             spread_radius: px(0.),
             inset: false,
         };
+        let words = div()
+            .id(SharedString::from(format!("text-{key}")))
+            .test_support()
+            .flex_1()
+            .min_w_0()
+            .line_clamp(if bad { 5 } else { 3 })
+            .font_weight(FontWeight::SEMIBOLD)
+            .steady_digits()
+            .text_color(colour(if bad { ALARM } else { INK }))
+            .child(text.clone());
+        let links = div().flex_shrink_0().flex().justify_end().gap_4().children(acts).children(close);
+        // Câu lỗi dài và phần nói cách làm nằm ở cuối, nên các lệnh không được lấy chỗ của nó.
+        let (beside, below) = if bad { (None, Some(links)) } else { (Some(links), None) };
         let hovered = key.clone();
         div()
             .id(SharedString::from(format!("notice-{key}")))
@@ -132,23 +145,8 @@ impl Workspace {
             .flex()
             .flex_col()
             .gap_1()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_3()
-                    .child(icon(kind))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .line_clamp(3)
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(colour(if bad { ALARM } else { INK }))
-                            .child(text),
-                    )
-                    .child(div().flex_shrink_0().flex().gap_4().children(acts).children(close)),
-            )
+            .child(div().flex().items_center().gap_3().child(icon(kind)).child(words).children(beside))
+            .children(below)
             .children(command.map(|command| self.render_command(command, cx)))
             .children(progress.map(|done| {
                 div()

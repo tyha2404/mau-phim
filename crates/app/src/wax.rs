@@ -89,3 +89,10 @@ pub fn wax_stroke(from: Pixels, to: Pixels, middle: Pixels, window: &mut Window)
         window.paint_path(path, colour(WAX));
     }
 }
+
+/// Nhịp mờ tỏ nhẹ cho chỗ đang chờ. Máy bật Giảm chuyển động thì đứng yên.
+pub fn pulse(id: impl Into<ElementId>, waiting: gpui_kit::Div) -> impl IntoElement {
+    waiting.with_animation(id, Animation::new(Duration::from_millis(1400)).repeat(), |waiting, at| {
+        waiting.opacity(1. - 0.45 * (at * std::f32::consts::PI).sin())
+    })
+}

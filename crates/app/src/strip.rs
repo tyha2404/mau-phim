@@ -12,7 +12,7 @@ use crate::{
     controls::link,
     photo_view::to_render,
     theme::*,
-    wax::wax_circle,
+    wax::{pulse, wax_circle},
     workspace::{Workspace, drop_later, file_name, stem, work},
 };
 
@@ -49,13 +49,7 @@ impl Workspace {
                     .px_4()
                     .pt_4()
                     .pb_2()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::BOLD)
-                            .text_size(px(if wide { 24. } else { 20. }))
-                            .whitespace_nowrap()
-                            .child("Màu Phim"),
-                    )
+                    .child(div().headline(wide).whitespace_nowrap().child("Màu Phim"))
                     .child(link("folder", shown, cx.listener(|this, _, _, cx| this.choose_folder(cx)))),
             )
             .when(self.photos.as_ref().is_some_and(|photos| photos.len() > 1), |this| {
@@ -70,7 +64,7 @@ impl Workspace {
                 uniform_list("strip", count, rows).track_scroll(&self.strip).flex_1().min_h_0()
             }))
             .when(self.photos.is_none() && self.folder_error.is_none(), |this| {
-                this.child(div().px_4().text_xs().text_color(colour(QUIET)).child("Đang tìm ảnh…"))
+                this.child(div().px_4().caption().text_color(colour(QUIET)).child("Đang tìm ảnh…"))
             })
             .child(div().mt_auto().flex_shrink_0().px_4().py_2().child(link(
                 "show-shortcuts",
@@ -113,12 +107,13 @@ impl Workspace {
                 .justify_center()
                 .bg(colour(WELL))
                 .p_2()
-                .text_xs()
+                .caption()
                 .text_center()
                 .text_color(colour(QUIET))
                 .child("Không đọc được")
                 .into_any_element(),
-            _ => div().size_full().bg(colour(WELL)).into_any_element(),
+            _ => pulse(SharedString::from(format!("loading-{name}")), div().size_full().bg(colour(WELL)))
+                .into_any_element(),
         };
         let side = px(widths(self.is_wide()).1);
         let circle = open.then(|| wax_circle(SharedString::from(format!("wax-{name}"))));
@@ -137,7 +132,7 @@ impl Workspace {
                     .test_support()
                     .mt_2()
                     .truncate()
-                    .text_xs()
+                    .caption()
                     .text_color(colour(if open { WAX } else { QUIET }))
                     .when(open, |this| this.font_weight(FontWeight::SEMIBOLD))
                     .child(name),

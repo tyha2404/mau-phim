@@ -71,14 +71,14 @@ impl Workspace {
                             .test_support()
                             .mt_1()
                             .h(px(32.))
-                            .text_xs()
-                            .line_height(px(15.))
+                            .caption()
                             .text_center()
                             .text_color(colour(if chosen { WAX } else { QUIET }))
                             .when(chosen, |this| this.font_weight(FontWeight::SEMIBOLD))
                             .child(name),
                     )
-                    .focus_visible(|s| s.bg(colour(RAISED)))
+                    .rounded(px(4.))
+                    .focus_visible(|s| ring(s, TRAY))
                     .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
                     .on_click(cx.listener(move |this, event: &gpui_kit::ClickEvent, window, cx| {
                         // Bấm chuột xong thì phím cách lại là chọn ảnh.
