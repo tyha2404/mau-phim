@@ -116,6 +116,8 @@ pub enum Detail {
 pub struct Applied {
     pub path: PathBuf,
     pub before: Option<Params>,
+    /// Đề xuất AI đã lưu cùng ảnh.
+    pub ai: Option<Suggestion>,
     pub error: Option<Failure>,
 }
 
@@ -293,14 +295,16 @@ impl Service {
 
 /// Áp thông số cho một ảnh, giữ đề xuất AI đã lưu. Trả về bản trước đó để hoàn tác được.
 fn apply(path: &Path, params: &Params) -> Applied {
-    let done = |before, error: Option<Error>| Applied { path: path.into(), before, error: error.map(Failure::from) };
+    let done =
+        |before, ai, error: Option<Error>| Applied { path: path.into(), before, ai, error: error.map(Failure::from) };
     let old = match edits::load(path) {
         Ok(old) => old,
-        Err(error) => return done(None, Some(error)),
+        Err(error) => return done(None, None, Some(error)),
     };
     let before = old.as_ref().map(|edit| edit.params.clone()).unwrap_or_default();
     let edit = Edit { version: 1, params: params.clone(), ai: old.and_then(|edit| edit.ai) };
-    done(Some(before), edits::save(path, &edit).err())
+    let error = edits::save(path, &edit).err();
+    done(Some(before), edit.ai, error)
 }
 
 /// Một luồng dừng đột ngột không được làm hỏng mọi lệnh sau đó.

@@ -23,9 +23,7 @@ use mau_phim_service::{Detail, Entry, Failure, Opened, Service};
 
 use crate::{
     ai_panel::AiPanel,
-    commands::{
-        AskAi, Export, NextPhoto, OpenFolder, PhotoAbove, PhotoBelow, PickFilm, PreviousPhoto, Quit, Redo, Reset, Undo,
-    },
+    commands::*,
     controls::{Look, button, link},
     export::Exporting,
     films,
@@ -48,6 +46,15 @@ const SAMPLE: u32 = 240;
 const SETTLE: Duration = Duration::from_millis(180);
 /// Ngừng chỉnh chừng này thì ghi bản chỉnh.
 const AUTOSAVE: Duration = Duration::from_millis(300);
+
+/// Một phím bấm đổi chừng này nấc của thanh, để thấy được khác biệt.
+const KEY_LIGHT: f32 = 2.;
+const KEY_WARMTH: f32 = 5.;
+
+/// Các ảnh vừa nhận cùng một kiểu chỉnh.
+pub struct Batch {
+    pub paths: Vec<PathBuf>,
+}
 
 #[derive(Clone)]
 struct Draw {
@@ -109,6 +116,17 @@ pub struct Workspace {
     pub(crate) picked: Option<HashSet<PathBuf>>,
     pub(crate) last_picked: Option<PathBuf>,
     pub(crate) applying: bool,
+    /// Kiểu chỉnh vừa chép, và ảnh của nó.
+    pub(crate) copied: Option<Params>,
+    /// Lần áp kiểu cho nhiều ảnh vừa rồi, để một lần hoàn tác trả lại tất cả.
+    pub(crate) group: Option<Batch>,
+    /// Như trên, sau khi đã hoàn tác.
+    pub(crate) undone: Option<Batch>,
+    /// Hộp chọn thư mục hoặc file đang mở.
+    prompting: bool,
+    /// Bảng phím tắt đang mở.
+    pub(crate) listing: bool,
+    pub(crate) list_focus: FocusHandle,
     pub(crate) notices: Notices,
 }
 
@@ -222,6 +240,12 @@ impl Workspace {
             picked: None,
             last_picked: None,
             applying: false,
+            copied: None,
+            group: None,
+            undone: None,
+            prompting: false,
+            listing: false,
+            list_focus: cx.focus_handle(),
             ai: AiPanel::new(window, cx),
             notices: Notices::default(),
         };
@@ -252,23 +276,30 @@ impl Workspace {
         cx: &mut Context<Self>,
         then: impl FnOnce(&mut Self, PathBuf, &mut Context<Self>) + 'static,
     ) {
+        // Giữ phím thì hộp chọn cũng chỉ mở một lần.
+        if std::mem::replace(&mut self.prompting, true) {
+            return;
+        }
         let options =
             PathPromptOptions { files: !folder, directories: folder, multiple: false, prompt: Some(title.into()) };
         let answer = cx.prompt_for_paths(options);
         cx.spawn(async move |this, cx| {
             let answer = answer.await;
-            this.update(cx, |this, cx| match answer {
-                Ok(Ok(Some(paths))) => {
-                    if let Some(folder) = paths.into_iter().next() {
-                        then(this, folder, cx);
+            this.update(cx, |this, cx| {
+                this.prompting = false;
+                match answer {
+                    Ok(Ok(Some(paths))) => {
+                        if let Some(folder) = paths.into_iter().next() {
+                            then(this, folder, cx);
+                        }
                     }
+                    Ok(Err(error)) => {
+                        eprintln!("mau-phim: folder dialog: {error}");
+                        this.say("folder", Kind::Error, "Không mở được hộp chọn. Thử lại.", cx);
+                    }
+                    // Người dùng bấm Huỷ.
+                    _ => {}
                 }
-                Ok(Err(error)) => {
-                    eprintln!("mau-phim: folder dialog: {error}");
-                    this.say("folder", Kind::Error, "Không mở được hộp chọn. Thử lại.", cx);
-                }
-                // Người dùng bấm Huỷ.
-                _ => {}
             })
             .ok();
         })
@@ -492,7 +523,7 @@ impl Workspace {
     }
 
     /// Một bước mới, trừ khi vẫn đang trong cùng một lần kéo.
-    fn change(&mut self, params: Params, cx: &mut Context<Self>) {
+    pub fn change(&mut self, params: Params, cx: &mut Context<Self>) {
         self.edit(cx, false, |history| {
             let new = params != *history.now();
             if new {
@@ -505,6 +536,8 @@ impl Workspace {
     /// `step` sửa lịch sử của ảnh đang mở và cho biết có gì đổi không.
     fn edit(&mut self, cx: &mut Context<Self>, dragging: bool, step: impl FnOnce(&mut History<Params>) -> bool) {
         if let Some(path) = self.current.clone().filter(|_| self.info.is_some()) {
+            self.group = None;
+            self.undone = None;
             self.edit_photo(&path, cx, dragging, step);
         }
     }
@@ -545,13 +578,38 @@ impl Workspace {
     }
 
     pub fn undo(&mut self, cx: &mut Context<Self>) {
+        match self.group.take() {
+            Some(group) => {
+                self.step_group(&group, History::undo, cx);
+                self.say("apply", Kind::Done, format!("Đã hoàn tác cho {} ảnh.", group.paths.len()), cx);
+                self.undone = Some(group);
+            }
+            None => self.undo_one(cx),
+        }
+    }
+
+    /// Hoàn tác riêng ảnh đang mở.
+    pub fn undo_one(&mut self, cx: &mut Context<Self>) {
         self.moving = None;
         self.edit(cx, false, History::undo);
     }
 
     pub fn redo(&mut self, cx: &mut Context<Self>) {
+        if let Some(group) = self.undone.take() {
+            self.step_group(&group, History::redo, cx);
+            self.say("apply", Kind::Done, format!("Đã áp lại cho {} ảnh.", group.paths.len()), cx);
+            self.group = Some(group);
+            return;
+        }
         self.moving = None;
         self.edit(cx, false, History::redo);
+    }
+
+    fn step_group(&mut self, group: &Batch, step: fn(&mut History<Params>) -> bool, cx: &mut Context<Self>) {
+        self.moving = None;
+        for path in &group.paths {
+            self.edit_photo(path, cx, false, step);
+        }
     }
 
     pub fn reset(&mut self, cx: &mut Context<Self>) {
@@ -749,13 +807,13 @@ impl Workspace {
                 .child(facts.join(" · "))
         });
         let history = self.current.as_ref().and_then(|path| self.edits.get(path));
-        let can_undo = ready && history.is_some_and(History::can_undo);
+        let can_undo = ready && (self.group.is_some() || history.is_some_and(History::can_undo));
         let undo = button(
             "undo",
             "Hoàn tác",
             Look::Plain,
             !can_undo,
-            Some("Hoàn tác ⌘Z".into()),
+            Some(tip(&Undo)),
             cx.listener(|this, _, _, cx| this.undo(cx)),
         );
         let reset = button(
@@ -763,7 +821,7 @@ impl Workspace {
             "Đặt lại",
             Look::Plain,
             !ready || !edited,
-            Some("Đặt lại ảnh ⌘⌫".into()),
+            Some(tip(&Reset)),
             cx.listener(|this, _, _, cx| this.reset(cx)),
         );
         let steps = div().flex().gap_2().child(div().flex_1().child(undo)).child(div().flex_1().child(reset));
@@ -771,7 +829,14 @@ impl Workspace {
             .id("compare")
             .test_support()
             .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.compare(true, cx)))
-            .child(button("compare-button", "Giữ xem ảnh gốc", Look::Plain, !ready || !edited, None, |_, _, _| {}));
+            .child(button(
+                "compare-button",
+                "Giữ xem ảnh gốc",
+                Look::Plain,
+                !ready || !edited,
+                Some("Giữ để xem ảnh gốc \\".into()),
+                |_, _, _| {},
+            ));
         let export = self.render_export(edited || self.picked.is_some(), cx);
         let above = match &self.picked {
             Some(picked) => {
@@ -900,7 +965,8 @@ impl Render for Workspace {
         self.columns = columns(wide);
         let margin = if wide { 24. } else { 16. };
         // Có hộp thoại thì không phím nào của cửa sổ chạy; đang gõ chữ thì phím không có ⌘ là của ô chữ.
-        let context = match (self.ai.is_consenting(), self.ai.is_typing(window, cx)) {
+        let blocked = self.ai.is_consenting() || self.listing;
+        let context = match (blocked, self.ai.is_typing(window, cx)) {
             (true, _) => "Blocked",
             (_, true) => "Workspace",
             _ => "Workspace Photo",
@@ -917,21 +983,36 @@ impl Render for Workspace {
             .line_height(px(20.))
             .text_color(colour(INK))
             .bg(colour(TABLE))
-            .on_action(cx.listener(|this, _: &PreviousPhoto, _, cx| this.step(-1, cx)))
-            .on_action(cx.listener(|this, _: &NextPhoto, _, cx| this.step(1, cx)))
-            .on_action(cx.listener(|this, _: &PhotoAbove, _, cx| this.step(-(this.columns as isize), cx)))
-            .on_action(cx.listener(|this, _: &PhotoBelow, _, cx| this.step(this.columns as isize, cx)))
-            .on_action(cx.listener(|this, _: &OpenFolder, _, cx| this.choose_folder(cx)))
-            .on_action(cx.listener(|this, _: &Export, _, cx| this.export(cx)))
-            .on_action(cx.listener(|this, film: &PickFilm, _, cx| {
-                if let Some((id, _, _)) = films::all().nth(film.0) {
-                    this.pick_film(id, cx);
-                }
-            }))
-            .on_action(cx.listener(|this, _: &AskAi, window, cx| this.ask_ai(window, cx)))
-            .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo(cx)))
-            .on_action(cx.listener(|this, _: &Redo, _, cx| this.redo(cx)))
-            .on_action(cx.listener(|this, _: &Reset, _, cx| this.reset(cx)))
+            // Menu gửi thẳng lệnh, nên có hộp thoại thì phải bỏ hẳn chỗ nhận.
+            .when(!blocked, |this| {
+                this.on_action(cx.listener(|this, _: &PreviousPhoto, _, cx| this.step(-1, cx)))
+                    .on_action(cx.listener(|this, _: &NextPhoto, _, cx| this.step(1, cx)))
+                    .on_action(cx.listener(|this, _: &PhotoAbove, _, cx| this.step(-(this.columns as isize), cx)))
+                    .on_action(cx.listener(|this, _: &PhotoBelow, _, cx| this.step(this.columns as isize, cx)))
+                    .on_action(cx.listener(|this, _: &OpenFolder, _, cx| this.choose_folder(cx)))
+                    .on_action(cx.listener(|this, _: &Export, _, cx| this.export(cx)))
+                    .on_action(cx.listener(|this, film: &PickFilm, _, cx| {
+                        if let Some((id, _, _)) = films::all().nth(film.0) {
+                            this.pick_film(id, cx);
+                        }
+                    }))
+                    .on_action(cx.listener(|this, _: &AskAi, window, cx| this.ask_ai(window, cx)))
+                    .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo(cx)))
+                    .on_action(cx.listener(|this, _: &Redo, _, cx| this.redo(cx)))
+                    .on_action(cx.listener(|this, _: &Reset, _, cx| this.reset(cx)))
+                    .on_action(cx.listener(|this, _: &Darker, _, cx| this.nudge(Slider::Exposure, -KEY_LIGHT, cx)))
+                    .on_action(cx.listener(|this, _: &Brighter, _, cx| this.nudge(Slider::Exposure, KEY_LIGHT, cx)))
+                    .on_action(cx.listener(|this, _: &Cooler, _, cx| this.nudge(Slider::Temperature, -KEY_WARMTH, cx)))
+                    .on_action(cx.listener(|this, _: &Warmer, _, cx| this.nudge(Slider::Temperature, KEY_WARMTH, cx)))
+                    .on_action(cx.listener(|this, _: &CopyLook, _, cx| this.copy_look(cx)))
+                    .on_action(cx.listener(|this, _: &PasteLook, _, cx| this.paste_look(cx)))
+                    .on_action(cx.listener(|this, _: &TogglePick, _, cx| this.toggle_pick(cx)))
+                    .on_action(cx.listener(|this, _: &PickAll, _, cx| this.pick_all(cx)))
+                    .on_action(cx.listener(|this, _: &StopPicking, _, cx| this.stop_picking(cx)))
+                    .on_action(cx.listener(|this, _: &ShowShortcuts, window, cx| this.show_shortcuts(window, cx)))
+            })
+            .on_action(|_: &HideApp, _, cx| cx.hide())
+            .on_action(|_: &Minimize, window, _| window.minimize_window())
             .on_action(cx.listener(|this, _: &Quit, window, cx| {
                 if this.may_close(window, cx) {
                     window.remove_window();
@@ -973,6 +1054,7 @@ impl Render for Workspace {
             )
             .child(self.render_panel(wide, cx))
             .children(self.render_consent(cx))
+            .children(self.render_shortcuts(cx))
     }
 }
 

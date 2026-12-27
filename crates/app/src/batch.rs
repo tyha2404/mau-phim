@@ -3,12 +3,13 @@
 use std::{collections::HashSet, path::PathBuf, time::Duration};
 
 use gpui_kit::{Context, Modifiers};
+use mau_phim_core::edits::Params;
 use mau_phim_service::Applied;
 
 use crate::{
     history::History,
     notices::Kind,
-    workspace::{Workspace, short, work},
+    workspace::{Batch, Workspace, short, work},
 };
 
 /// "Không xuất được IMG_4. Lý do." Nhiều ảnh thì nêu vài tên đầu.
@@ -67,52 +68,121 @@ impl Workspace {
         self.picked_paths().into_iter().filter(|path| self.current.as_ref() != Some(path)).collect()
     }
 
+    pub fn toggle_pick(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = self.current.clone() else { return };
+        let mut picked = self.picked.take().unwrap_or_default();
+        if !picked.remove(&path) {
+            picked.insert(path.clone());
+        }
+        self.last_picked = Some(path);
+        self.picked = Some(picked).filter(|picked| !picked.is_empty());
+        cx.notify();
+    }
+
+    pub fn pick_all(&mut self, cx: &mut Context<Self>) {
+        let all: HashSet<_> = self.photos.iter().flatten().map(|photo| photo.path.clone()).collect();
+        if !all.is_empty() {
+            self.picked = Some(all);
+            cx.notify();
+        }
+    }
+
+    pub fn stop_picking(&mut self, cx: &mut Context<Self>) {
+        self.picked = None;
+        cx.notify();
+    }
+
+    pub fn copy_look(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = self.current.clone().filter(|_| self.is_open()) else { return };
+        self.copied = Some(self.params());
+        let text = format!("Đã chép kiểu chỉnh của {}. Sang ảnh khác rồi bấm ⌘V để dán.", short(&path));
+        self.say("paste", Kind::Done, text, cx);
+    }
+
+    /// Dán vào các ảnh đã chọn, hoặc ảnh đang mở.
+    pub fn paste_look(&mut self, cx: &mut Context<Self>) {
+        let Some(params) = self.copied.clone() else {
+            return self.say("paste", Kind::Done, "Chưa chép kiểu nào. Mở ảnh có màu bạn thích rồi bấm ⌘C.", cx);
+        };
+        self.notices.dismiss("paste");
+        let paths = self.picked_paths();
+        if paths.is_empty() {
+            return self.change(params, cx);
+        }
+        self.apply(paths, params, cx);
+    }
+
     pub fn apply_to_picked(&mut self, cx: &mut Context<Self>) {
-        let others = self.others();
-        if self.applying || self.is_exporting() || others.is_empty() || !self.is_open() {
+        if self.is_open() {
+            self.apply(self.others(), self.params(), cx);
+        }
+    }
+
+    fn apply(&mut self, mut paths: Vec<PathBuf>, params: Params, cx: &mut Context<Self>) {
+        if self.applying || self.is_exporting() || paths.is_empty() {
             return;
         }
         self.applying = true;
         self.notices.dismiss("apply");
+        self.group = None;
+        self.undone = None;
+        let mut done = paths.len();
+        let mut changed = Vec::new();
+        // Ảnh đang mở đổi ngay; các ảnh khác được ghi ở nền.
+        if let Some(open) = self.current.clone().filter(|open| self.is_open() && paths.contains(open)) {
+            paths.retain(|path| *path != open);
+            if self.params() != params {
+                self.change(params.clone(), cx);
+                changed.push(open);
+            }
+        }
         self.save_now(cx);
         cx.notify();
-        let (service, params) = (self.service.clone(), self.params());
+        let service = self.service.clone();
         cx.spawn(async move |this, cx| {
             // Ghi nốt những gì đang chờ, để bản cũ không đè lên bản vừa áp.
             while this.read_with(cx, |this, _| this.saver.is_busy()).unwrap_or(false) {
                 cx.background_executor().timer(Duration::from_millis(20)).await;
             }
             let wanted = params.clone();
-            let results = work(cx, move || Ok(service.apply_edit(&others, &wanted))).await;
+            let results = work(cx, move || Ok(service.apply_edit(&paths, &wanted))).await;
             this.update(cx, |this, cx| {
                 this.applying = false;
-                match results {
-                    Ok(results) => {
-                        let mut failed = Vec::new();
-                        let total = results.len();
-                        for Applied { path, before, error } in results {
-                            let changed = error.as_ref().is_none_or(|error| error.kind == "read_only");
-                            if let Some(before) = before.filter(|_| changed) {
-                                let known = this.edits.entry(path.clone());
-                                known.or_insert_with(|| History::new(before)).change(params.clone(), false);
-                            }
-                            match error {
-                                Some(error) => failed.push((path, error.message)),
-                                None => {
-                                    this.saver.forget(&path);
-                                    this.unsaved.remove(&path);
-                                }
-                            }
+                let results = match results {
+                    Ok(results) => results,
+                    Err(error) => return this.say("apply", Kind::Error, error.message, cx),
+                };
+                let mut failed = Vec::new();
+                for Applied { path, before, ai, error } in results {
+                    // Thư mục khoá ghi: ảnh vẫn đổi trong app, chỉ là chưa lưu được.
+                    let applied = error.as_ref().is_none_or(|error| error.kind == "read_only");
+                    if let Some(before) = before.filter(|_| applied) {
+                        if let Some(ai) = ai {
+                            this.asked.entry(path.clone()).or_insert(ai);
                         }
-                        this.tell_unsaved(cx);
-                        let done = total - failed.len();
-                        let done = (done > 0).then(|| format!("Đã áp cho {done} ảnh."));
-                        let kind = if failed.is_empty() { Kind::Done } else { Kind::Error };
-                        let text: Vec<_> = done.into_iter().chain(list_of("Chưa lưu được", &failed)).collect();
-                        this.say("apply", kind, text.join(" "), cx);
+                        let history = this.edits.entry(path.clone()).or_insert_with(|| History::new(before));
+                        if *history.now() != params {
+                            history.change(params.clone(), false);
+                            changed.push(path.clone());
+                        }
                     }
-                    Err(error) => this.say("apply", Kind::Error, error.message, cx),
+                    match error {
+                        Some(error) => failed.push((path, error.message)),
+                        None => {
+                            this.saver.forget(&path);
+                            this.unsaved.remove(&path);
+                        }
+                    }
                 }
+                // Ảnh đã được chỉnh tiếp trong lúc chờ thì không còn thuộc về nhóm.
+                changed.retain(|path| this.edits.get(path).is_some_and(|history| *history.now() == params));
+                this.group = Some(Batch { paths: changed }).filter(|group| !group.paths.is_empty());
+                this.tell_unsaved(cx);
+                done -= failed.len();
+                let made = (done > 0).then(|| format!("Đã áp cho {done} ảnh."));
+                let kind = if failed.is_empty() { Kind::Done } else { Kind::Error };
+                let text: Vec<_> = made.into_iter().chain(list_of("Chưa lưu được", &failed)).collect();
+                this.say("apply", kind, text.join(" "), cx);
             })
             .ok();
         })

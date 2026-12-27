@@ -72,6 +72,11 @@ impl Workspace {
             .when(self.photos.is_none() && self.folder_error.is_none(), |this| {
                 this.child(div().px_4().text_xs().text_color(colour(QUIET)).child("Đang tìm ảnh…"))
             })
+            .child(div().mt_auto().flex_shrink_0().px_4().py_2().child(link(
+                "show-shortcuts",
+                "Phím tắt ⌘/",
+                cx.listener(|this, _, window, cx| this.show_shortcuts(window, cx)),
+            )))
     }
 
     fn render_row(&mut self, row: usize, columns: usize, cx: &mut Context<Self>) -> AnyElement {

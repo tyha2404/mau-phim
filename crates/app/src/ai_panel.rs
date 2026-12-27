@@ -6,8 +6,8 @@ use std::{
 };
 
 use gpui_kit::{
-    App, ClipboardItem, Context, Entity, FocusHandle, Focusable as _, FontWeight, IntoElement, Role, SharedString,
-    Window,
+    App, ClipboardItem, Context, Entity, EntityInputHandler as _, FocusHandle, Focusable as _, FontWeight, IntoElement,
+    Role, SharedString, Window,
     base::TestSupportExt as _,
     component::input::{InputEvent, Textarea, TextareaState},
     div,
@@ -17,6 +17,7 @@ use gpui_kit::{
 use mau_phim_core::edits::{Params, Suggestion};
 
 use crate::{
+    commands::{AskAi, tip},
     controls::{Look, button, link},
     params::{Slider, is_edited},
     theme::*,
@@ -56,7 +57,13 @@ impl AiPanel {
         let wish =
             cx.new(|cx| TextareaState::new(window, cx).rows(2).submit_on_enter(true).placeholder("Ví dụ: ấm, hoài cổ"));
         cx.subscribe_in(&wish, window, |this, _, event: &InputEvent, window, cx| match event {
-            InputEvent::PressEnter { shift: false, .. } => this.ask_ai(window, cx),
+            InputEvent::PressEnter { shift: false, .. } => {
+                // Bộ gõ đang ghép dấu: Enter này là nhận chữ.
+                let composing = this.ai.wish.update(cx, |wish, cx| wish.marked_text_range(window, cx).is_some());
+                if !composing {
+                    this.ask_ai(window, cx);
+                }
+            }
             // Phím tắt đổi theo việc ô này có đang nhận chữ không.
             InputEvent::Focus | InputEvent::Blur => cx.notify(),
             _ => {}
@@ -284,7 +291,7 @@ impl Workspace {
                 label,
                 look,
                 !ready,
-                Some("AI kéo các thanh cho bạn ⌘↩".into()),
+                Some(tip(&AskAi)),
                 cx.listener(|this, _, window, cx| this.ask_ai(window, cx)),
             ))
             .children(trouble.map(|text| {
@@ -313,7 +320,7 @@ impl Workspace {
             }))
             .children(reason.map(|text| div().child(text)))
             .when(self.can_undo_ai(), |this| {
-                this.child(link("undo-ai", "Hoàn tác đề xuất", cx.listener(|this, _, _, cx| this.undo(cx))))
+                this.child(link("undo-ai", "Hoàn tác đề xuất", cx.listener(|this, _, _, cx| this.undo_one(cx))))
             })
     }
 
@@ -374,17 +381,7 @@ impl Workspace {
                         cx.listener(|this, _, window, cx| this.answer(true, window, cx)),
                     )),
             );
-        Some(
-            div()
-                .absolute()
-                .inset_0()
-                .occlude()
-                .flex()
-                .items_center()
-                .justify_center()
-                .bg(gpui_kit::rgba(0x0e0e0eb3))
-                .child(card),
-        )
+        Some(crate::shortcuts::veil().child(card))
     }
 }
 
@@ -395,6 +392,15 @@ impl Workspace {
     }
     pub fn ai_problem(&self) -> Option<SharedString> {
         self.trouble_text()
+    }
+    pub fn wish(&self) -> Entity<TextareaState> {
+        self.ai.wish.clone()
+    }
+    pub fn wish_text(&self, cx: &App) -> String {
+        self.ai.wish.read(cx).value().to_string()
+    }
+    pub fn has_copied(&self) -> bool {
+        self.copied.is_some()
     }
     pub fn is_asking(&self) -> bool {
         self.ai.asking.is_some()

@@ -16,6 +16,8 @@ mod export;
 mod film_ui_tests;
 mod films;
 mod history;
+#[cfg(test)]
+mod keys_ui_tests;
 mod notices;
 mod params;
 mod photo_view;
@@ -23,6 +25,7 @@ mod render_queue;
 mod saver;
 mod screen;
 mod settings;
+mod shortcuts;
 mod sliders;
 #[cfg(test)]
 mod states_ui_tests;
@@ -50,6 +53,7 @@ fn main() {
     gpui_kit::application().run(|cx| {
         start(cx);
         screen::use_dark_frame();
+        cx.set_menus(commands::menus());
         let bounds = Bounds::centered(None, size(px(1440.), px(900.)), cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),

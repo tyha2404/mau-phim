@@ -2,7 +2,9 @@
 
 use std::rc::Rc;
 
-use gpui_kit::{Action, App, KeyBinding, KeyBindingContextPredicate, NoAction};
+use gpui_kit::{Action, App, KeyBinding, KeyBindingContextPredicate, Menu, MenuItem, NoAction, SharedString};
+
+use crate::films;
 
 gpui_kit::actions!(
     mau_phim,
@@ -30,6 +32,8 @@ gpui_kit::actions!(
         CloseDialog,
         SliderDown,
         SliderUp,
+        HideApp,
+        Minimize,
         Quit,
     ]
 );
@@ -113,7 +117,7 @@ pub fn all() -> Vec<Command> {
             ("right", Box::new(NextPhoto)),
         ),
         two(
-            "Ảnh hàng trên, hàng dưới",
+            "Ảnh hàng trên, ảnh hàng dưới",
             Photos,
             Photo,
             "↑ ↓",
@@ -121,7 +125,7 @@ pub fn all() -> Vec<Command> {
             ("down", Box::new(PhotoBelow)),
         ),
         one("Chọn hoặc bỏ chọn ảnh đang mở", Photos, Photo, "dấu cách", "space", Box::new(TogglePick)),
-        one("Chọn tất cả ảnh", Photos, Workspace, "⌘A", "cmd-a", Box::new(PickAll)),
+        one("Chọn tất cả ảnh", Photos, Photo, "⌘A", "cmd-a", Box::new(PickAll)),
         one("Thôi chọn", Photos, Photo, "Esc", "escape", Box::new(StopPicking)),
         Command {
             name: "Chọn màu phim; 0 là không phim", group: Edit, scope: Photo, shown: "1 … 9, 0", keys: films
@@ -130,15 +134,17 @@ pub fn all() -> Vec<Command> {
         two("Lạnh hơn, ấm hơn", Edit, Photo, "; '", (";", Box::new(Cooler)), ("'", Box::new(Warmer))),
         // Cần biết lúc thả phím, nên `workspace` tự nghe phím này.
         Command { name: "Giữ để xem ảnh gốc", group: Edit, scope: Photo, shown: "\\", keys: Vec::new() },
-        one("Hoàn tác", Edit, Workspace, "⌘Z", "cmd-z", Box::new(Undo)),
-        one("Làm lại", Edit, Workspace, "⇧⌘Z", "cmd-shift-z", Box::new(Redo)),
-        one("Đặt lại ảnh", Edit, Workspace, "⌘⌫", "cmd-backspace", Box::new(Reset)),
-        one("Chép kiểu chỉnh", Edit, Workspace, "⌘C", "cmd-c", Box::new(CopyLook)),
-        one("Dán kiểu chỉnh", Edit, Workspace, "⌘V", "cmd-v", Box::new(PasteLook)),
+        one("Hoàn tác", Edit, Photo, "⌘Z", "cmd-z", Box::new(Undo)),
+        one("Làm lại", Edit, Photo, "⇧⌘Z", "cmd-shift-z", Box::new(Redo)),
+        one("Đặt lại ảnh", Edit, Photo, "⌘⌫", "cmd-backspace", Box::new(Reset)),
+        one("Chép kiểu chỉnh", Edit, Photo, "⌘C", "cmd-c", Box::new(CopyLook)),
+        one("Dán kiểu chỉnh", Edit, Photo, "⌘V", "cmd-v", Box::new(PasteLook)),
         one("AI chỉnh ảnh", Ai, Workspace, "⌘↩", "cmd-enter", Box::new(AskAi)),
         one("Xuất ảnh", Ai, Workspace, "⌘E", "cmd-e", Box::new(Export)),
         one("Mở thư mục ảnh", Group::App, Workspace, "⌘O", "cmd-o", Box::new(OpenFolder)),
         one("Bảng phím tắt", Group::App, Workspace, "⌘/", "cmd-/", Box::new(ShowShortcuts)),
+        one("Ẩn Màu Phim", Group::App, Everywhere, "⌘H", "cmd-h", Box::new(HideApp)),
+        one("Thu nhỏ cửa sổ", Group::App, Everywhere, "⌘M", "cmd-m", Box::new(Minimize)),
         one("Thoát", Group::App, Everywhere, "⌘Q", "cmd-q", Box::new(Quit)),
     ]
 }
@@ -166,6 +172,40 @@ pub fn bind(cx: &mut App) {
     // Dấu cách và Enter trên một nút là bấm nút đó, không phải chọn ảnh.
     bindings.push(KeyBinding::new("space", NoAction, Some("Button")));
     cx.bind_keys(bindings);
+}
+
+/// Chú thích của nút: tên việc và phím.
+pub fn tip(action: &dyn Action) -> SharedString {
+    of(action).map(|command| format!("{} {}", command.name, command.shown)).unwrap_or_default().into()
+}
+
+/// Thanh menu của macOS. GPUI tự ghi phím cạnh mỗi mục, theo các phím đã gắn.
+pub fn menus() -> Vec<Menu> {
+    let mut menus = Vec::new();
+    for group in [Group::App, Group::Photos, Group::Edit, Group::Ai] {
+        let mut items = Vec::new();
+        for command in all().into_iter().filter(|command| command.group == group) {
+            if command.keys.len() > 2 {
+                let films = command.keys.into_iter().zip(films::all());
+                let films = films.map(|((_, action), (_, name, _))| item(name.into(), action));
+                items.push(MenuItem::submenu(Menu::new("Màu phim").items(films)));
+                continue;
+            }
+            // Hai phím ngược nhau có tên dạng "Tối đi, sáng lên": mỗi phím một mục.
+            for ((_, action), name) in command.keys.into_iter().zip(command.name.split(", ")) {
+                let mut letters = name.chars();
+                let first = letters.next().into_iter().flat_map(char::to_uppercase);
+                items.push(item(first.chain(letters).collect(), action));
+            }
+        }
+        let name = if group == Group::App { "Màu Phim" } else { group.name() };
+        menus.push(Menu::new(name).items(items));
+    }
+    menus
+}
+
+fn item(name: String, action: Box<dyn Action>) -> MenuItem {
+    MenuItem::Action { name: name.into(), action, os_action: None, checked: false, disabled: false }
 }
 
 #[cfg(test)]
@@ -220,5 +260,43 @@ mod tests {
         assert_eq!(of(&Export).unwrap().shown, "⌘E");
         assert_eq!(of(&PickFilm(3)).unwrap().name, of(&PickFilm(0)).unwrap().name);
         assert!(commands.iter().any(|c| c.shown.contains('\\')), "phím xem ảnh gốc cũng phải có trong bảng");
+    }
+
+    #[test]
+    fn menus_show_the_shortcuts() {
+        use gpui_kit::MenuItem;
+        fn actions(items: &[MenuItem], found: &mut Vec<(String, Box<dyn Action>)>) {
+            for item in items {
+                match item {
+                    MenuItem::Action { name, action, .. } => found.push((name.to_string(), action.boxed_clone())),
+                    MenuItem::Submenu(menu) => actions(&menu.items, found),
+                    _ => {}
+                }
+            }
+        }
+        let menus = menus();
+        let names: Vec<_> = menus.iter().map(|menu| menu.name.to_string()).collect();
+        assert_eq!(names, ["Màu Phim", "Ảnh", "Chỉnh màu", "AI và xuất ảnh"]);
+        let mut found = Vec::new();
+        for menu in &menus {
+            actions(&menu.items, &mut found);
+        }
+        // Phím trong menu do GPUI đọc từ các phím đã gắn, nên mỗi mục chỉ cần đúng lệnh trong bảng.
+        for command in all() {
+            for (key, action) in &command.keys {
+                let count = found.iter().filter(|(_, each)| each.partial_eq(action.as_ref())).count();
+                assert_eq!(count, 1, "{} ({key}) phải có đúng một mục trong menu", command.name);
+            }
+        }
+        for (name, action) in &found {
+            assert!(of(action.as_ref()).is_some(), "{name} không có trong bảng lệnh");
+        }
+        let name_of = |action: &dyn Action| &found.iter().find(|(_, each)| each.partial_eq(action)).unwrap().0;
+        assert_eq!(name_of(&Brighter), "Sáng lên");
+        assert_eq!(name_of(&PreviousPhoto), "Ảnh trước");
+        assert_eq!(name_of(&PickFilm(2)), "Velvia");
+
+        assert_eq!(tip(&Undo), "Hoàn tác ⌘Z");
+        assert_eq!(tip(&Export), "Xuất ảnh ⌘E");
     }
 }

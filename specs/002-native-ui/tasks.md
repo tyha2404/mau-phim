@@ -83,20 +83,20 @@ description: "Test-driven task list for a feature"
 
 **Independent Test**: chỉ dùng bàn phím: ảnh thứ hai, Velvia, tăng sáng, hoàn tác, xuất.
 
-- [ ] T045 [US2] Test (e2e): US2 và US2/AC1 mọi phím trong bảng của spec trừ `Z`, `every_shortcut_works` in crates/app/src/keys_ui_tests.rs (stays red until T054)
-- [ ] T046 [US2] Test (e2e): EC1 đang gõ ý muốn thì phím thường là chữ, ⌘Z ⌘A ⌘C ⌘V của ô chữ; EC2 Enter lúc đang ghép chữ không gửi, `typing_is_not_a_shortcut` in crates/app/src/keys_ui_tests.rs
-- [ ] T047 [US2] Tách vùng `Workspace` và `Photo` trong crates/app/src/commands.rs, workspace.rs (makes T046 pass)
-- [ ] T048 [US2] Test (e2e): EC3 hộp thoại đang mở thì phím không tác động ảnh phía sau, `dialogs_block_shortcuts` in crates/app/src/keys_ui_tests.rs
-- [ ] T049 [US2] Tắt hai vùng phím khi có hộp thoại trong crates/app/src/workspace.rs (makes T048 pass)
-- [ ] T050 [US2] Test (e2e): EC4 giữ ⌘E hoặc ⌘↩ chỉ chạy một lần, `held_keys_run_once` in crates/app/src/keys_ui_tests.rs
-- [ ] T051 [US2] Khoá việc đang chạy trong crates/app/src/workspace.rs (makes T050 pass)
-- [ ] T052 [US2] Test (e2e): US2/AC4 chép kiểu, dán vào vài ảnh, một lần hoàn tác trả lại tất cả, `pastes_a_look` in crates/app/src/batch_ui_tests.rs
-- [ ] T053 [US2] Chép, dán và hoàn tác cả nhóm trong crates/app/src/workspace.rs, history.rs (makes T052 pass)
-- [ ] T054 [US2] Nối các phím còn lại: màu phim, sáng, ấm/lạnh, chọn ảnh, mở thư mục, trong crates/app/src/workspace.rs (makes T045 pass)
-- [ ] T055 [US2] Test (unit): US2/AC3 menu và chú thích nút lấy phím từ bảng lệnh, `menus_show_the_shortcuts` in crates/app/src/commands.rs
-- [ ] T056 [US2] Menu macOS trong crates/app/src/main.rs và chú thích nút (makes T055 pass)
-- [ ] T057 [US2] Test (e2e): US2/AC2 ⌘/ mở bảng phím theo nhóm, Esc đóng, `lists_the_shortcuts` in crates/app/src/keys_ui_tests.rs
-- [ ] T058 [US2] Bảng phím tắt trong crates/app/src/shortcuts.rs (makes T057 pass)
+- [X] T045 [US2] Test (e2e): US2 và US2/AC1 mọi phím trong bảng của spec trừ `Z`, `every_shortcut_works` in crates/app/src/keys_ui_tests.rs (stays red until T054)
+- [X] T046 [US2] Test (e2e): EC1 đang gõ ý muốn thì phím thường là chữ, ⌘Z ⌘A ⌘C ⌘V của ô chữ; EC2 Enter lúc đang ghép chữ không gửi, `typing_is_not_a_shortcut` in crates/app/src/keys_ui_tests.rs
+- [X] T047 [US2] Tách vùng `Workspace` và `Photo` trong crates/app/src/commands.rs, workspace.rs (makes T046 pass)
+- [X] T048 [US2] Test (e2e): EC3 hộp thoại đang mở thì phím không tác động ảnh phía sau, `dialogs_block_shortcuts` in crates/app/src/keys_ui_tests.rs
+- [X] T049 [US2] Tắt hai vùng phím khi có hộp thoại trong crates/app/src/workspace.rs (makes T048 pass)
+- [X] T050 [US2] Test (e2e): EC4 giữ ⌘E hoặc ⌘↩ chỉ chạy một lần, `held_keys_run_once` in crates/app/src/keys_ui_tests.rs
+- [X] T051 [US2] Khoá việc đang chạy trong crates/app/src/workspace.rs (makes T050 pass)
+- [X] T052 [US2] Test (e2e): US2/AC4 chép kiểu, dán vào vài ảnh, một lần hoàn tác trả lại tất cả, `pastes_a_look` in crates/app/src/batch_ui_tests.rs
+- [X] T053 [US2] Chép, dán và hoàn tác cả nhóm trong crates/app/src/workspace.rs, history.rs (makes T052 pass)
+- [X] T054 [US2] Nối các phím còn lại: màu phim, sáng, ấm/lạnh, chọn ảnh, mở thư mục, trong crates/app/src/workspace.rs (makes T045 pass)
+- [X] T055 [US2] Test (unit): US2/AC3 menu và chú thích nút lấy phím từ bảng lệnh, `menus_show_the_shortcuts` in crates/app/src/commands.rs
+- [X] T056 [US2] Menu macOS trong crates/app/src/main.rs và chú thích nút (makes T055 pass)
+- [X] T057 [US2] Test (e2e): US2/AC2 ⌘/ mở bảng phím theo nhóm, Esc đóng, `lists_the_shortcuts` in crates/app/src/keys_ui_tests.rs
+- [X] T058 [US2] Bảng phím tắt trong crates/app/src/shortcuts.rs (makes T057 pass)
 
 **Checkpoint**: làm trọn một ảnh chỉ bằng bàn phím.
 

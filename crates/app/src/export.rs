@@ -7,6 +7,7 @@ use mau_phim_service::{Item, Job};
 
 use crate::{
     batch::list_of,
+    commands::{self, tip},
     controls::{Look, button},
     notices::Kind,
     workspace::{Workspace, file_name},
@@ -110,7 +111,7 @@ impl Workspace {
                 count.map_or("Xuất ảnh".to_string(), |count| format!("Xuất {count} ảnh")),
                 if main { Look::Main } else { Look::Plain },
                 self.applying || count.map_or(!self.is_open(), |count| count == 0),
-                Some("Xuất ảnh ⌘E".into()),
+                Some(tip(&commands::Export)),
                 cx.listener(|this, _, _, cx| this.export(cx)),
             )
             .into_any_element();

@@ -25,7 +25,9 @@ impl Workspace {
         let height = (cell / if per_row == 10 { 1.5 } else { 2. }).floor();
         let now = self.params().film;
         let cells: Vec<_> = all()
-            .map(|(id, name, description)| {
+            .enumerate()
+            .map(|(key, (id, name, description))| {
+                let tip = SharedString::from(format!("{description}. Phím {key}"));
                 let chosen = id == now;
                 let sample = self.samples.get(id).cloned();
                 div()
@@ -77,8 +79,14 @@ impl Workspace {
                             .child(name),
                     )
                     .focus_visible(|s| s.bg(colour(RAISED)))
-                    .tooltip(move |window, cx| Tooltip::new(description).build(window, cx))
-                    .on_click(cx.listener(move |this, _, _, cx| this.pick_film(id, cx)))
+                    .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
+                    .on_click(cx.listener(move |this, event: &gpui_kit::ClickEvent, window, cx| {
+                        // Bấm chuột xong thì phím cách lại là chọn ảnh.
+                        if !event.is_keyboard() {
+                            this.focus_photo(window, cx);
+                        }
+                        this.pick_film(id, cx)
+                    }))
                     .into_any_element()
             })
             .collect();

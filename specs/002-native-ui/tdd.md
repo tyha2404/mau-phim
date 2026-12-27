@@ -36,3 +36,17 @@ Written by `scripts/tdd`; do not edit by hand.
 | T039 | GREEN | 2026-12-27 13:26 | `@app ai_moves_the_sliders` | 3 passed, 0 failed |
 | T041 | GREEN | 2026-12-27 13:26 | `@app edits_a_whole_set` | 1 passed, 0 failed |
 | T033 | GREEN | 2026-12-27 13:33 | `@app edits_are_still_there` | 1 passed, 0 failed |
+| T045 | RED | 2026-12-27 13:41 | `@app every_shortcut_works` | 0 passed, 1 failed |
+| T046 | RED | 2026-12-27 13:41 | `@app typing_is_not_a_shortcut` | 0 passed, 1 failed |
+| T048 | RED | 2026-12-27 13:41 | `@app dialogs_block_shortcuts` | 0 passed, 1 failed |
+| T050 | RED | 2026-12-27 13:41 | `@app held_keys_run_once` | 0 passed, 1 failed |
+| T052 | RED | 2026-12-27 13:41 | `@app pastes_a_look` | 0 passed, 1 failed |
+| T057 | RED | 2026-12-27 13:41 | `@app lists_the_shortcuts` | 0 passed, 1 failed |
+| T055 | RED | 2026-12-27 13:41 | `@rust -p mau-phim-app menus_show_the_shortcuts` | 0 passed, 1 failed |
+| T045 | GREEN | 2026-12-27 13:43 | `@app every_shortcut_works` | 1 passed, 0 failed |
+| T046 | GREEN | 2026-12-27 13:43 | `@app typing_is_not_a_shortcut` | 1 passed, 0 failed |
+| T048 | GREEN | 2026-12-27 13:43 | `@app dialogs_block_shortcuts` | 1 passed, 0 failed |
+| T050 | GREEN | 2026-12-27 13:43 | `@app held_keys_run_once` | 1 passed, 0 failed |
+| T052 | GREEN | 2026-12-27 13:43 | `@app pastes_a_look` | 1 passed, 0 failed |
+| T057 | GREEN | 2026-12-27 13:43 | `@app lists_the_shortcuts` | 1 passed, 0 failed |
+| T055 | GREEN | 2026-12-27 13:43 | `@rust -p mau-phim-app menus_show_the_shortcuts` | 1 passed, 0 failed |

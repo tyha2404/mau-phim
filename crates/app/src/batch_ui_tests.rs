@@ -43,6 +43,7 @@ fn edits_a_whole_set(cx: &mut TestAppContext) {
     let picked = |cx: &mut TestAppContext| cx.read_entity(&bench.view, |view, _| view.picked_count());
     assert_eq!(picked(cx), Some(1));
     bench.click(cx, "photo-IMG_2");
+    bench.scroll(cx, "photo-IMG_2", -200.);
     bench.act(cx, |window, cx| window.click_with_modifiers("photo-IMG_4", Modifiers::shift(), cx));
     assert_eq!(picked(cx), Some(4));
     bench.click(cx, "photo-IMG_3");
@@ -85,4 +86,69 @@ fn edits_a_whole_set(cx: &mut TestAppContext) {
     assert_eq!(cx.read_entity(&bench.view, |view, _| view.params().film), "velvia");
     bench.press(cx, "cmd-z");
     assert_eq!(cx.read_entity(&bench.view, |view, _| view.params().film), "none");
+}
+
+#[gpui_kit::test]
+fn pastes_a_look(cx: &mut TestAppContext) {
+    let bench =
+        Setup::new().photo("IMG_1.JPG", 1).photo("IMG_2.JPG", 2).photo("IMG_3.JPG", 3).photo("IMG_4.JPG", 4).open(cx);
+    bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
+    let film = |cx: &mut TestAppContext| cx.read_entity(&bench.view, |view, _| view.params().film);
+    let folder = bench.photos();
+    let saved = |name: &str| {
+        let edit = mau_phim_core::edits::load(&folder.join(name)).unwrap();
+        edit.map_or(("none".into(), 0.), |edit| (edit.params.film, edit.params.exposure))
+    };
+    let all = |looks: [(&str, f32); 4]| {
+        let names = ["IMG_1.JPG", "IMG_2.JPG", "IMG_3.JPG", "IMG_4.JPG"];
+        names.iter().zip(looks).all(|(name, (film, exposure))| saved(name) == (film.to_string(), exposure))
+    };
+
+    // Chưa chép gì thì nói cách làm, không đổi ảnh.
+    bench.press(cx, "cmd-v");
+    assert!(said(&bench, cx, "paste").contains("⌘C"));
+    assert_eq!(film(cx), "none");
+
+    // Ảnh thứ hai đã có đề xuất của AI: áp và hoàn tác không được làm mất nó.
+    let ai = mau_phim_core::edits::Suggestion {
+        params: Default::default(),
+        before: None,
+        reason: "vì sao".into(),
+        wish: String::new(),
+        at: "1".into(),
+    };
+    let edit = mau_phim_core::edits::Edit { version: 1, params: Default::default(), ai: Some(ai.clone()) };
+    mau_phim_core::edits::save(&folder.join("IMG_2.JPG"), &edit).unwrap();
+
+    bench.press(cx, "2");
+    bench.press(cx, "]");
+    let bright = cx.read_entity(&bench.view, |view, _| view.params().exposure);
+    bench.press(cx, "cmd-c");
+    bench.press(cx, "right");
+    bench.press(cx, "right");
+    bench.wait(cx, "ảnh thứ ba", |view| view.is_ready());
+    bench.press(cx, "4");
+    // Dán vào ảnh đang mở và hai ảnh khác.
+    bench.press(cx, "cmd-a");
+    bench.act(cx, |window, cx| window.click_with_modifiers("photo-IMG_1", Modifiers::command(), cx));
+    bench.press(cx, "cmd-v");
+    bench.wait(cx, "dán xong", |view| view.notice("apply").is_some_and(|n| n.kind == Kind::Done));
+    assert_eq!(said(&bench, cx, "apply"), "Đã áp cho 3 ảnh.");
+    let look = ("velvia", bright);
+    bench.wait(cx, "đã lưu", |_| all([look, look, look, look]));
+
+    // Một lần hoàn tác trả lại cả ba, một lần làm lại áp lại cả ba.
+    bench.press(cx, "cmd-z");
+    assert_eq!(film(cx), "classic-chrome");
+    bench.wait(cx, "đã trả lại", |_| all([look, ("none", 0.), ("classic-chrome", 0.), ("none", 0.)]));
+    let kept = mau_phim_core::edits::load(&folder.join("IMG_2.JPG")).unwrap().unwrap();
+    assert_eq!(kept.ai, Some(ai));
+    bench.press(cx, "cmd-shift-z");
+    bench.wait(cx, "áp lại", |_| all([look, look, look, look]));
+
+    // Đã chỉnh tiếp thì ⌘Z chỉ bỏ bước vừa rồi của ảnh đang mở.
+    bench.press(cx, "9");
+    bench.press(cx, "cmd-z");
+    assert_eq!(film(cx), "velvia");
+    bench.wait(cx, "đã lưu", |_| all([look, look, look, look]));
 }
