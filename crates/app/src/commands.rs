@@ -16,6 +16,11 @@ gpui_kit::actions!(
         PhotoAbove,
         PhotoBelow,
         ToggleZoom,
+        Keep,
+        Reject,
+        Compare,
+        PreferRight,
+        EndCompare,
         StartCrop,
         ToggleMarks,
         FinishCrop,
@@ -146,6 +151,15 @@ pub fn all() -> Vec<Command> {
             "z",
             Box::new(ToggleZoom),
         ),
+        two(
+            tr("Giữ ảnh, loại ảnh", "Keep photo, reject photo"),
+            Photos,
+            Photo,
+            "P X",
+            ("p", Box::new(Keep)),
+            ("x", Box::new(Reject)),
+        ),
+        one(tr("So hai ảnh cạnh nhau", "Compare two photos"), Photos, Photo, "D", "d", Box::new(Compare)),
         one(
             tr("Chọn hoặc bỏ chọn ảnh đang mở", "Select or deselect the open photo"),
             Photos,
@@ -242,6 +256,10 @@ pub fn bind(cx: &mut App) {
     // Khi đang cắt, hai phím này thuộc về việc cắt.
     bindings.push(KeyBinding::new("enter", FinishCrop, Some("Crop")));
     bindings.push(KeyBinding::new("escape", CancelCrop, Some("Crop")));
+    // Khi đang so hai ảnh cũng vậy, trừ khi Enter là để bấm một nút.
+    bindings.push(KeyBinding::new("enter", PreferRight, Some("Versus")));
+    bindings.push(KeyBinding::new("escape", EndCompare, Some("Versus")));
+    bindings.push(KeyBinding::new("enter", NoAction, Some("Versus > Button")));
     // Dấu cách và Enter trên một nút là bấm nút đó, không phải chọn ảnh.
     bindings.push(KeyBinding::new("space", NoAction, Some("Button")));
     cx.bind_keys(bindings);

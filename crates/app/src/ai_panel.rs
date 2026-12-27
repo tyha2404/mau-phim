@@ -109,6 +109,7 @@ fn command_for(kind: &str) -> Option<&'static str> {
 impl Workspace {
     pub fn ask_ai(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.finish_crop(cx);
+        self.end_versus(cx);
         if !self.is_open() || self.ai.asking.is_some() || self.ai.consenting {
             return;
         }

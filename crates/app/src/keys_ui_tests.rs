@@ -7,6 +7,8 @@ use gpui_kit::{
     test::{TestEventExt as _, TestInput, TestWindowExt as _},
 };
 
+use mau_phim_core::marks::Mark;
+
 use crate::{
     commands,
     test_support::{Bench, Setup},
@@ -110,6 +112,14 @@ fn every_shortcut_works(cx: &mut TestAppContext) {
         press(cx, key);
         assert_eq!(cx.read_entity(&bench.view, |view, _| view.params().crop.turns), turns);
     }
+
+    for (key, mark) in [("p", Mark::Keep), ("x", Mark::Reject)] {
+        press(cx, key);
+        assert_eq!(cx.read_entity(&bench.view, |view, _| view.mark_of(view.current.as_ref().unwrap())), Some(mark));
+    }
+    press(cx, "d");
+    assert!(cx.read_entity(&bench.view, |view, _| view.versus_path()).is_some());
+    bench.press(cx, "escape");
 
     press(cx, "space");
     assert_eq!(picked(&bench, cx), Some(1));

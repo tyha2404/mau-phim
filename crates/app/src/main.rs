@@ -9,6 +9,8 @@ mod batch;
 #[cfg(test)]
 mod batch_ui_tests;
 #[cfg(test)]
+mod choose_ui_tests;
+#[cfg(test)]
 mod colour_ui_tests;
 mod commands;
 mod controls;
@@ -29,6 +31,7 @@ mod light;
 mod looks_panel;
 #[cfg(test)]
 mod looks_ui_tests;
+mod marks_bar;
 mod notice_layer;
 mod notices;
 #[cfg(test)]
@@ -40,6 +43,7 @@ mod saver;
 mod screen;
 mod settings;
 mod shortcuts;
+mod shot;
 mod sliders;
 #[cfg(test)]
 mod states_ui_tests;
@@ -49,6 +53,7 @@ mod test_support;
 #[cfg(test)]
 mod texts;
 mod theme;
+mod versus;
 mod wax;
 mod workspace;
 mod zoom;

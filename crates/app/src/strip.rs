@@ -10,12 +10,13 @@ use gpui_kit::{
 
 use crate::{
     controls::link,
+    marks_bar::{cross, mark_name, star},
     photo_view::to_render,
     theme::*,
     wax::{pulse, wax_circle},
     workspace::{Workspace, drop_later, file_name, stem, work},
 };
-use mau_phim_core::lang::tr;
+use mau_phim_core::{lang::tr, marks::Mark};
 
 pub enum Thumb {
     Loading,
@@ -62,6 +63,12 @@ impl Workspace {
                 let toggle = link("picking", label, cx.listener(|this, _, _, cx| this.toggle_picking(cx)));
                 this.child(div().px_4().pb_2().child(toggle))
             })
+            .when(self.all_photos.as_ref().is_some_and(|all| all.len() > 1), |this| {
+                this.child(self.render_filter(wide, cx))
+            })
+            .when(self.photos.as_ref().is_some_and(Vec::is_empty) && self.trouble().is_none(), |this| {
+                this.child(self.render_nothing_shown(cx))
+            })
             .children(count.map(|count| {
                 let rows = cx.processor(move |this: &mut Self, range: Range<usize>, _: &mut Window, cx| {
                     range.map(|row| this.render_row(row, columns, cx)).collect::<Vec<_>>()
@@ -101,6 +108,8 @@ impl Workspace {
     fn render_frame(&mut self, path: PathBuf, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         self.want_thumb(&path, cx);
         let open = self.current.as_ref() == Some(&path);
+        let mark = self.mark_of(&path);
+        let rejected = mark == Some(Mark::Reject);
         let picked = self.picked.as_ref().map(|picked| picked.contains(&path));
         let name: SharedString = stem(&path).into();
         let picture = match self.thumbs.get(&path) {
@@ -132,7 +141,28 @@ impl Workspace {
             .aria_selected(picked.unwrap_or(open))
             .flex_1()
             .min_w_0()
-            .child(div().relative().size(side).child(picture).children(circle).children(picked.map(check)))
+            .aria_description(mark.map(mark_name).unwrap_or_default())
+            .child(
+                div()
+                    .relative()
+                    .size(side)
+                    .child(div().size_full().when(rejected, |this| this.opacity(0.35)).child(picture))
+                    .when(rejected, |this| this.child(div().absolute().inset_0().p_3().child(cross(ALARM, 2.5))))
+                    .when(mark == Some(Mark::Keep), |this| {
+                        this.child(
+                            div()
+                                .absolute()
+                                .bottom_1()
+                                .left_1()
+                                .p_1()
+                                .rounded(px(4.))
+                                .bg(colour(FILM))
+                                .child(star(14., WAX)),
+                        )
+                    })
+                    .children(circle)
+                    .children(picked.map(check)),
+            )
             .child(
                 div()
                     .id(SharedString::from(format!("name-{name}")))

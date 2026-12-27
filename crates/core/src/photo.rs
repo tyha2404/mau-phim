@@ -205,6 +205,18 @@ pub struct Info {
     pub camera: Option<String>,
     pub lens: Option<String>,
     pub taken: Option<String>,
+    pub shot: Shot,
+}
+
+/// Máy đã đặt thế nào khi chụp.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Shot {
+    /// Giây.
+    pub shutter: Option<f32>,
+    pub aperture: Option<f32>,
+    pub iso: Option<u32>,
+    /// Milimét, như ghi trên ống kính.
+    pub focal: Option<f32>,
 }
 
 pub fn info(path: &Path) -> Info {
@@ -217,7 +229,23 @@ pub fn info(path: &Path) -> Info {
         let shown = shown.trim_matches(['"', ' ']);
         (!shown.is_empty()).then(|| shown.to_string())
     };
-    Info { camera: text(exif::Tag::Model), lens: text(exif::Tag::LensModel), taken: text(exif::Tag::DateTimeOriginal) }
+    // Máy ghi 0 khi không biết, như với ống kính gắn qua ngàm chuyển.
+    let number = |tag| match &read.get_field(tag, exif::In::PRIMARY)?.value {
+        exif::Value::Rational(values) => values.first().map(|v| v.to_f32()).filter(|v| v.is_finite() && *v > 0.0),
+        _ => None,
+    };
+    let iso = read.get_field(exif::Tag::PhotographicSensitivity, exif::In::PRIMARY);
+    Info {
+        camera: text(exif::Tag::Model),
+        lens: text(exif::Tag::LensModel),
+        taken: text(exif::Tag::DateTimeOriginal),
+        shot: Shot {
+            shutter: number(exif::Tag::ExposureTime),
+            aperture: number(exif::Tag::FNumber),
+            iso: iso.and_then(|field| field.value.get_uint(0)).filter(|iso| *iso > 0),
+            focal: number(exif::Tag::FocalLength),
+        },
+    }
 }
 
 /// Thẻ hướng EXIF (1..8); không có hoặc không đọc được thì coi như ảnh đã đúng chiều.

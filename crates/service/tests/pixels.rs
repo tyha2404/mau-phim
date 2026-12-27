@@ -10,7 +10,7 @@ use mau_phim_core::{
     crop::Crop,
     curves::Curves,
     develop,
-    edits::{Mixer, Params},
+    edits::{Edit, Mixer, Params},
 };
 use mau_phim_service::{Detail, Item, Service};
 
@@ -163,4 +163,36 @@ fn everything_on_matches_the_export() {
     assert!(preview == develop::shrink(&full, 1600));
     let draft = service.pixels(&path, &params, Detail::Draft).unwrap();
     assert!(apart(&draft, &develop::shrink(&full, draft.height())) < 5.0);
+}
+
+#[test]
+fn glance_shows_the_edit() {
+    let dir = tempfile::tempdir().unwrap();
+    let service = Service::default();
+    for name in ["m3.jpg", "m3.CR2"] {
+        let path = copy(&dir, name, name);
+        let crop = Crop { x: 0.5, width: 0.5, turns: 1, ..Crop::default() };
+        let params = Params { film: "acros".into(), exposure: 0.5, crop, ..Params::default() };
+        let (image, shot) = service.glance(&path, Some(params.clone())).unwrap();
+        let (width, height) = image.dimensions();
+        assert!((width as f32 / height as f32 - 4.0 / 12.0).abs() < 0.02, "{width}×{height}");
+        assert!(image.pixels().step_by(97).all(|p| p.0[0].abs_diff(p.0[2]) < 3), "đen trắng như đã chỉnh");
+        if name == "m3.CR2" {
+            assert!(shot.iso.is_some() && shot.shutter.is_some(), "{shot:?}");
+        } else {
+            let exact = develop::shrink(&service.pixels(&path, &params, Detail::Preview).unwrap(), 400);
+            let small = develop::shrink(&image, 400);
+            // Hai đường thu nhỏ có thể lệch nhau một điểm ảnh.
+            let (width, height) = (small.width().min(exact.width()), small.height().min(exact.height()));
+            let same = |image: &RgbImage| image::imageops::crop_imm(image, 0, 0, width, height).to_image();
+            assert!(apart(&same(&small), &same(&exact)) < 8.0);
+        }
+        // Không đưa thông số thì dùng bản chỉnh đã lưu cạnh ảnh.
+        let edit = Edit { version: 1, params, ai: None };
+        service.save_edit(&path, &edit).unwrap();
+        assert!(service.glance(&path, None).unwrap().0 == image);
+    }
+    let broken = dir.path().join("hỏng.jpg");
+    fs::write(&broken, "không phải ảnh").unwrap();
+    assert!(service.glance(&broken, None).is_err());
 }

@@ -70,6 +70,21 @@ pub fn choice(
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> impl IntoElement {
     let label = label.into();
+    face_choice(id, label.clone(), label, chosen, None, on_click).children(
+        mark.map(|hue| div().absolute().top(px(3.)).right(px(3.)).size(px(5.)).rounded_full().bg(colour(hue))),
+    )
+}
+
+/// Như `choice`, nhưng mặt nút là hình bất kỳ.
+pub fn face_choice(
+    id: &'static str,
+    label: impl Into<SharedString>,
+    face: impl IntoElement,
+    chosen: bool,
+    tip: Option<SharedString>,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> impl IntoElement + ParentElement {
+    let label = label.into();
     div()
         .id(id)
         .test_support()
@@ -93,10 +108,8 @@ pub fn choice(
         .text_color(colour(if chosen { WAX } else { INK }))
         .font_weight(FontWeight::SEMIBOLD)
         .hover(|s| s.bg(colour(RAISED)))
-        .child(label)
-        .children(
-            mark.map(|hue| div().absolute().top(px(3.)).right(px(3.)).size(px(5.)).rounded_full().bg(colour(hue))),
-        )
+        .child(face)
+        .when_some(tip, |this, tip| this.tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx)))
         .on_click(on_click)
 }
 

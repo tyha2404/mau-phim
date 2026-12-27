@@ -65,6 +65,33 @@ impl Setup {
         self
     }
 
+    /// Như `photo`, với tốc độ (phần của giây), khẩu độ, ISO và tiêu cự ghi trong ảnh.
+    pub fn shot(self, name: &str, slice: u32, aperture: u32, iso: u16, focal: u32) -> Self {
+        let this = self.photo(name, 1);
+        let path = this.photos().join(name);
+        let jpeg = fs::read(&path).unwrap();
+        // TIFF nhỏ nhất: một IFD chỉ tới IFD của EXIF, rồi các phân số ở cuối.
+        let mut tiff = b"II*\0\x08\0\0\0\x01\0".to_vec();
+        let entry = |tag: u16, kind: u16, value: u32| {
+            let count = 1u32.to_le_bytes();
+            [&tag.to_le_bytes()[..], &kind.to_le_bytes(), &count, &value.to_le_bytes()].concat()
+        };
+        tiff.extend(entry(0x8769, 4, 26));
+        tiff.extend([0; 4]);
+        tiff.extend(4u16.to_le_bytes());
+        tiff.extend(entry(0x829a, 5, 80));
+        tiff.extend(entry(0x829d, 5, 88));
+        tiff.extend(entry(0x8827, 3, iso.into()));
+        tiff.extend(entry(0x920a, 5, 96));
+        tiff.extend([0; 4]);
+        for number in [1, slice, aperture, 1, focal, 1] {
+            tiff.extend(number.to_le_bytes());
+        }
+        let size = (tiff.len() as u16 + 8).to_be_bytes();
+        fs::write(path, [&jpeg[..2], b"\xff\xe1", &size, b"Exif\0\0", &tiff, &jpeg[2..]].concat()).unwrap();
+        this
+    }
+
     pub fn file(self, name: &str, content: &str) -> Self {
         fs::write(self.dir.path().join("photos").join(name), content).unwrap();
         self

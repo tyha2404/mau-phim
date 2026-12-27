@@ -31,6 +31,9 @@ pub fn list_of(what: Both, failed: &[(PathBuf, Say)]) -> Option<Say> {
 impl Workspace {
     /// ⌘-bấm và ⇧-bấm chọn được ngay, không cần bật chế độ chọn trước.
     pub fn click_photo(&mut self, path: PathBuf, keys: Modifiers, cx: &mut Context<Self>) {
+        if self.versus_path().is_some() {
+            return self.show_beside(path, cx);
+        }
         if self.picked.is_none() && !keys.shift && !keys.platform {
             return self.open_photo(path, cx);
         }

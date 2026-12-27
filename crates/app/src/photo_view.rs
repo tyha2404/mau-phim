@@ -58,7 +58,7 @@ impl Workspace {
                 actions: vec![("retry", tr("Thử lại", "Try again"), |this, cx| this.load_folder(cx)), choose],
             });
         }
-        if self.photos.as_ref().is_some_and(Vec::is_empty) {
+        if self.all_photos.as_ref().is_some_and(Vec::is_empty) {
             return Some(Problem {
                 title: tr("Chưa có ảnh nào", "No photos yet").into(),
                 body: tr(

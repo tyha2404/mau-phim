@@ -22,7 +22,7 @@ use mau_phim_core::{
     edits::{self, Edit, Params, Suggestion},
     export, folder,
     lang::{Lang, Say, both},
-    photo::{self, Photo},
+    photo::{self, Photo, Shot},
 };
 
 /// Cạnh dài của ảnh xem trước.
@@ -227,6 +227,7 @@ pub struct Opened {
     pub camera: Option<String>,
     pub lens: Option<String>,
     pub taken: Option<String>,
+    pub shot: Shot,
     pub edit: Option<Edit>,
     /// Vì sao không đọc được bản chỉnh đã lưu; ảnh vẫn mở được.
     pub warning: Option<Failure>,
@@ -332,6 +333,7 @@ impl Service {
             camera: info.camera,
             lens: info.lens,
             taken: info.taken,
+            shot: info.shot,
             edit,
             warning,
         })
@@ -349,6 +351,21 @@ impl Service {
             Detail::Sample(size) => (open.render_draft(&params), size.clamp(16, PREVIEW)),
         };
         Ok(develop::shrink(&source, size))
+    }
+
+    /// Xem nhanh một ảnh khác với bản chỉnh của nó, không đụng tới ảnh đang mở.
+    /// Ảnh RAW dùng bản JPEG có sẵn trong file, nên màu có thể lệch nhẹ so với bản xem chính.
+    pub fn glance(&self, path: &Path, params: Option<Params>) -> Result<(RgbImage, Shot), Failure> {
+        let known = params.or_else(|| edits::load(path).ok().flatten().map(|edit| edit.params));
+        let params = known.unwrap_or_default().in_range();
+        // Cắt sâu thì cần đọc bản lớn hơn, để phần còn lại vẫn đủ nét.
+        let part = params.crop.width.max(params.crop.height).clamp(0.25, 1.0);
+        let made = catch_unwind(AssertUnwindSafe(|| {
+            let photo = photo::open_small(path, (PREVIEW as f32 / part) as u32)?;
+            let image = develop::render(&develop::prepare(&photo, &params, 0.3), &params);
+            Ok::<_, Error>(develop::shrink(&image, PREVIEW))
+        }));
+        Ok((made.map_err(|_| Failure::crashed("a glance panicked"))??, photo::info(path).shot))
     }
 
     pub fn save_edit(&self, path: &Path, edit: &Edit) -> Result<(), Failure> {

@@ -19,6 +19,7 @@ use mau_phim_core::{
     edits::{Edit, Params, Suggestion},
     film,
     lang::{self, Lang, Say, both, photos, tr},
+    marks::{self, Mark, Marks},
     say,
 };
 use mau_phim_service::{Detail, Entry, Failure, Opened, Service};
@@ -34,15 +35,18 @@ use crate::{
     history::History,
     light::Light,
     looks_panel::Looks,
+    marks_bar::Show,
     notices::{Act, Kind, Notice, Notices},
     params::{Slider, is_edited},
     photo_view::to_render,
     render_queue::{Finished, RenderQueue, Turn},
     saver::Saver,
     settings::{Language, Settings},
+    shot,
     sliders::Fold,
     strip::{Thumb, columns},
     theme::*,
+    versus::Versus,
     zoom::Zoom,
 };
 
@@ -79,7 +83,16 @@ pub struct Workspace {
     /// Tăng mỗi lần đọc lại thư mục; kết quả của lượt cũ bị bỏ.
     pub(crate) folder_round: usize,
     /// `None` là chưa đọc xong, khác với thư mục trống.
+    pub(crate) all_photos: Option<Vec<Entry>>,
+    /// Các ảnh qua được bộ lọc: dải ảnh, mũi tên và việc chọn đều theo đây.
     pub(crate) photos: Option<Vec<Entry>>,
+    pub(crate) show: Show,
+    pub(crate) marks: Marks,
+    /// Dấu đang được ghi, và bản mới hơn đang đợi, cùng thư mục của chúng.
+    pub(crate) marks_writing: Option<(PathBuf, Marks)>,
+    pub(crate) marks_waiting: Option<(PathBuf, Marks)>,
+    /// Đang so ảnh đang mở với một ảnh khác.
+    pub(crate) versus: Option<Versus>,
     pub(crate) folder_error: Option<Say>,
     pub(crate) thumbs: HashMap<PathBuf, Thumb>,
     pub(crate) strip: UniformListScrollHandle,
@@ -247,6 +260,7 @@ impl Workspace {
         // Thoát từ Dock không hỏi cửa sổ, nên ghi nốt ngay tại chỗ.
         cx.on_app_quit(|this, cx| {
             this.finish_crop(cx);
+            this.flush_marks();
             this.saver.flush();
             while let Some((path, edit)) = this.saver.next() {
                 let saved = this.service.save_edit(&path, &edit).is_ok();
@@ -261,7 +275,13 @@ impl Workspace {
             settings_file,
             focus,
             folder_round: 0,
+            all_photos: None,
             photos: None,
+            show: Show::All,
+            marks: Marks::new(),
+            marks_writing: None,
+            marks_waiting: None,
+            versus: None,
             folder_error: None,
             thumbs: HashMap::new(),
             strip: UniformListScrollHandle::new(),
@@ -398,7 +418,9 @@ impl Workspace {
     pub fn load_folder(&mut self, cx: &mut Context<Self>) {
         self.folder_round += 1;
         self.close_photo(cx);
+        self.all_photos = None;
         self.photos = None;
+        self.show = Show::All;
         self.picked = None;
         self.last_picked = None;
         self.folder_error = None;
@@ -411,15 +433,17 @@ impl Workspace {
         let Some(folder) = self.settings.folder.clone() else { return };
         let (service, round) = (self.service.clone(), self.folder_round);
         cx.spawn(async move |this, cx| {
-            let found = work(cx, move || service.list_folder(&folder)).await;
+            let home = folder.clone();
+            let found = work(cx, move || Ok((service.list_folder(&folder)?, marks::load(&folder)))).await;
             this.update(cx, |this, cx| {
                 if this.folder_round != round {
                     return;
                 }
                 match found {
-                    Ok(photos) => {
+                    Ok((photos, marks)) => {
                         let first = photos.first().map(|photo| photo.path.clone());
-                        this.photos = Some(photos);
+                        this.all_photos = Some(photos);
+                        this.take_marks(&home, marks, cx);
                         if let Some(first) = first {
                             this.open_photo(first, cx);
                         }
@@ -441,9 +465,10 @@ impl Workspace {
     }
 
     fn step(&mut self, by: isize, cx: &mut Context<Self>) {
-        let next = self.position().and_then(|at| at.checked_add_signed(by));
-        let photo = next.and_then(|at| self.photos.as_ref()?.get(at));
-        if let Some(path) = photo.map(|photo| photo.path.clone()) {
+        if self.versus.is_some() {
+            return self.step_beside(by, cx);
+        }
+        if let Some(path) = self.current.as_ref().and_then(|current| self.along(current, by)) {
             self.open_photo(path, cx);
         }
     }
@@ -459,6 +484,7 @@ impl Workspace {
     fn close_photo(&mut self, cx: &mut Context<Self>) {
         // Khung đang chọn dở thì được nhận, không mất.
         self.finish_crop(cx);
+        self.end_versus(cx);
         self.photo_round += 1;
         self.queue.clear();
         self.current = None;
@@ -1002,6 +1028,11 @@ impl Workspace {
                         .child(file_name(path)),
                 )
                 .child(facts.join(" · "))
+                .children(shot::facts(&info.shot).map(|facts| div().id("shot").test_support().child(facts)))
+                .children(
+                    shot::advice(&info.shot)
+                        .map(|text| div().id("shot-advice").test_support().mt_1().text_color(colour(INK)).child(text)),
+                )
         });
         let history = self.current.as_ref().and_then(|path| self.edits.get(path));
         let can_undo = ready && (self.group.is_some() || history.is_some_and(History::can_undo));
@@ -1119,9 +1150,11 @@ impl Render for Workspace {
         // Có hộp thoại thì không phím nào của cửa sổ chạy; đang gõ chữ thì phím không có ⌘ là của ô chữ.
         let blocked = self.ai.is_consenting() || self.listing;
         let cropping = self.cropping.is_some();
+        let versus = self.versus.is_some();
         let context = match (blocked, self.ai.is_typing(window, cx) || self.looks.is_typing(window, cx)) {
             (true, _) => "Blocked",
             _ if cropping => "Workspace Crop",
+            _ if versus => "Workspace Photo Versus",
             (_, true) => "Workspace",
             _ => "Workspace Photo",
         };
@@ -1143,14 +1176,27 @@ impl Render for Workspace {
                     .on_action(cx.listener(|this, _: &Export, _, cx| this.export(cx)))
                     .on_action(cx.listener(|this, _: &AskAi, window, cx| this.ask_ai(window, cx)))
                     .on_action(cx.listener(|this, _: &ShowShortcuts, window, cx| this.show_shortcuts(window, cx)))
-                    .on_action(cx.listener(|this, _: &TurnLeft, _, cx| this.turn(false, cx)))
+            })
+            .when(!blocked && !versus, |this| {
+                this.on_action(cx.listener(|this, _: &TurnLeft, _, cx| this.turn(false, cx)))
                     .on_action(cx.listener(|this, _: &TurnRight, _, cx| this.turn(true, cx)))
+            })
+            .when(!blocked && versus, |this| {
+                this.on_action(cx.listener(|this, _: &PreferRight, _, cx| this.prefer_right(cx)))
+                    .on_action(cx.listener(|this, _: &EndCompare, _, cx| this.end_versus(cx)))
+                    .on_action(cx.listener(|this, _: &Compare, _, cx| this.end_versus(cx)))
             })
             .when(!blocked && !cropping, |this| {
                 this.on_action(cx.listener(|this, _: &PreviousPhoto, _, cx| this.step(-1, cx)))
                     .on_action(cx.listener(|this, _: &NextPhoto, _, cx| this.step(1, cx)))
                     .on_action(cx.listener(|this, _: &PhotoAbove, _, cx| this.step(-(this.columns as isize), cx)))
                     .on_action(cx.listener(|this, _: &PhotoBelow, _, cx| this.step(this.columns as isize, cx)))
+                    .on_action(cx.listener(|this, _: &Keep, _, cx| this.mark(Mark::Keep, cx)))
+                    .on_action(cx.listener(|this, _: &Reject, _, cx| this.mark(Mark::Reject, cx)))
+            })
+            // Khi so hai ảnh thì không thấy bảng chỉnh, nên phím không được chỉnh ngầm.
+            .when(!blocked && !cropping && !versus, |this| {
+                this.on_action(cx.listener(|this, _: &Compare, window, cx| this.start_versus(window, cx)))
                     .on_action(cx.listener(|this, _: &ToggleZoom, _, cx| this.toggle_zoom(None, cx)))
                     .on_action(cx.listener(|this, film: &PickFilm, _, cx| {
                         if let Some((id, _, _)) = films::all().nth(film.0) {
@@ -1225,14 +1271,18 @@ impl Render for Workspace {
                             .min_h_0()
                             .flex()
                             .flex_col()
-                            .child(self.render_photo(margin, cx))
+                            .when(!cropping && !versus, |this| this.children(self.render_marks_bar(margin, cx)))
+                            .child(match self.render_versus(margin, cx) {
+                                Some(two) => two,
+                                None => self.render_photo(margin, cx).into_any_element(),
+                            })
                             .child(self.render_notices(cx)),
                     )
-                    .when(self.info.is_some() && !cropping, |this| this.child(self.render_films(width, cx))),
+                    .when(self.info.is_some() && !cropping && !versus, |this| this.child(self.render_films(width, cx))),
             )
-            .child(match self.render_crop_panel(wide, cx) {
-                Some(panel) => panel,
-                None => self.render_panel(wide, cx).into_any_element(),
+            .children(match self.render_crop_panel(wide, cx) {
+                Some(panel) => Some(panel),
+                None => (!versus).then(|| self.render_panel(wide, cx).into_any_element()),
             })
             .children(self.render_consent(cx))
             .children(self.render_shortcuts(cx))
