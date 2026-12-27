@@ -1,0 +1,55 @@
+//! Đo tốc độ, không phải test: `cargo test --release -p mau-phim-service --test speed -- --ignored --nocapture`
+
+use std::{fs, path::PathBuf, time::Instant};
+
+use mau_phim_core::edits::Params;
+use mau_phim_service::{Detail, Item, Service};
+
+fn timed<T>(what: &str, times: u32, mut run: impl FnMut(u32) -> T) {
+    let mut spent: Vec<_> = (0..times)
+        .map(|at| {
+            let start = Instant::now();
+            run(at);
+            start.elapsed().as_secs_f64() * 1000.
+        })
+        .collect();
+    spent.sort_by(f64::total_cmp);
+    println!(
+        "{what:<34} giữa {:>5.0} ms, chậm nhất {:>5.0} ms ({times} lần)",
+        spent[spent.len() / 2],
+        spent[spent.len() - 1]
+    );
+}
+
+#[test]
+#[ignore = "đo tốc độ, chạy tay bằng --release"]
+fn speed() {
+    let samples = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../samples"));
+    let dir = tempfile::tempdir().unwrap();
+    let copies: Vec<_> = (0..5)
+        .map(|n| {
+            let path = dir.path().join(format!("{n}.CR2"));
+            fs::copy(samples.join("m3.CR2"), &path).expect("chạy scripts/fetch-sample.sh");
+            path
+        })
+        .collect();
+    let service = Service::default();
+    let look = |at: u32| Params { film: "velvia".into(), exposure: at as f32 / 100., ..Params::default() };
+
+    timed("Mở RAW tới lúc thấy ảnh", 5, |at| {
+        let path = &copies[at as usize];
+        service.open_photo(path).unwrap();
+        service.pixels(path, &look(0), Detail::Preview).unwrap()
+    });
+    let path = &copies[4];
+    timed("Kéo thanh, bản nháp", 100, |at| service.pixels(path, &look(at), Detail::Draft).unwrap());
+    timed("Thả tay, bản chính xác", 20, |at| service.pixels(path, &look(at), Detail::Preview).unwrap());
+    timed("Phóng 100%, đủ điểm ảnh", 20, |at| service.pixels(path, &look(at), Detail::Full).unwrap());
+    timed("Xuất 24 MP", 5, |at| {
+        let item = Item { path: path.clone(), params: Some(look(at)) };
+        let job = service.export(vec![item], dir.path().into());
+        while !service.export_status(job).unwrap().finished {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    });
+}

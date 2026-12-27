@@ -53,6 +53,7 @@ pub enum Group {
 }
 
 impl Group {
+    #[cfg(test)]
     pub const ALL: [Group; 4] = [Self::Photos, Self::Edit, Self::Ai, Self::App];
 
     pub fn name(self) -> &'static str {

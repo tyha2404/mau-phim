@@ -177,6 +177,7 @@ impl Notices {
         self.all.retain(|notice| notice.kind != Kind::Done || notice.age < LASTS);
     }
 
+    #[cfg(test)]
     pub fn get(&self, key: &str) -> Option<&Notice> {
         self.all.iter().find(|notice| notice.key == key)
     }

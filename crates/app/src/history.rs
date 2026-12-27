@@ -22,6 +22,7 @@ impl<T: Clone> History<T> {
         !self.past.is_empty()
     }
 
+    #[cfg(test)]
     pub fn can_redo(&self) -> bool {
         !self.future.is_empty()
     }

@@ -6,7 +6,7 @@ use std::{
     collections::HashMap,
     panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{Arc, Condvar, Mutex, MutexGuard},
     thread,
     time::Duration,
 };
@@ -23,6 +23,7 @@ use mau_phim_core::{
 
 const PREVIEW: u32 = 1600;
 const THUMBNAIL: u32 = 320;
+const THUMBNAILS: usize = 3;
 
 #[derive(Clone, Debug)]
 pub struct Failure {
@@ -145,6 +146,8 @@ pub struct Service {
     open: Arc<Mutex<Option<Arc<Open>>>>,
     jobs: Arc<Mutex<HashMap<u64, Job>>>,
     ai: Arc<Ai>,
+    /// Số ảnh thu nhỏ đang đọc, để cả dải ảnh không cùng chiếm bộ nhớ.
+    thumbnails: Arc<(Mutex<usize>, Condvar)>,
 }
 
 #[derive(Clone, Debug)]
@@ -172,7 +175,15 @@ impl Service {
 
     /// Ảnh thu nhỏ có sẵn trong file, dạng JPEG.
     pub fn thumbnail(&self, path: &Path) -> Result<Vec<u8>, Failure> {
-        Ok(folder::thumbnail(path, THUMBNAIL)?)
+        let (reading, free) = &*self.thumbnails;
+        let mut count = free.wait_while(lock(reading), |count| *count >= THUMBNAILS).unwrap_or_else(|e| e.into_inner());
+        *count += 1;
+        drop(count);
+        // Thư viện đọc ảnh có thể dừng đột ngột, và khi đó vẫn phải nhường chỗ.
+        let made = catch_unwind(AssertUnwindSafe(|| folder::thumbnail(path, THUMBNAIL)));
+        *lock(reading) -= 1;
+        free.notify_one();
+        Ok(made.map_err(|_| Failure::crashed("a thumbnail panicked"))??)
     }
 
     pub fn open_photo(&self, path: &Path) -> Result<Opened, Failure> {

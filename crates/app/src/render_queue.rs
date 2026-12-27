@@ -48,6 +48,7 @@ impl<P> RenderQueue<P> {
         Finished { show: true, next }
     }
 
+    #[cfg(test)]
     pub fn is_idle(&self) -> bool {
         !self.running
     }

@@ -44,28 +44,34 @@ pub fn open(path: &Path) -> Result<Photo> {
     Ok(photo.turned(turn))
 }
 
-/// Như `open`, nhưng với RAW thì lấy JPEG máy ảnh lưu trong file: nhanh, chỉ để làm ảnh thu nhỏ.
-pub fn open_quick(path: &Path) -> Result<Photo> {
+/// Ảnh nhỏ với cạnh dài `long_edge`. Với RAW thì lấy JPEG máy ảnh lưu trong file, nên nhanh.
+/// Thu nhỏ ngay khi còn 8 bit: đổi cả ảnh 24 MP sang số thực tốn 288 MB cho mỗi ảnh trong dải.
+pub fn open_small(path: &Path, long_edge: u32) -> Result<Photo> {
     let data = fs::read(path)?;
     let turn = orientation(&data);
-    let photo = if is_raw(path) { read_camera_jpeg(data)? } else { read_jpeg(&data)? };
-    Ok(photo.turned(turn))
+    let image = if is_raw(path) { read_camera_jpeg(data)? } else { decode_jpeg(&data)? };
+    let small = develop::shrink(&image, long_edge);
+    drop(image);
+    Ok(from_image(&small).turned(turn))
 }
 
-fn read_camera_jpeg(data: Vec<u8>) -> Result<Photo> {
+fn read_camera_jpeg(data: Vec<u8>) -> Result<RgbImage> {
     let find = move || {
         let source = RawSource::new_from_slice(&data);
         let image = rawler::get_decoder(&source)
             .and_then(|decoder| decoder.preview_image(&source, &RawDecodeParams::default()))
             .map_err(|e| Error::Unreadable(e.to_string()))?;
-        image.map(|i| from_image(&i.to_rgb8())).ok_or_else(|| Error::Unreadable("no preview in this file".into()))
+        image.map(|i| i.into_rgb8()).ok_or_else(|| Error::Unreadable("no preview in this file".into()))
     };
     panic::catch_unwind(find).unwrap_or_else(|_| Err(Error::Unreadable("rawler stopped on this file".into())))
 }
 
 fn read_jpeg(data: &[u8]) -> Result<Photo> {
-    let image = image::load_from_memory(data).map_err(|e| Error::Unreadable(e.to_string()))?.to_rgb8();
-    Ok(from_image(&image))
+    Ok(from_image(&decode_jpeg(data)?))
+}
+
+fn decode_jpeg(data: &[u8]) -> Result<RgbImage> {
+    Ok(image::load_from_memory(data).map_err(|e| Error::Unreadable(e.to_string()))?.into_rgb8())
 }
 
 fn from_image(image: &RgbImage) -> Photo {
