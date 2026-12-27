@@ -2,6 +2,9 @@
 name = "mau-phim-service"
 version = "0.1.0"
 edition = "2024"
+license = "AGPL-3.0-only"
+repository = "https://github.com/tyha2404/mau-phim"
+publish = false
 
 [dependencies]
 mau-phim-core = { path = "../core" }

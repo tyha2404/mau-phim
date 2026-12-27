@@ -1,44 +1,79 @@
+<p align="center"><img src="packaging/macos/icon.svg" width="96" height="96" alt="" /></p>
+
 # Màu Phim
 
-App chỉnh ảnh cá nhân cho macOS: mở ảnh RAW (`.CR2`) của Canon EOS M3 hoặc JPEG, chọn một trong 9 màu gợi theo phim Fujifilm, để AI kéo sẵn các thanh rồi sửa lại theo ý mình.
+**A native RAW photo editor for macOS with film-inspired colours, where AI moves the sliders and you keep control.**
 
-App không bao giờ sửa ảnh gốc. Bản chỉnh nằm trong thư mục ẩn `.mauphim` cạnh ảnh, nên chép cả thư mục ảnh đi nơi khác thì bản chỉnh đi theo.
+*Màu phim* is Vietnamese for "film colour". [Đọc bằng tiếng Việt](README.vi.md) · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/tyha2404/mau-phim/issues)
 
-## Dùng
+![Màu Phim with a photo, ten film looks below it and the sliders AI has moved](docs/img/mau-phim.png)
+*Shown with a CC0 test photo and example edits.*
 
-1. Bấm **Chọn thư mục ảnh**.
-2. Bấm một màu phim dưới ảnh, hoặc ghi ý muốn rồi bấm **AI chỉnh ảnh**.
-3. Kéo lại các thanh nếu cần. App tự lưu.
-4. Bấm **Xuất ảnh**. Muốn làm cả bộ thì bấm **Chọn nhiều ảnh**.
+> **Early version.** It is built and tested for the Canon EOS M3 on one Mac. The interface is in Vietnamese; English is the next thing on the roadmap.
 
-| Phím | Việc |
-|---|---|
-| ← → ↑ ↓ | Đổi ảnh |
-| 1…9, 0 | Chọn màu phim, bỏ màu phim |
-| [ ] và ; ' | Tối/sáng, lạnh/ấm |
-| Z hoặc bấm đúp vào ảnh | Phóng to 100%, rồi kéo để xem chỗ khác |
-| giữ `\` | Xem ảnh gốc |
-| ⌘Z, ⇧⌘Z, ⌘⌫ | Hoàn tác, làm lại, đặt lại ảnh |
-| ⌘C, ⌘V | Chép kiểu chỉnh sang ảnh khác |
-| dấu cách, ⌘-bấm, ⇧-bấm, ⌘A, Esc | Chọn nhiều ảnh, thôi chọn |
-| ⌘↩ | AI chỉnh ảnh |
-| ⌘E | Xuất ảnh |
-| ⌘O | Mở thư mục ảnh |
-| ⌘/ | Bảng phím tắt đầy đủ |
+## What it does
 
-## AI
+- **Opens** Canon RAW (`.CR2`) and JPEG photos, a folder at a time.
+- **Nine film-inspired looks**, each previewed on your own photo, with an adjustable strength and film grain.
+- **AI that does not repaint your photo.** It only suggests a look and slider values. Every slider it moved shows where it came from, and one step undoes it.
+- **Sliders** for exposure, white balance, contrast, highlights, shadows, saturation and grain.
+- **Non-destructive.** Your files are never changed. Edits live in a hidden `.mauphim` folder next to the photos, so they travel with them.
+- **Whole sets.** Copy a look to many photos, undo it in one step, export them together.
+- **100% zoom** that matches the exported file, before JPEG compression.
+- **Fast.** On an Apple Silicon Mac, a 24 MP photo takes about 0.01 s to process for each step of a slider, and about 1.3 s to export.
 
-Cần [Claude Code](https://claude.com/claude-code) đã đăng nhập trên máy. Khi bạn bấm nút, app gửi tới Anthropic một bản thu nhỏ (cạnh dài 1000 px, không có ngày chụp, máy ảnh hay vị trí), ảnh mẫu nếu có, và điều bạn ghi. AI chỉ trả về màu phim và con số cho các thanh, không vẽ lại ảnh. Mọi việc khác chạy không cần mạng.
+## Install
 
-## Phát triển
-
-Cần Rust và Xcode Command Line Tools.
+There is no download yet. Build it with [Rust](https://rustup.rs) and the Xcode Command Line Tools:
 
 ```sh
-scripts/fetch-sample.sh            # ảnh RAW mẫu (CC0) cho test
-cargo run -p mau-phim-app          # chạy app
-scripts/package-macos.sh           # đóng gói ra dist/Màu Phim.app
-scripts/tdd gate                   # linter và mọi test
+git clone https://github.com/tyha2404/mau-phim.git
+cd mau-phim
+scripts/package-macos.sh     # makes "dist/Màu Phim.app"
 ```
 
-Màu phim là bản tự dựng theo mắt, không chép dữ liệu của Fujifilm. App không liên quan tới Fujifilm hay Canon.
+Move the app to `/Applications`, so that macOS can show its notifications.
+
+## Keyboard
+
+| Key | Action |
+|---|---|
+| ← → ↑ ↓ | Change photo |
+| 1…9, 0 | Pick a look, remove it |
+| [ ] and ; ' | Darker/brighter, cooler/warmer |
+| Z or double-click | Zoom to 100% |
+| hold `\` | See the original |
+| ⌘Z, ⇧⌘Z, ⌘⌫ | Undo, redo, reset |
+| ⌘C, ⌘V | Copy a look to other photos |
+| Space, ⌘A, Esc | Select photos, stop selecting |
+| ⌘↩ | Ask AI |
+| ⌘E | Export |
+| ⌘/ | All shortcuts |
+
+## AI and your privacy
+
+AI is optional and needs [Claude Code](https://claude.com/claude-code), signed in on your Mac. When you press the button, and only then, the app sends Anthropic a copy shrunk to 1000 px without the date, camera or location, your reference photo if you chose one, and what you typed. It asks before the first time. Everything else works offline, and the app collects nothing.
+
+## Roadmap
+
+1. English interface
+2. Crop, rotate and straighten; tone curve; colour mixer (HSL); sharpening, clarity, noise reduction, vignette; histogram; your own presets
+3. Masks: brush, gradients, by colour or brightness
+4. Library: ratings, pick and reject, filters, side-by-side compare
+5. Lens correction, more cameras, more export formats
+
+[RapidRAW](https://github.com/CyberTimon/RapidRAW) is the inspiration for much of this list. If you need those features today, or Windows, Linux and Android, use it.
+
+## Contributing
+
+Bug reports, RAW samples and pull requests are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). For security problems, see [SECURITY.md](SECURITY.md).
+
+## Thanks
+
+[rawler](https://github.com/dnglab/dnglab) reads the RAW files, [GPUI](https://github.com/zed-industries/zed) draws the interface, [raw.pixls.us](https://raw.pixls.us) provides the CC0 test photo shown above, and [Archivo](https://github.com/Omnibus-Type/Archivo) is the typeface.
+
+## License
+
+[GNU AGPL 3.0](LICENSE): you may use, change and share Màu Phim, and versions you share must stay open under the same license. Licenses of the libraries inside: [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
+
+The looks are made by eye and contain no Fujifilm data. Film names only describe a style. Màu Phim is not affiliated with Fujifilm, Canon or Anthropic.

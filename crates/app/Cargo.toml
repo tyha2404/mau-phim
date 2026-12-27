@@ -2,6 +2,9 @@
 name = "mau-phim-app"
 version = "0.2.0"
 edition = "2024"
+license = "AGPL-3.0-only"
+repository = "https://github.com/tyha2404/mau-phim"
+publish = false
 description = "Màu Phim: chỉnh ảnh với màu phim và AI"
 
 [[bin]]

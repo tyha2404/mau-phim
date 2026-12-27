@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/cache@v5
+        with:
+          path: samples
+          key: samples-${{ hashFiles('scripts/fetch-sample.sh') }}
+      - run: scripts/fetch-sample.sh
+      - name: Third-party license list is current
+        run: scripts/third-party-licenses.py --check
+      - name: Formatting, clippy and every test
+        run: scripts/tdd gate --no-feature

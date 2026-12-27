@@ -1,0 +1,18 @@
+# Changelog
+
+## Unreleased
+
+- Màu Phim is open source under the GNU AGPL 3.0.
+
+## 0.2.0 - 2026-12-27
+
+- A new native interface built with GPUI, replacing the web one.
+- Keyboard shortcuts for a whole edit, listed under ⌘/ and in the menu bar.
+- Notices float over the photo. Errors stay until you deal with them, and macOS tells you when an export or AI finishes while you are in another app.
+- Zoom to 100% to check focus and grain.
+- Copy a look to other photos, and undo it in one step.
+- Opening a folder uses far less memory: about 0.8 GB instead of 3.7 GB with 24 MP photos.
+
+## 0.1.0 - 2026-12-27
+
+- First version: Canon CR2 and JPEG, nine film-inspired looks, AI suggestions, sliders, sets of photos, JPEG export.
