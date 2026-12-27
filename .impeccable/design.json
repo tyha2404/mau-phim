@@ -230,7 +230,12 @@
       {
         "name": "slider-thumb",
         "value": "0 1px 3px rgb(0 0 0 / 0.5)",
-        "purpose": "Tách núm thanh kéo khỏi rãnh; bóng duy nhất trong app."
+        "purpose": "Tách núm thanh kéo khỏi rãnh."
+      },
+      {
+        "name": "notice",
+        "value": "0 4px 16px rgb(0 0 0 / 0.5)",
+        "purpose": "Tách thông báo nổi khỏi ảnh bên dưới."
       }
     ],
     "motion": [
@@ -282,7 +287,7 @@
       "refersTo": "button-main",
       "description": "Việc chính lúc này: AI chỉnh ảnh khi ảnh chưa chỉnh, Xuất ảnh khi đã chỉnh.",
       "html": "<button class=\"ds-btn-main\">Xuất ảnh</button>",
-      "css": ".ds-btn-main { display:inline-flex; min-height:40px; align-items:center; justify-content:center; padding:0 16px; border-radius:6px; font:600 14px/1.45 'Archivo Variable',system-ui,sans-serif; transition:background-color 150ms cubic-bezier(.4,0,.2,1),color 150ms cubic-bezier(.4,0,.2,1),border-color 150ms cubic-bezier(.4,0,.2,1); border:0; background:#ffd21f; color:#161300; } .ds-btn-main:hover { background:#ffe173; } .ds-btn-main:active { background:#ffd21f; } .ds-btn-main:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; } .ds-btn-main:disabled { cursor:not-allowed; background:#3d3d3d; color:#c4c4c4; }"
+      "css": ".ds-btn-main { display:inline-flex; min-height:40px; align-items:center; justify-content:center; padding:0 16px; border-radius:6px; font:600 14px/1.45 'Archivo',system-ui,sans-serif; transition:background-color 150ms cubic-bezier(.4,0,.2,1),color 150ms cubic-bezier(.4,0,.2,1),border-color 150ms cubic-bezier(.4,0,.2,1); border:0; background:#ffd21f; color:#161300; } .ds-btn-main:hover { background:#ffe173; } .ds-btn-main:active { background:#ffd21f; } .ds-btn-main:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; } .ds-btn-main:disabled { cursor:not-allowed; background:#3d3d3d; color:#c4c4c4; }"
     },
     {
       "name": "Nút AI viền",
@@ -290,7 +295,7 @@
       "refersTo": "button-ai",
       "description": "AI chỉnh ảnh khi ảnh đã được chỉnh.",
       "html": "<button class=\"ds-btn-ai\">AI chỉnh ảnh</button>",
-      "css": ".ds-btn-ai { display:inline-flex; min-height:40px; align-items:center; justify-content:center; padding:0 16px; border-radius:6px; font:600 14px/1.45 'Archivo Variable',system-ui,sans-serif; transition:background-color 150ms cubic-bezier(.4,0,.2,1),color 150ms cubic-bezier(.4,0,.2,1),border-color 150ms cubic-bezier(.4,0,.2,1); border:2px solid #ffd21f; background:transparent; color:#ffd21f; } .ds-btn-ai:hover { background:#ffd21f; color:#161300; } .ds-btn-ai:active { background:#ffe173; } .ds-btn-ai:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; } .ds-btn-ai:disabled { cursor:not-allowed; border-color:#767676; background:transparent; color:#c4c4c4; }"
+      "css": ".ds-btn-ai { display:inline-flex; min-height:40px; align-items:center; justify-content:center; padding:0 16px; border-radius:6px; font:600 14px/1.45 'Archivo',system-ui,sans-serif; transition:background-color 150ms cubic-bezier(.4,0,.2,1),color 150ms cubic-bezier(.4,0,.2,1),border-color 150ms cubic-bezier(.4,0,.2,1); border:2px solid #ffd21f; background:transparent; color:#ffd21f; } .ds-btn-ai:hover { background:#ffd21f; color:#161300; } .ds-btn-ai:active { background:#ffe173; } .ds-btn-ai:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; } .ds-btn-ai:disabled { cursor:not-allowed; border-color:#767676; background:transparent; color:#c4c4c4; }"
     },
     {
       "name": "Nút thường",
@@ -298,7 +303,7 @@
       "refersTo": "button-plain",
       "description": "Hoàn tác, Đặt lại, Giữ xem ảnh gốc và các việc phụ.",
       "html": "<button class=\"ds-btn-plain\">Hoàn tác</button>",
-      "css": ".ds-btn-plain { display:inline-flex; min-height:40px; align-items:center; justify-content:center; padding:0 16px; border-radius:6px; font:600 14px/1.45 'Archivo Variable',system-ui,sans-serif; transition:background-color 150ms cubic-bezier(.4,0,.2,1),color 150ms cubic-bezier(.4,0,.2,1),border-color 150ms cubic-bezier(.4,0,.2,1); border:1px solid #767676; background:transparent; color:#f2f2f2; } .ds-btn-plain:hover { border-color:#f2f2f2; background:#3d3d3d; } .ds-btn-plain:active { background:#303030; } .ds-btn-plain:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; } .ds-btn-plain:disabled { cursor:not-allowed; border-color:#3d3d3d; background:transparent; color:#767676; }"
+      "css": ".ds-btn-plain { display:inline-flex; min-height:40px; align-items:center; justify-content:center; padding:0 16px; border-radius:6px; font:600 14px/1.45 'Archivo',system-ui,sans-serif; transition:background-color 150ms cubic-bezier(.4,0,.2,1),color 150ms cubic-bezier(.4,0,.2,1),border-color 150ms cubic-bezier(.4,0,.2,1); border:1px solid #767676; background:transparent; color:#f2f2f2; } .ds-btn-plain:hover { border-color:#f2f2f2; background:#3d3d3d; } .ds-btn-plain:active { background:#303030; } .ds-btn-plain:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; } .ds-btn-plain:disabled { cursor:not-allowed; border-color:#3d3d3d; background:transparent; color:#767676; }"
     },
     {
       "name": "Ô mong muốn",
@@ -306,7 +311,7 @@
       "refersTo": "wish-input",
       "description": "Nơi người dùng tả ảnh họ muốn cho AI.",
       "html": "<textarea class=\"ds-wish\" rows=\"2\" aria-label=\"Bạn muốn ảnh trông thế nào?\" placeholder=\"Ví dụ: ấm, hoài cổ. Để trống thì AI tự chọn.\"></textarea>",
-      "css": ".ds-wish { box-sizing:border-box; width:282px; resize:none; border:1px solid #767676; border-radius:6px; background:#1a1a1a; color:#f2f2f2; padding:8px 12px; font:400 14px/1.45 'Archivo Variable',system-ui,sans-serif; } .ds-wish::placeholder { color:#c4c4c4; } .ds-wish:hover { border-color:#c4c4c4; } .ds-wish:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; }"
+      "css": ".ds-wish { box-sizing:border-box; width:282px; resize:none; border:1px solid #767676; border-radius:6px; background:#1a1a1a; color:#f2f2f2; padding:8px 12px; font:400 14px/1.45 'Archivo',system-ui,sans-serif; } .ds-wish::placeholder { color:#c4c4c4; } .ds-wish:hover { border-color:#c4c4c4; } .ds-wish:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; }"
     },
     {
       "name": "Thanh kéo",
@@ -314,7 +319,7 @@
       "refersTo": "slider-thumb",
       "description": "Tên, giá trị, rãnh và một câu giúp.",
       "html": "<div class=\"ds-slider\"><div class=\"ds-slider-head\"><span>Sáng</span><output>0,00</output></div><div class=\"ds-slider-rail\"><input class=\"ds-slider-input\" type=\"range\" min=\"-3\" max=\"3\" step=\"0.05\" value=\"0\" aria-label=\"Sáng\"></div><p class=\"ds-slider-help\">Làm cả ảnh sáng lên hoặc tối đi.</p></div>",
-      "css": ".ds-slider { width:282px; background:#2a2a2a; color:#f2f2f2; font:400 14px/1.45 'Archivo Variable',system-ui,sans-serif; } .ds-slider-head { display:flex; justify-content:space-between; font-weight:600; font-variant-numeric:tabular-nums; } .ds-slider-rail { position:relative; margin-top:4px; } .ds-slider-input { position:relative; display:block; width:100%; height:24px; margin:0; appearance:none; background:transparent; } .ds-slider-input::-webkit-slider-runnable-track { height:3px; border-radius:2px; background:#8a8a8a; } .ds-slider-input::-webkit-slider-thumb { appearance:none; width:18px; height:18px; margin-top:-7.5px; border-radius:50%; background:#f2f2f2; box-shadow:0 1px 3px rgb(0 0 0 / .5); } .ds-slider-input:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; } .ds-slider-input:disabled { opacity:.4; } .ds-slider-help { margin:0; font-size:12px; line-height:16px; color:#c4c4c4; }"
+      "css": ".ds-slider { width:282px; background:#2a2a2a; color:#f2f2f2; font:400 14px/1.45 'Archivo',system-ui,sans-serif; } .ds-slider-head { display:flex; justify-content:space-between; font-weight:600; font-variant-numeric:tabular-nums; } .ds-slider-rail { position:relative; margin-top:4px; } .ds-slider-input { position:relative; display:block; width:100%; height:24px; margin:0; appearance:none; background:transparent; } .ds-slider-input::-webkit-slider-runnable-track { height:3px; border-radius:2px; background:#8a8a8a; } .ds-slider-input::-webkit-slider-thumb { appearance:none; width:18px; height:18px; margin-top:-7.5px; border-radius:50%; background:#f2f2f2; box-shadow:0 1px 3px rgb(0 0 0 / .5); } .ds-slider-input:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; } .ds-slider-input:disabled { opacity:.4; } .ds-slider-help { margin:0; font-size:12px; line-height:16px; color:#c4c4c4; }"
     },
     {
       "name": "Thanh AI đã kéo",
@@ -322,7 +327,7 @@
       "refersTo": "slider-thumb-ai",
       "description": "Vệt sáp chạy từ vị trí cũ, có vạch chéo, tới vị trí AI kéo.",
       "html": "<div class=\"ds-aislider\"><div class=\"ds-aislider-head\"><span>Cường độ</span><output>80</output></div><div class=\"ds-aislider-rail\"><svg class=\"ds-aislider-stroke\" viewBox=\"0 0 100 10\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path d=\"M0 6C18 3 34 7.5 52 5S84 3.5 100 5.5\" stroke-width=\"5\" stroke-linecap=\"round\" vector-effect=\"non-scaling-stroke\"/></svg><svg class=\"ds-aislider-tick\" viewBox=\"0 0 10 20\" aria-hidden=\"true\"><path d=\"M6.5 2C5.5 7 5 12 3.5 18\" stroke-width=\"2.5\" stroke-linecap=\"round\"/></svg><input class=\"ds-aislider-input\" type=\"range\" min=\"0\" max=\"100\" value=\"80\" aria-label=\"Cường độ\"></div><p class=\"ds-aislider-help\">Kéo về trái để màu phim nhẹ đi. <span class=\"ds-aislider-ai\">AI đã kéo từ 100.</span></p></div>",
-      "css": ".ds-aislider { width:282px; background:#2a2a2a; color:#f2f2f2; font:400 14px/1.45 'Archivo Variable',system-ui,sans-serif; } .ds-aislider-head { display:flex; justify-content:space-between; font-weight:600; font-variant-numeric:tabular-nums; } .ds-aislider-rail { position:relative; margin-top:4px; } .ds-aislider-input { position:relative; display:block; width:100%; height:24px; margin:0; appearance:none; background:transparent; } .ds-aislider-input::-webkit-slider-runnable-track { height:3px; border-radius:2px; background:#8a8a8a; } .ds-aislider-input::-webkit-slider-thumb { appearance:none; width:18px; height:18px; margin-top:-7.5px; border-radius:50%; background:#ffd21f; box-shadow:0 1px 3px rgb(0 0 0 / .5); } .ds-aislider-input:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; } .ds-aislider-input:disabled { opacity:.4; } .ds-aislider-help { margin:0; font-size:12px; line-height:16px; color:#c4c4c4; } .ds-aislider-stroke,.ds-aislider-tick { position:absolute; fill:none; stroke:#ffd21f; } .ds-aislider-stroke { top:6px; height:12px; left:calc(9px + (100% - 18px) * .8); width:calc((100% - 18px) * .2); } .ds-aislider-tick { top:2px; width:10px; height:20px; left:calc(100% - 9px); transform:translateX(-50%); } .ds-aislider-ai { color:#ffd21f; }"
+      "css": ".ds-aislider { width:282px; background:#2a2a2a; color:#f2f2f2; font:400 14px/1.45 'Archivo',system-ui,sans-serif; } .ds-aislider-head { display:flex; justify-content:space-between; font-weight:600; font-variant-numeric:tabular-nums; } .ds-aislider-rail { position:relative; margin-top:4px; } .ds-aislider-input { position:relative; display:block; width:100%; height:24px; margin:0; appearance:none; background:transparent; } .ds-aislider-input::-webkit-slider-runnable-track { height:3px; border-radius:2px; background:#8a8a8a; } .ds-aislider-input::-webkit-slider-thumb { appearance:none; width:18px; height:18px; margin-top:-7.5px; border-radius:50%; background:#ffd21f; box-shadow:0 1px 3px rgb(0 0 0 / .5); } .ds-aislider-input:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; } .ds-aislider-input:disabled { opacity:.4; } .ds-aislider-help { margin:0; font-size:12px; line-height:16px; color:#c4c4c4; } .ds-aislider-stroke,.ds-aislider-tick { position:absolute; fill:none; stroke:#ffd21f; } .ds-aislider-stroke { top:6px; height:12px; left:calc(9px + (100% - 18px) * .8); width:calc((100% - 18px) * .2); } .ds-aislider-tick { top:2px; width:10px; height:20px; left:calc(100% - 9px); transform:translateX(-50%); } .ds-aislider-ai { color:#ffd21f; }"
     },
     {
       "name": "Ảnh đang mở trong dải ảnh",
@@ -330,7 +335,7 @@
       "refersTo": "film-label-selected",
       "description": "Vòng bút sáp tự vẽ quanh ảnh đang mở.",
       "html": "<button class=\"ds-frame\" aria-current=\"true\"><span class=\"ds-frame-box\"><span class=\"ds-frame-photo\"></span><svg class=\"ds-frame-wax\" viewBox=\"0 0 108 100\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path d=\"M20 12C60 0 104 14 102 48S66 100 34 92 0 60 8 34 40 6 74 10\" pathLength=\"1\" stroke-width=\"4\" stroke-linecap=\"round\" vector-effect=\"non-scaling-stroke\"/></svg></span><span class=\"ds-frame-name\">IMG_6018</span></button>",
-      "css": ".ds-frame { display:block; width:94px; margin:12px; padding:0; border:0; background:#0e0e0e; text-align:left; } .ds-frame-box { position:relative; display:flex; align-items:center; aspect-ratio:1; } .ds-frame-photo { width:100%; aspect-ratio:3/2; background:#1a1a1a; transition:opacity 150ms; } .ds-frame:hover .ds-frame-photo,.ds-frame:active .ds-frame-photo { opacity:.85; } .ds-frame-wax { position:absolute; left:-6px; top:-8px; width:calc(100% + 12px); height:calc(100% + 16px); fill:none; stroke:#ffd21f; pointer-events:none; } .ds-frame-wax path { stroke-dasharray:1; animation:ds-draw .55s cubic-bezier(.22,1,.36,1) both; } .ds-frame-name { display:block; margin-top:6px; color:#ffd21f; font:600 12px/16px 'Archivo Variable',system-ui,sans-serif; } .ds-frame:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; } @keyframes ds-draw { from { stroke-dashoffset:1; } } @media (prefers-reduced-motion:reduce) { .ds-frame-wax path { animation:none; } }"
+      "css": ".ds-frame { display:block; width:94px; margin:12px; padding:0; border:0; background:#0e0e0e; text-align:left; } .ds-frame-box { position:relative; display:flex; align-items:center; aspect-ratio:1; } .ds-frame-photo { width:100%; aspect-ratio:3/2; background:#1a1a1a; transition:opacity 150ms; } .ds-frame:hover .ds-frame-photo,.ds-frame:active .ds-frame-photo { opacity:.85; } .ds-frame-wax { position:absolute; left:-6px; top:-8px; width:calc(100% + 12px); height:calc(100% + 16px); fill:none; stroke:#ffd21f; pointer-events:none; } .ds-frame-wax path { stroke-dasharray:1; animation:ds-draw .55s cubic-bezier(.22,1,.36,1) both; } .ds-frame-name { display:block; margin-top:6px; color:#ffd21f; font:600 12px/16px 'Archivo',system-ui,sans-serif; } .ds-frame:focus-visible { outline:2px solid #f2f2f2; outline-offset:2px; } @keyframes ds-draw { from { stroke-dashoffset:1; } } @media (prefers-reduced-motion:reduce) { .ds-frame-wax path { animation:none; } }"
     },
     {
       "name": "Ô màu phim",
@@ -338,7 +343,15 @@
       "refersTo": "film-label",
       "description": "Màu phim xem thử trên ảnh đang mở; đang chọn thì viền và tên vàng.",
       "html": "<label class=\"ds-film\"><input class=\"ds-film-input\" type=\"radio\" name=\"ds-film\" checked><span class=\"ds-film-photo\"></span><span class=\"ds-film-name\">Provia</span></label>",
-      "css": ".ds-film { position:relative; display:block; width:78px; margin:6px; text-align:center; } .ds-film-input { position:absolute; inset:0; z-index:1; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; } .ds-film-photo { display:block; aspect-ratio:3/2; background:#1a1a1a; } .ds-film:hover .ds-film-photo,.ds-film:active .ds-film-photo { opacity:.85; } .ds-film-input:checked ~ .ds-film-photo { outline:3px solid #ffd21f; } .ds-film-input:focus-visible ~ .ds-film-photo { outline:2px solid #f2f2f2; outline-offset:4px; } .ds-film-name { display:block; margin-top:6px; color:#c4c4c4; font:400 12px/1.25 'Archivo Variable',system-ui,sans-serif; } .ds-film-input:checked ~ .ds-film-name { color:#ffd21f; font-weight:600; }"
+      "css": ".ds-film { position:relative; display:block; width:78px; margin:6px; text-align:center; } .ds-film-input { position:absolute; inset:0; z-index:1; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; } .ds-film-photo { display:block; aspect-ratio:3/2; background:#1a1a1a; } .ds-film:hover .ds-film-photo,.ds-film:active .ds-film-photo { opacity:.85; } .ds-film-input:checked ~ .ds-film-photo { outline:3px solid #ffd21f; } .ds-film-input:focus-visible ~ .ds-film-photo { outline:2px solid #f2f2f2; outline-offset:4px; } .ds-film-name { display:block; margin-top:6px; color:#c4c4c4; font:400 12px/1.25 'Archivo',system-ui,sans-serif; } .ds-film-input:checked ~ .ds-film-name { color:#ffd21f; font-weight:600; }"
+    },
+    {
+      "name": "Thông báo nổi",
+      "kind": "notice",
+      "refersTo": "notice",
+      "description": "Nổi ở đáy vùng ảnh. Lỗi có viền và chữ đỏ nhạt, lệnh ở hàng riêng, và ở lại tới khi được đóng.",
+      "html": "<div class=\"ds-notice\" role=\"status\"><b>Đã xuất 3 ảnh.</b><a>Hiện trong Finder</a><a>Đóng</a></div>",
+      "css": ".ds-notice { display:flex; align-items:center; gap:16px; max-width:560px; padding:8px 16px; border:1px solid #767676; border-radius:8px; background:#0e0e0e; color:#f2f2f2; box-shadow:0 4px 16px rgb(0 0 0 / .5); font:600 14px/20px Archivo,system-ui,sans-serif; } .ds-notice b { flex:1; } .ds-notice a { color:#c4c4c4; font-size:12px; font-weight:400; text-decoration:underline; }"
     }
   ],
   "narrative": {
@@ -411,6 +424,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "e1808a175dd61a5efa95508b72e0a1cb26576614a47f648d695c9c4e84550788"
+    "digest": "a8ee3651acfecb908c938bc9aa671332ec9a5175e95b3ea0eff64dedb6bc7d9e"
   }
 }

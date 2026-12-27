@@ -210,10 +210,10 @@ Nét bút sáp là hình SVG vẽ tay, đầu nét tròn, hơi lệch: vòng qua
 ### Buttons
 Chắc và quen thuộc; độ nặng của nút nói việc nào là việc chính.
 - **Shape:** bo nhẹ (6px), cao tối thiểu 40px, lề ngang 16px, chữ 600.
-- **Main:** nền vàng bút sáp, chữ mực trên sáp. Rê chuột sang vàng nhạt, nhấn về vàng gốc. Khi khoá: nền xám nổi, chữ xám phụ.
+- **Main:** nền vàng bút sáp, chữ mực trên sáp. Rê chuột sang vàng nhạt. Khi khoá: nền xám nổi, chữ xám phụ.
 - **AI:** viền vàng 2px, chữ vàng, nền trong. Rê chuột thì đặc vàng. Khi khoá: viền xám đường kẻ, chữ xám phụ.
 - **Plain:** viền xám 1px, chữ trắng mực. Rê chuột thì viền trắng và nền xám nổi. Khi khoá: chữ về xám đường kẻ.
-- **Focus:** viền ngoài trắng mực 2px, cách 2px, giống nhau ở mọi điều khiển trừ ô màu phim (cách 4px). Màu đổi trong 150ms.
+- **Focus:** vòng trắng mực 2px, cách 2px, giống nhau ở nút, ô màu phim, thanh kéo và "Nâng cao". Lệnh dạng chữ nằm trên nhiều nền nên tiêu điểm là đảo màu: nền trắng, chữ đen.
 - **Lệnh dạng chữ:** việc phụ như "Hoàn tác đề xuất" hay "Thêm ảnh mẫu có màu bạn thích" là chữ gạch chân, vùng bấm cao tối thiểu 32px.
 
 **The Một Việc Chính Rule.** Khi ảnh chưa chỉnh, "AI chỉnh ảnh" là nút đặc và "Xuất ảnh" là nút thường. Khi ảnh đã chỉnh, "Xuất ảnh" thành nút đặc và "AI chỉnh ảnh" lùi về nút viền vàng.
@@ -237,29 +237,29 @@ Một hàng gồm tên bên trái, giá trị bên phải, rãnh, rồi câu gi�
 
 ### Vệt bút sáp trên thanh
 Dấu riêng của app: cho thấy AI đã làm gì và làm từ đâu.
-- **Hình:** vạch chéo ở vị trí cũ, vệt sáp từ đó tới vị trí AI kéo tới, núm chuyển vàng. Câu giúp thêm "AI đã kéo từ …" màu vàng.
+- **Hình:** vạch chéo ở vị trí cũ, vệt sáp từ đó tới vị trí AI kéo tới, núm chuyển vàng. Ngay sau câu giúp, cùng dòng, là "AI đã kéo từ …" màu vàng.
 - **Chuyển động:** núm và vệt chạy tới chỗ mới trong 0,5 giây, chậm dần. Khi hệ thống bật giảm chuyển động thì hiện ngay kết quả.
 
 **The Dấu AI Rule.** Vệt sáp chỉ ở thanh còn đúng giá trị AI đặt. Người dùng kéo thanh đi chỗ khác thì dấu AI trên thanh đó biến mất.
 
 ### Ảnh lớn
 - **Vừa khung:** có lề mặt bàn quanh ảnh. Bấm đúp hoặc `Z` để phóng.
-- **100%:** một điểm ảnh trên một điểm vật lý của màn hình. Ảnh lấp hết vùng giữa, có nhãn "100%"; con trỏ hình bàn tay, kéo hoặc cuộn để đi và dừng ở mép ảnh.
+- **100%:** một điểm ảnh trên một điểm vật lý của màn hình. Ảnh lấp hết vùng giữa, có nhãn "100%", và "đang làm nét…" tới khi bản đủ điểm ảnh sẵn sàng; con trỏ hình bàn tay, kéo hoặc cuộn để đi và dừng ở mép ảnh.
 
 ### Phím tắt
 Phím hiện ở ba chỗ, đều lấy từ một bảng trong `commands.rs`: thanh menu, lời nhắc khi rê chuột, và bảng phím tắt (⌘/). Trong bảng, mỗi phím nằm trong ô xám hốc bo 4px.
 
 ### Inputs / Fields
-- **Ô "Bạn muốn ảnh trông thế nào?":** nền xám hốc, viền xám đường kẻ 1px, bo 6px, hai dòng. Rê chuột thì viền sáng lên; focus dùng viền trắng chung. Chữ gợi ý dùng xám chữ phụ.
+- **Ô "Bạn muốn ảnh trông thế nào?":** nền xám hốc, viền xám đường kẻ 1px, bo 6px, hai dòng. Khi đang gõ thì viền trắng. Chữ gợi ý dùng xám chữ phụ.
 - **Ô lệnh:** nền xám hốc, phông đơn cách 12px, nút "Sao chép" đổi thành "Đã chép".
 
 ### Thông báo và hộp thoại
 - **Thông báo thay cho ảnh:** tiêu đề, một câu, rồi nút để làm tiếp; canh trái trong khối rộng tối đa 448px giữa mặt bàn. Dùng cho lần đầu mở, thư mục trống và lỗi.
-- **Thông báo nổi:** nền đen dải phim, viền 1px, bo 8px, rộng tối đa 560px, ở giữa đáy vùng ảnh. Mỗi loại có hình riêng: dấu tích, mũi tên xuống, tam giác. Lỗi thêm viền và chữ đỏ nhạt. Lệnh dạng chữ nằm bên phải, như "Hiện trong Finder" hay "Thử lại".
+- **Thông báo nổi:** nền đen dải phim, viền 1px, bo 8px, rộng tối đa 560px, ở giữa đáy vùng ảnh. Mỗi loại có hình riêng: dấu tích, mũi tên xuống, tam giác. Lỗi thêm viền và chữ đỏ nhạt. Lệnh dạng chữ nằm bên phải; ở thông báo lỗi thì xuống hàng riêng, để câu nói cách làm không bị cắt. Ví dụ "Hiện trong Finder" hay "Thử lại".
   - Việc xong tự tắt sau 5 giây, trừ khi con trỏ đang ở trên. Lỗi ở lại tới khi được đóng hoặc xử lý xong.
   - Việc đang chạy có số ảnh, thanh trắng mực cao 4px và lệnh "Dừng". Không dùng vàng, vì nó không phải lựa chọn hay dấu AI.
 - **Đang chờ:** chữ mờ tỏ nhẹ (1,4 giây một nhịp) với câu nói rõ đang làm gì.
-- **Hộp thoại:** chỉ có hai: hỏi trước khi gửi ảnh cho AI lần đầu, và bảng phím tắt. Nền xám bảng, viền 1px, bo 8px, nút chính ở bên phải.
+- **Hộp thoại:** Tab chỉ đi trong hộp thoại, Esc để đóng. Chỉ có hai: hỏi trước khi gửi ảnh cho AI lần đầu, và bảng phím tắt. Nền xám bảng, viền 1px, bo 8px, nút chính ở bên phải.
 
 ## Do's and Don'ts
 
