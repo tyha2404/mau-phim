@@ -91,6 +91,9 @@ fn smallest_window_works(cx: &mut TestAppContext) {
     assert_eq!((open.selected(), open.visible()), (Some(true), true));
     let bounds = open.bounds();
     assert!(f32::from(bounds.top()) >= 0. && f32::from(bounds.bottom()) <= 640.);
+    bench.press(cx, "up");
+    bench.wait(cx, "ảnh hàng trên", |view| view.is_ready());
+    assert_eq!(bench.find(cx, "photo-Z_13").unwrap().selected(), Some(true));
 }
 
 #[gpui_kit::test]

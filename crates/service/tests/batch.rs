@@ -6,8 +6,7 @@ use std::{
 };
 
 use mau_phim_core::edits::{Edit, Params, Suggestion, file_for, load, save};
-use mau_phim_service::{Reply, Service};
-use serde_json::{Value, json};
+use mau_phim_service::{Item, Job, Service};
 
 fn photos(dir: &Path, count: usize) -> Vec<PathBuf> {
     let sample = concat!(env!("CARGO_MANIFEST_DIR"), "/../../samples/m3.jpg");
@@ -19,22 +18,15 @@ fn photos(dir: &Path, count: usize) -> Vec<PathBuf> {
     (1..=count).map(copy).collect()
 }
 
-fn call(service: &Service, command: &str, args: Value) -> Value {
-    match service.call(command, args).unwrap_or_else(|e| panic!("{command}: {e:?}")) {
-        Reply::Json(value) => value,
-        Reply::Jpeg(_) => panic!("cần JSON"),
-    }
-}
-
 /// Đợi tới khi trạng thái xuất thoả `ready`.
-fn wait(service: &Service, job: &Value, ready: impl Fn(&Value) -> bool) -> Value {
+fn wait(service: &Service, job: u64, ready: impl Fn(&Job) -> bool) -> Job {
     let started = Instant::now();
     loop {
-        let status = call(service, "export_status", json!({"job": job}));
+        let status = service.export_status(job).unwrap();
         if ready(&status) {
             return status;
         }
-        assert!(started.elapsed() < Duration::from_secs(60), "chờ quá lâu: {status}");
+        assert!(started.elapsed() < Duration::from_secs(60), "chờ quá lâu: {} ảnh xong", status.done);
         sleep(Duration::from_millis(10));
     }
 }
@@ -57,39 +49,40 @@ fn applies_to_selected_photos() {
     fs::write(file_for(&all[3]).with_file_name("IMG_4.JPG.json"), r#"{"version": 9, "params": {}}"#).unwrap();
 
     let new = Params { film: "velvia".into(), shadows: 20.0, ..Params::default() };
-    let results = call(&service, "apply_edit", json!({"paths": all[..].to_vec(), "params": new}));
+    let results = service.apply_edit(&all, &new);
     for photo in &all[..3] {
         assert_eq!(load(photo).unwrap().unwrap().params, new);
     }
     assert_eq!(load(&all[1]).unwrap().unwrap().ai, Some(ai), "giữ đề xuất AI cũ");
     // Trả về bản trước đó, để hoàn tác được cho từng ảnh.
-    assert_eq!(results[1]["path"], json!(all[1]));
-    assert_eq!(results[1]["before"], json!(old));
-    assert_eq!(results[0]["before"], json!(Params::default()));
-    assert!(results[0].get("error").is_none());
-    assert_eq!(results[3]["error"]["kind"], "newer_version", "một ảnh lỗi không chặn ảnh khác");
+    assert_eq!(results[1].path, all[1]);
+    assert_eq!(results[1].before, Some(old));
+    assert_eq!(results[0].before, Some(Params::default()));
+    assert!(results[0].error.is_none());
+    assert_eq!(results[3].error.as_ref().unwrap().kind, "newer_version", "một ảnh lỗi không chặn ảnh khác");
 }
 
 #[test]
 fn export_can_be_stopped() {
     let (dir, out) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let service = Service::default();
-    let items: Vec<Value> = photos(dir.path(), 5).iter().map(|p| json!({"path": p, "params": {}})).collect();
-    let job = call(&service, "export", json!({"items": items, "folder": out.path()}));
-    let status = wait(&service, &job, |s| s["done"].as_u64() >= Some(1));
-    assert_eq!((&status["total"], &status["finished"], &status["stopped"]), (&json!(5), &json!(false), &json!(false)));
-    call(&service, "export_cancel", json!({"job": job}));
+    let items = photos(dir.path(), 5).into_iter();
+    let items = items.map(|path| Item { path, params: Some(Params::default()) }).collect();
+    let job = service.export(items, out.path().into());
+    let status = wait(&service, job, |s| s.done >= 1);
+    assert_eq!((status.total, status.finished, status.stopped), (5, false, false));
+    service.export_cancel(job).unwrap();
 
-    let status = wait(&service, &job, |s| s["finished"] == true);
-    assert_eq!(status["stopped"], true);
-    let files = status["files"].as_array().unwrap();
-    assert!(!files.is_empty() && files.len() < 5, "{status}");
+    let status = wait(&service, job, |s| s.finished);
+    assert!(status.stopped);
+    let files = status.files;
+    assert!(!files.is_empty() && files.len() < 5, "{files:?}");
     sleep(Duration::from_millis(300));
     assert_eq!(names(out.path()).len(), files.len(), "không để lại file dở và không xuất tiếp");
-    for file in files {
-        mau_phim_core::photo::open(Path::new(file.as_str().unwrap())).unwrap();
+    for file in &files {
+        mau_phim_core::photo::open(Path::new(file)).unwrap();
     }
-    assert!(service.call("export_cancel", json!({"job": 99})).is_err());
+    assert!(service.export_cancel(99).is_err());
 }
 
 #[test]
@@ -103,14 +96,15 @@ fn one_bad_photo_does_not_stop_the_rest() {
     save(&good[1], &Edit { version: 1, params: velvia.clone(), ai: None }).unwrap();
 
     // Không kèm thông số thì dùng bản chỉnh đã lưu của ảnh đó.
-    let items = json!([{"path": good[0], "params": velvia}, {"path": broken}, {"path": good[1]}]);
-    let job = call(&service, "export", json!({"items": items, "folder": out.path()}));
-    let status = wait(&service, &job, |s| s["finished"] == true);
-    assert_eq!((&status["done"], &status["stopped"]), (&json!(3), &json!(false)));
+    let item = |path: &PathBuf, params| Item { path: path.clone(), params };
+    let items = vec![item(&good[0], Some(velvia)), item(&broken, None), item(&good[1], None)];
+    let job = service.export(items, out.path().into());
+    let status = wait(&service, job, |s| s.finished);
+    assert_eq!((status.done, status.stopped), (3, false));
     assert_eq!(names(out.path()), ["IMG_1.jpg", "IMG_2.jpg"]);
-    let errors = status["errors"].as_array().unwrap();
+    let errors = status.errors;
     assert_eq!(errors.len(), 1);
-    assert_eq!((&errors[0]["path"], &errors[0]["error"]["kind"]), (&json!(broken), &json!("unreadable_photo")));
+    assert_eq!((&errors[0].path, errors[0].error.kind), (&broken, "unreadable_photo"));
     let bytes = |name: &str| fs::read(out.path().join(name)).unwrap();
     assert!(bytes("IMG_1.jpg") == bytes("IMG_2.jpg"), "cùng ảnh, cùng thông số thì ra cùng file");
 }

@@ -12,6 +12,7 @@ use std::{
 };
 
 use ai::Ai;
+use image::RgbImage;
 use mau_phim_core::{
     Error,
     develop::{self, preview},
@@ -19,7 +20,6 @@ use mau_phim_core::{
     export, film, folder,
     photo::{self, Photo},
 };
-use image::RgbImage;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
 

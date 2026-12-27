@@ -4,18 +4,10 @@
 use std::{fs, path::Path, thread, time::Duration};
 
 use mau_phim_core::edits::{self, Params};
-use mau_phim_service::{Reply, Service};
-use serde_json::{Value, json};
+use mau_phim_service::{Item, Service};
 
 const GOLDEN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden");
 const PHOTO: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../samples/m3.jpg");
-
-fn call(service: &Service, command: &str, args: Value) -> Value {
-    match service.call(command, args).unwrap() {
-        Reply::Json(value) => value,
-        Reply::Jpeg(_) => panic!("{command} trả về ảnh"),
-    }
-}
 
 /// Mã băm FNV-1a của mọi điểm ảnh.
 fn hash(file: &Path) -> String {
@@ -33,11 +25,12 @@ fn old_edits_open() {
     fs::create_dir(dir.path().join(".mauphim")).unwrap();
     fs::copy(format!("{GOLDEN}/IMG_1.JPG.json"), edits::file_for(&photo)).unwrap();
 
-    let edit = &call(&Service::default(), "open_photo", json!({"path": photo}))["edit"];
-    assert_eq!(edit["params"]["film"], "classic-chrome");
-    assert_eq!(edit["params"]["exposure"], 0.5);
-    assert_eq!(edit["ai"]["before"]["film"], "velvia");
-    assert_eq!(edit["ai"]["reason"], "Ảnh hơi tối và lạnh.");
+    let edit = Service::default().open_photo(&photo).unwrap().edit.unwrap();
+    let ai = edit.ai.unwrap();
+    assert_eq!(edit.params.film, "classic-chrome");
+    assert_eq!(edit.params.exposure, 0.5);
+    assert_eq!(ai.before.unwrap().film, "velvia");
+    assert_eq!(ai.reason, "Ảnh hơi tối và lạnh.");
 }
 
 #[test]
@@ -48,16 +41,15 @@ fn old_exports_match() {
     let service = Service::default();
     let mut found = Vec::new();
     for (params, _) in &golden {
-        let job =
-            call(&service, "export", json!({"items": [{"path": PHOTO, "params": params}], "folder": dir.path()}));
+        let job = service.export(vec![Item { path: PHOTO.into(), params: Some(params.clone()) }], dir.path().into());
         let status = loop {
-            let status = call(&service, "export_status", json!({"job": job}));
-            if status["finished"] == true {
+            let status = service.export_status(job).unwrap();
+            if status.finished {
                 break status;
             }
             thread::sleep(Duration::from_millis(20));
         };
-        found.push((params.clone(), hash(Path::new(status["files"][0].as_str().unwrap()))));
+        found.push((params.clone(), hash(Path::new(&status.files[0]))));
     }
     assert_eq!(found, golden);
 }

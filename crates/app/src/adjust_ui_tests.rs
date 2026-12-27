@@ -83,7 +83,7 @@ fn close(bench: &Bench, cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn closing_keeps_the_last_edit(cx: &mut TestAppContext) {
-    let bench = Setup::new().photo("IMG_1.JPG", 1).open(cx);
+    let bench = Setup::new().photo("IMG_1.JPG", 1).photo("IMG_2.JPG", 2).open(cx);
     bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
     let folder = bench.photos();
     // Thư mục bị khoá ghi: báo ngay, nêu tên ảnh, và chưa cho đóng.
@@ -94,6 +94,11 @@ fn closing_keeps_the_last_edit(cx: &mut TestAppContext) {
     let text = cx.read_entity(&bench.view, |view, _| view.notice("save").unwrap().text.clone());
     assert!(text.contains("IMG_1") && text.contains("Chưa lưu được"), "{text}");
     assert_eq!(cx.windows().len(), 1);
+    // Sang ảnh khác thì vẫn nêu đúng ảnh chưa lưu.
+    bench.click(cx, "photo-IMG_2");
+    bench.wait(cx, "ảnh thứ hai", |view| view.is_ready());
+    let text = cx.read_entity(&bench.view, |view, _| view.notice("save").unwrap().text.clone());
+    assert!(text.contains("IMG_1"), "{text}");
 
     // Mở khoá rồi lưu lại thì hết báo lỗi.
     fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
@@ -101,6 +106,8 @@ fn closing_keeps_the_last_edit(cx: &mut TestAppContext) {
     bench.wait(cx, "lưu lại", |view| view.notice("save").is_none());
     assert_eq!(saved(&folder, "IMG_1.JPG").unwrap().film, "velvia");
 
+    bench.click(cx, "photo-IMG_1");
+    bench.wait(cx, "về ảnh đầu", |view| view.is_ready());
     // Đóng ngay sau khi chỉnh: lần chỉnh cuối vẫn được ghi, rồi cửa sổ mới đóng.
     bench.click(cx, "film-acros");
     close(&bench, cx);

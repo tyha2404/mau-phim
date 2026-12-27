@@ -1,12 +1,14 @@
 use std::{
     fs,
+    os::unix::fs::PermissionsExt as _,
     path::{Path, PathBuf},
     thread,
     time::{Duration, Instant},
 };
 
 use base64::{Engine, prelude::BASE64_STANDARD};
-use mau_phim_service::{Failure, Reply, Service};
+use mau_phim_core::edits::Suggestion;
+use mau_phim_service::{Failure, Service};
 use serde_json::{Value, json};
 
 struct Setup {
@@ -19,7 +21,10 @@ impl Setup {
         let dir = tempfile::tempdir().unwrap();
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let claude = dir.path().join("claude");
-        fs::copy(root.join("e2e/fake-claude/claude"), &claude).unwrap();
+        // Chậm hơn hạn chờ ngắn nhất ở dưới một khoảng rõ ràng.
+        let fake = fs::read_to_string(root.join("crates/app/tests/fake-claude.py")).unwrap();
+        fs::write(&claude, fake.replace("time.sleep(1)", "time.sleep(3)")).unwrap();
+        fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
         fs::copy(root.join("samples/m3.CR2"), dir.path().join("a.CR2")).expect("chạy scripts/fetch-sample.sh");
         fs::copy(root.join("samples/m3.jpg"), dir.path().join("mau.jpg")).unwrap();
         Self { service: Service::with_claude(claude, patience), dir }
@@ -29,13 +34,8 @@ impl Setup {
         self.dir.path().join("a.CR2")
     }
 
-    fn suggest(&self, wish: &str, more: Value) -> Result<Value, Failure> {
-        let mut args = json!({"path": self.photo(), "wish": wish, "consent": true});
-        args.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
-        match self.service.call("suggest", args)? {
-            Reply::Json(value) => Ok(value),
-            Reply::Jpeg(_) => panic!("cần JSON"),
-        }
+    fn suggest(&self, wish: &str) -> Result<Suggestion, Failure> {
+        self.service.suggest(&self.photo(), wish, None, true)
     }
 
     fn calls(&self) -> Vec<Value> {
@@ -47,20 +47,16 @@ impl Setup {
 #[test]
 fn sends_only_what_was_agreed() {
     let setup = Setup::new(Duration::from_secs(20));
-    for consent in [json!(false), json!(null), json!("true")] {
-        let refused = setup.suggest("", json!({"consent": consent})).unwrap_err();
-        assert!(["consent_needed", "unknown"].contains(&refused.kind), "{refused:?}");
-    }
-    let unasked = json!({"path": setup.photo(), "wish": ""});
-    assert_eq!(setup.service.call("suggest", unasked).unwrap_err().kind, "consent_needed");
+    let refused = setup.service.suggest(&setup.photo(), "", None, false).unwrap_err();
+    assert_eq!(refused.kind, "consent_needed");
     assert!(setup.calls().is_empty(), "chưa đồng ý thì không gửi gì");
 
     let reference = setup.dir.path().join("mau.jpg");
-    let suggestion = setup.suggest("ấm, hoài cổ", json!({"reference": reference})).unwrap();
-    assert_eq!(suggestion["params"]["film"], "nostalgic-neg");
-    assert_eq!(suggestion["wish"], "ấm, hoài cổ");
-    assert!(suggestion["reason"].as_str().unwrap().contains("ấm"));
-    assert!(!suggestion["at"].as_str().unwrap().is_empty());
+    let suggestion = setup.service.suggest(&setup.photo(), "ấm, hoài cổ", Some(&reference), true).unwrap();
+    assert_eq!(suggestion.params.film, "nostalgic-neg");
+    assert_eq!(suggestion.wish, "ấm, hoài cổ");
+    assert!(suggestion.reason.contains("ấm"));
+    assert!(!suggestion.at.is_empty());
 
     let calls = setup.calls();
     assert_eq!(calls.len(), 1);
@@ -88,8 +84,7 @@ fn sends_only_what_was_agreed() {
 fn ai_problems_are_explained() {
     let missing = Service::with_claude("/khong/co/claude".into(), Duration::from_secs(5));
     let setup = Setup::new(Duration::from_secs(1));
-    let args = json!({"path": setup.photo(), "wish": "", "consent": true});
-    let failure = missing.call("suggest", args).unwrap_err();
+    let failure = missing.suggest(&setup.photo(), "", None, true).unwrap_err();
     assert_eq!(failure.kind, "ai_missing");
     assert!(failure.message.contains("Cài"), "{}", failure.message);
 
@@ -99,7 +94,7 @@ fn ai_problems_are_explained() {
         ("thử-chậm", "ai_timeout", "Thử lại"),
     ] {
         let started = Instant::now();
-        let failure = setup.suggest(wish, json!({})).unwrap_err();
+        let failure = setup.suggest(wish).unwrap_err();
         assert_eq!(failure.kind, kind);
         assert!(failure.message.contains(advice), "{kind}: {}", failure.message);
         assert!(started.elapsed() < Duration::from_millis(2800), "{kind}: phải dừng đúng hạn");
@@ -107,13 +102,13 @@ fn ai_problems_are_explained() {
 
     // Mỗi lúc chỉ một yêu cầu; xong rồi thì nhờ tiếp được.
     let setup = Setup::new(Duration::from_secs(20));
-    setup.suggest("", json!({})).unwrap();
+    setup.suggest("").unwrap();
     thread::scope(|scope| {
-        let slow = scope.spawn(|| setup.suggest("thử-chậm", json!({})));
+        let slow = scope.spawn(|| setup.suggest("thử-chậm"));
         thread::sleep(Duration::from_millis(800));
-        assert_eq!(setup.suggest("", json!({})).unwrap_err().kind, "busy");
+        assert_eq!(setup.suggest("").unwrap_err().kind, "busy");
         slow.join().unwrap().unwrap();
     });
-    setup.suggest("", json!({})).unwrap();
+    setup.suggest("").unwrap();
     assert_eq!(setup.calls().len(), 3);
 }
