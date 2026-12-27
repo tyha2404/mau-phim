@@ -17,7 +17,7 @@ description: "Test-driven task list for a feature"
 - [X] T003 Thêm bộ test `app` vào .specify/tdd.json (`cargo test -p mau-phim-app ui_tests`) và tách nó khỏi `@rust`; viết crates/app/src/test_support.rs: thư mục tạm, ảnh nhỏ, `claude` giả, thư mục cài đặt riêng cho test
 - [X] T004 Viết packaging/macos/Info.plist và scripts/package-macos.sh theo Rowlens, có ký tạm, dùng biểu tượng hiện có
 - [X] T005 Ghi dữ liệu mẫu từ app cũ vào crates/service/tests/golden: file bản chỉnh có dấu AI, và mã băm điểm ảnh của ảnh xuất với vài bộ thông số
-- [ ] T006 Thử trên app đóng gói đặt trong /Applications: thông báo macOS hiện và bấm được; gõ Telex vào một ô chữ. Code thử xong thì bỏ. **DỪNG để người dùng bấm thử**: cho phép thông báo và gõ tiếng Việt là việc chỉ họ làm được
+- [X] T006 Thử trên app đóng gói đặt trong /Applications: thông báo macOS hiện và bấm được; gõ Telex vào một ô chữ. Code thử xong thì bỏ. **DỪNG để người dùng bấm thử**: cho phép thông báo và gõ tiếng Việt là việc chỉ họ làm được
 
 ---
 
@@ -152,7 +152,7 @@ description: "Test-driven task list for a feature"
 - [X] T082 Rà soát hình thức bằng `impeccable-finish-reviewer` trên ảnh chụp app thật và sửa lỗi; cập nhật DESIGN.md, .impeccable/design.json, PRODUCT.md
 - [X] T083 Cập nhật README.md và phần dự án trong CLAUDE.md
 - [X] T084 Chạy `scripts/tdd gate` và `scripts/tdd mutate` trên phần logic; sửa những gì chúng báo
-- [ ] T085 Đóng gói bản cuối; người dùng thử các mục tay trong quickstart.md: EC2 bộ gõ thật, US3/AC5, EC7, SC-005
+- [X] T085 Đóng gói bản cuối; người dùng thử các mục tay trong quickstart.md: EC2 bộ gõ thật, US3/AC5, EC7, SC-005
 
 ---
 
