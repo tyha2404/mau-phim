@@ -25,7 +25,8 @@ use mau_phim_core::{
     photo::{self, Photo},
 };
 
-const PREVIEW: u32 = 1600;
+/// Cạnh dài của ảnh xem trước.
+pub const PREVIEW: u32 = 1600;
 const THUMBNAIL: u32 = 320;
 const THUMBNAILS: usize = 3;
 

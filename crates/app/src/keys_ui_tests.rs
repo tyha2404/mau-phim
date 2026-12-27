@@ -99,6 +99,15 @@ fn every_shortcut_works(cx: &mut TestAppContext) {
     press(cx, "cmd-v");
     assert_eq!(film(&bench, cx), "velvia");
 
+    press(cx, "c");
+    assert!(cx.read_entity(&bench.view, |view, _| view.cropping.is_some()));
+    bench.press(cx, "escape");
+    assert!(cx.read_entity(&bench.view, |view, _| view.cropping.is_none()));
+    for (key, turns) in [("cmd-]", 1), ("cmd-[", 0)] {
+        press(cx, key);
+        assert_eq!(cx.read_entity(&bench.view, |view, _| view.params().crop.turns), turns);
+    }
+
     press(cx, "space");
     assert_eq!(picked(&bench, cx), Some(1));
     press(cx, "space");

@@ -15,6 +15,7 @@ use gpui_kit::{
     Pixels, Render, RenderImage, Task, UniformListScrollHandle, Window, base::TestSupportExt as _, div, prelude::*, px,
 };
 use mau_phim_core::{
+    crop::Crop,
     edits::{Edit, Params, Suggestion},
     film,
     lang::{self, Lang, Say, both, photos, tr},
@@ -26,6 +27,7 @@ use crate::{
     ai_panel::AiPanel,
     commands::*,
     controls::{Look, button},
+    crop_view::Cropping,
     export::Exporting,
     films,
     history::History,
@@ -86,6 +88,11 @@ pub struct Workspace {
     pub(crate) edits: HashMap<PathBuf, History<Params>>,
     pub(crate) edited: Option<Arc<RenderImage>>,
     original: Option<Arc<RenderImage>>,
+    /// Khung cắt của ảnh gốc đang giữ, và của ảnh đang hiện.
+    original_crop: Crop,
+    pub(crate) shown_crop: Crop,
+    /// Đang ở chế độ cắt.
+    pub(crate) cropping: Option<Cropping>,
     pub(crate) comparing: bool,
     pub(crate) samples: HashMap<&'static str, Arc<RenderImage>>,
     queue: RenderQueue<Draw>,
@@ -224,7 +231,8 @@ impl Workspace {
             view.update(cx, |this, cx| this.may_close(window, cx)).unwrap_or(true)
         });
         // Thoát từ Dock không hỏi cửa sổ, nên ghi nốt ngay tại chỗ.
-        cx.on_app_quit(|this, _| {
+        cx.on_app_quit(|this, cx| {
+            this.finish_crop(cx);
             this.saver.flush();
             while let Some((path, edit)) = this.saver.next() {
                 let saved = this.service.save_edit(&path, &edit).is_ok();
@@ -251,6 +259,9 @@ impl Workspace {
             edits: HashMap::new(),
             edited: None,
             original: None,
+            original_crop: Crop::default(),
+            shown_crop: Crop::default(),
+            cropping: None,
             comparing: false,
             samples: HashMap::new(),
             queue: RenderQueue::default(),
@@ -426,6 +437,8 @@ impl Workspace {
     }
 
     fn close_photo(&mut self, cx: &mut Context<Self>) {
+        // Khung đang chọn dở thì được nhận, không mất.
+        self.finish_crop(cx);
         self.photo_round += 1;
         self.queue.clear();
         self.current = None;
@@ -482,7 +495,7 @@ impl Workspace {
                     return;
                 }
             };
-            let plain = !is_edited(&params);
+            let (plain, crop) = (!is_edited(&params), params.crop);
             let current = this.update(cx, |this, cx| {
                 if this.photo_round != round {
                     return false;
@@ -502,6 +515,8 @@ impl Workspace {
                 let latest = history.now().clone();
                 this.info = Some(opened);
                 this.original = plain.then(|| picture.clone());
+                this.shown_crop = shown.crop;
+                this.original_crop = shown.crop;
                 this.edited = Some(picture);
                 // AI có thể vừa trả lời cho ảnh này trong lúc ảnh đang được đọc.
                 if latest != shown {
@@ -513,9 +528,9 @@ impl Workspace {
             if !current.unwrap_or(false) {
                 return;
             }
-            if !plain && let Ok(image) = work(cx, draw(Params::default(), Detail::Preview)).await {
+            if !plain && let Ok(image) = work(cx, draw(Params { crop, ..Params::default() }, Detail::Preview)).await {
                 let kept = this.update(cx, |this, cx| {
-                    if this.photo_round == round {
+                    if this.photo_round == round && this.original_crop == crop {
                         this.original = Some(image);
                         cx.notify();
                     }
@@ -545,7 +560,12 @@ impl Workspace {
     }
 
     pub fn picture(&self) -> Option<Arc<RenderImage>> {
-        if self.comparing && self.original.is_some() {
+        if let Some(cropping) = &self.cropping
+            && cropping.picture.is_some()
+        {
+            return cropping.picture.clone();
+        }
+        if self.comparing && self.original.is_some() && self.original_crop == self.shown_crop {
             return self.zoom.full_original.as_ref().or(self.original.as_ref()).cloned();
         }
         // Vừa thu về mà bản vừa khung chưa dựng xong thì bản cỡ đầy đủ vẫn đúng màu hơn.
@@ -553,7 +573,7 @@ impl Workspace {
     }
 
     pub fn compare(&mut self, on: bool, cx: &mut Context<Self>) {
-        let on = on && self.info.is_some() && is_edited(&self.params());
+        let on = on && self.info.is_some() && self.cropping.is_none() && self.has_look();
         if self.comparing != on {
             self.comparing = on;
             if on {
@@ -568,6 +588,11 @@ impl Workspace {
     pub fn params(&self) -> Params {
         let history = self.current.as_ref().and_then(|path| self.edits.get(path));
         history.map(|history| history.now().clone()).unwrap_or_default()
+    }
+
+    /// Có gì khác ngoài khung cắt, để so với ảnh gốc.
+    pub fn has_look(&self) -> bool {
+        is_edited(&Params { crop: Crop::default(), ..self.params() })
     }
 
     pub fn pick_film(&mut self, id: &str, cx: &mut Context<Self>) {
@@ -680,6 +705,9 @@ impl Workspace {
     /// Đặt một thanh; các lần đặt trong cùng một lần kéo là một bước.
     pub fn slide(&mut self, slider: Slider, value: f32, cx: &mut Context<Self>) {
         self.stop_glide();
+        if slider == Slider::Angle {
+            return self.straighten(value, cx);
+        }
         let same = self.moving == Some(slider);
         let mut changed = false;
         self.edit(cx, true, |history| {
@@ -697,7 +725,11 @@ impl Workspace {
     }
 
     pub fn nudge(&mut self, slider: Slider, steps: f32, cx: &mut Context<Self>) {
-        self.slide(slider, slider.get(&self.params()) + slider.step() * steps, cx);
+        let now = match &self.cropping {
+            Some(cropping) if slider == Slider::Angle => cropping.crop.angle,
+            _ => slider.get(&self.params()),
+        };
+        self.slide(slider, now + slider.step() * steps, cx);
     }
 
     pub fn let_go(&mut self, cx: &mut Context<Self>) {
@@ -772,6 +804,7 @@ impl Workspace {
 
     /// Còn bản chỉnh chưa ghi thì ghi xong đã; `close_if_done` đóng cửa sổ sau.
     fn may_close(&mut self, _: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.finish_crop(cx);
         if self.saver.is_empty() || self.warned {
             return true;
         }
@@ -801,7 +834,10 @@ impl Workspace {
         self.draw(Draw { params: self.params(), detail: self.exact() }, cx);
     }
 
-    fn draw(&mut self, job: Draw, cx: &mut Context<Self>) {
+    fn draw(&mut self, mut job: Draw, cx: &mut Context<Self>) {
+        if let Some(cropping) = &self.cropping {
+            job = Draw { params: Params { crop: cropping.crop, ..job.params }, detail: Detail::Frame };
+        }
         if let Some(turn) = self.queue.request(job) {
             self.run(turn, cx);
         }
@@ -811,12 +847,12 @@ impl Workspace {
         let Some(path) = self.current.clone() else { return };
         let service = self.service.clone();
         cx.spawn(async move |this, cx| {
-            let detail = job.detail;
+            let (detail, crop) = (job.detail, job.params.crop);
             let drawn = work(cx, move || Ok(to_render(service.pixels(&path, &job.params, detail)?))).await;
             this.update(cx, |this, cx| {
                 let Finished { show, next } = this.queue.finish(round);
                 match drawn {
-                    Ok(image) if show => this.show(image, detail, cx),
+                    Ok(image) if show => this.show(image, detail, crop, cx),
                     Err(error) if show => {
                         this.tell(Notice::new("draw", Kind::Error, error.message).act(Act::RetryDraw), cx)
                     }
@@ -831,8 +867,19 @@ impl Workspace {
         .detach();
     }
 
-    fn show(&mut self, image: Arc<RenderImage>, detail: Detail, cx: &mut Context<Self>) {
+    fn show(&mut self, image: Arc<RenderImage>, detail: Detail, crop: Crop, cx: &mut Context<Self>) {
         self.notices.dismiss("draw");
+        if detail == Detail::Frame {
+            // Vừa rời chế độ cắt thì bản này không còn chỗ dùng.
+            let unused = match &mut self.cropping {
+                Some(cropping) => cropping.picture.replace(image),
+                None => Some(image),
+            };
+            unused.into_iter().for_each(|image| drop_later(image, cx));
+            return cx.notify();
+        }
+        self.shown_crop = crop;
+        self.want_original(crop, cx);
         if detail == Detail::Full {
             // Thu về rồi thì bản cỡ đầy đủ tới trễ không còn cần nữa.
             let unused = if self.is_zoomed() { self.zoom.full.replace(image) } else { Some(image) };
@@ -849,6 +896,37 @@ impl Workspace {
             drop_later(old, cx);
         }
         cx.notify();
+    }
+
+    /// Ảnh gốc để so sánh phải có cùng khung cắt.
+    fn want_original(&mut self, crop: Crop, cx: &mut Context<Self>) {
+        if self.original_crop == crop {
+            return;
+        }
+        self.original_crop = crop;
+        self.zoom.full_original.take().into_iter().for_each(|image| drop_later(image, cx));
+        let Some(path) = self.current.clone() else { return };
+        let (service, round) = (self.service.clone(), self.photo_round);
+        let old = self.original.take();
+        old.into_iter()
+            .filter(|old| !self.edited.as_ref().is_some_and(|edited| Arc::ptr_eq(old, edited)))
+            .for_each(|image| drop_later(image, cx));
+        cx.spawn(async move |this, cx| {
+            let params = Params { crop, ..Params::default() };
+            let drawn = work(cx, move || Ok(to_render(service.pixels(&path, &params, Detail::Preview)?))).await;
+            this.update(cx, |this, cx| {
+                // Lỗi thì chỉ là chưa so sánh được với ảnh gốc.
+                if let Ok(image) = drawn
+                    && this.photo_round == round
+                    && this.original_crop == crop
+                {
+                    this.original = Some(image);
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     pub fn is_wide(&self) -> bool {
@@ -874,7 +952,8 @@ impl Workspace {
             |film| (film.name, film.description.text()),
         );
         let details = self.info.as_ref().zip(self.current.as_ref()).map(|(info, path)| {
-            let size = Some(format!("{} × {}", info.width, info.height));
+            let (width, height) = params.crop.size(info.width, info.height);
+            let size = Some(format!("{width} × {height}"));
             let facts: Vec<String> = [info.camera.clone(), info.lens.clone(), size].into_iter().flatten().collect();
             div()
                 .caption()
@@ -915,7 +994,7 @@ impl Workspace {
                 "compare-button",
                 tr("Giữ xem ảnh gốc", "Hold to see original"),
                 Look::Plain,
-                !ready || !edited,
+                !ready || !self.has_look(),
                 Some(tr("Giữ để xem ảnh gốc \\", "Hold to see the original \\").into()),
                 |_, _, _| {},
             ));
@@ -938,7 +1017,11 @@ impl Workspace {
                     button("apply", label, Look::Plain, off, None, apply).into_any_element(),
                 ]
             }
-            None => vec![steps.into_any_element(), compare.into_any_element()],
+            None => {
+                let compare = div().flex_1().min_w_0().child(compare);
+                let row = div().flex().gap_2().child(self.render_crop_button(cx)).child(compare);
+                vec![steps.into_any_element(), row.into_any_element()]
+            }
         };
         div()
             .flex()
@@ -997,8 +1080,10 @@ impl Render for Workspace {
         let margin = if wide { 24. } else { 16. };
         // Có hộp thoại thì không phím nào của cửa sổ chạy; đang gõ chữ thì phím không có ⌘ là của ô chữ.
         let blocked = self.ai.is_consenting() || self.listing;
+        let cropping = self.cropping.is_some();
         let context = match (blocked, self.ai.is_typing(window, cx)) {
             (true, _) => "Blocked",
+            _ if cropping => "Workspace Crop",
             (_, true) => "Workspace",
             _ => "Workspace Photo",
         };
@@ -1016,19 +1101,24 @@ impl Render for Workspace {
             .bg(colour(TABLE))
             // Menu gửi thẳng lệnh, nên có hộp thoại thì phải bỏ hẳn chỗ nhận.
             .when(!blocked, |this| {
+                this.on_action(cx.listener(|this, _: &OpenFolder, _, cx| this.choose_folder(cx)))
+                    .on_action(cx.listener(|this, _: &Export, _, cx| this.export(cx)))
+                    .on_action(cx.listener(|this, _: &AskAi, window, cx| this.ask_ai(window, cx)))
+                    .on_action(cx.listener(|this, _: &ShowShortcuts, window, cx| this.show_shortcuts(window, cx)))
+                    .on_action(cx.listener(|this, _: &TurnLeft, _, cx| this.turn(false, cx)))
+                    .on_action(cx.listener(|this, _: &TurnRight, _, cx| this.turn(true, cx)))
+            })
+            .when(!blocked && !cropping, |this| {
                 this.on_action(cx.listener(|this, _: &PreviousPhoto, _, cx| this.step(-1, cx)))
                     .on_action(cx.listener(|this, _: &NextPhoto, _, cx| this.step(1, cx)))
                     .on_action(cx.listener(|this, _: &PhotoAbove, _, cx| this.step(-(this.columns as isize), cx)))
                     .on_action(cx.listener(|this, _: &PhotoBelow, _, cx| this.step(this.columns as isize, cx)))
                     .on_action(cx.listener(|this, _: &ToggleZoom, _, cx| this.toggle_zoom(None, cx)))
-                    .on_action(cx.listener(|this, _: &OpenFolder, _, cx| this.choose_folder(cx)))
-                    .on_action(cx.listener(|this, _: &Export, _, cx| this.export(cx)))
                     .on_action(cx.listener(|this, film: &PickFilm, _, cx| {
                         if let Some((id, _, _)) = films::all().nth(film.0) {
                             this.pick_film(id, cx);
                         }
                     }))
-                    .on_action(cx.listener(|this, _: &AskAi, window, cx| this.ask_ai(window, cx)))
                     .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo(cx)))
                     .on_action(cx.listener(|this, _: &Redo, _, cx| this.redo(cx)))
                     .on_action(cx.listener(|this, _: &Reset, _, cx| this.reset(cx)))
@@ -1041,7 +1131,11 @@ impl Render for Workspace {
                     .on_action(cx.listener(|this, _: &TogglePick, _, cx| this.toggle_pick(cx)))
                     .on_action(cx.listener(|this, _: &PickAll, _, cx| this.pick_all(cx)))
                     .on_action(cx.listener(|this, _: &StopPicking, _, cx| this.stop_picking(cx)))
-                    .on_action(cx.listener(|this, _: &ShowShortcuts, window, cx| this.show_shortcuts(window, cx)))
+                    .on_action(cx.listener(|this, _: &StartCrop, window, cx| this.start_crop(window, cx)))
+            })
+            .when(!blocked && cropping, |this| {
+                this.on_action(cx.listener(|this, _: &FinishCrop, _, cx| this.finish_crop(cx)))
+                    .on_action(cx.listener(|this, _: &CancelCrop, _, cx| this.cancel_crop(cx)))
             })
             .on_action(
                 cx.listener(|this, language: &SetLanguage, window, cx| this.set_language(language.0, window, cx)),
@@ -1095,9 +1189,12 @@ impl Render for Workspace {
                             .child(self.render_photo(margin, cx))
                             .child(self.render_notices(cx)),
                     )
-                    .when(self.info.is_some(), |this| this.child(self.render_films(width, cx))),
+                    .when(self.info.is_some() && !cropping, |this| this.child(self.render_films(width, cx))),
             )
-            .child(self.render_panel(wide, cx))
+            .child(match self.render_crop_panel(wide, cx) {
+                Some(panel) => panel,
+                None => self.render_panel(wide, cx).into_any_element(),
+            })
             .children(self.render_consent(cx))
             .children(self.render_shortcuts(cx))
     }

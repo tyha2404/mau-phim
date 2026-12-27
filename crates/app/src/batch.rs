@@ -120,7 +120,7 @@ impl Workspace {
         self.notices.dismiss("paste");
         let paths = self.picked_paths();
         if paths.is_empty() {
-            return self.change(params, cx);
+            return self.change(self.params().with_look(&params), cx);
         }
         self.apply(paths, params, cx);
     }
@@ -144,8 +144,9 @@ impl Workspace {
         // Ảnh đang mở đổi ngay; các ảnh khác được ghi ở nền.
         if let Some(open) = self.current.clone().filter(|open| self.is_open() && paths.contains(open)) {
             paths.retain(|path| *path != open);
-            if self.params() != params {
-                self.change(params.clone(), cx);
+            let wanted = self.params().with_look(&params);
+            if self.params() != wanted {
+                self.change(wanted, cx);
                 changed.push(open);
             }
         }
@@ -174,8 +175,9 @@ impl Workspace {
                             this.asked.entry(path.clone()).or_insert(ai);
                         }
                         let history = this.edits.entry(path.clone()).or_insert_with(|| History::new(before));
-                        if *history.now() != params {
-                            history.change(params.clone(), false);
+                        let wanted = history.now().with_look(&params);
+                        if *history.now() != wanted {
+                            history.change(wanted, false);
                             changed.push(path.clone());
                         }
                     }
@@ -188,7 +190,9 @@ impl Workspace {
                     }
                 }
                 // Ảnh đã được chỉnh tiếp trong lúc chờ thì không còn thuộc về nhóm.
-                changed.retain(|path| this.edits.get(path).is_some_and(|history| *history.now() == params));
+                changed.retain(|path| {
+                    this.edits.get(path).is_some_and(|history| *history.now() == history.now().with_look(&params))
+                });
                 this.group = Some(Batch { paths: changed }).filter(|group| !group.paths.is_empty());
                 this.tell_unsaved(cx);
                 done -= failed.len();

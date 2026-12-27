@@ -1,6 +1,6 @@
 //! Các thanh kéo: tên, giới hạn, câu giải thích và cách ghi giá trị.
 
-use mau_phim_core::{edits::Params, lang::tr};
+use mau_phim_core::{crop::STEEPEST, edits::Params, lang::tr};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Slider {
@@ -13,6 +13,8 @@ pub enum Slider {
     Tint,
     Saturation,
     Grain,
+    /// Làm thẳng, chỉ có trong chế độ cắt.
+    Angle,
 }
 
 pub const BASIC: [Slider; 3] = [Slider::Strength, Slider::Exposure, Slider::Temperature];
@@ -35,6 +37,7 @@ impl Slider {
             Self::Tint => "tint",
             Self::Saturation => "saturation",
             Self::Grain => "grain",
+            Self::Angle => "angle",
         }
     }
 
@@ -49,6 +52,7 @@ impl Slider {
             Self::Tint => tr("Xanh lá / hồng", "Green / pink"),
             Self::Saturation => tr("Độ đậm màu", "Colour intensity"),
             Self::Grain => tr("Hạt phim", "Film grain"),
+            Self::Angle => tr("Làm thẳng", "Straighten"),
         }
     }
 
@@ -69,6 +73,7 @@ impl Slider {
                 tr("Phải thì màu rực, trái hết cỡ thì đen trắng.", "Right is vivid, fully left is black and white.")
             }
             Self::Grain => tr("Thêm hạt mịn như ảnh chụp bằng phim.", "Adds fine grain like a photo shot on film."),
+            Self::Angle => tr("Kéo tới khi đường chân trời nằm ngang.", "Drag until the horizon is level."),
         }
     }
 
@@ -76,12 +81,17 @@ impl Slider {
         match self {
             Self::Strength | Self::Grain => (0.0, 100.0),
             Self::Exposure => (-3.0, 3.0),
+            Self::Angle => (-STEEPEST, STEEPEST),
             _ => (-100.0, 100.0),
         }
     }
 
     pub fn step(self) -> f32 {
-        if self == Self::Exposure { 0.05 } else { 1.0 }
+        match self {
+            Self::Exposure => 0.05,
+            Self::Angle => 0.1,
+            _ => 1.0,
+        }
     }
 
     pub fn default(self) -> f32 {
@@ -99,6 +109,7 @@ impl Slider {
             Self::Tint => params.tint,
             Self::Saturation => params.saturation,
             Self::Grain => params.grain,
+            Self::Angle => params.crop.angle,
         }
     }
 
@@ -118,13 +129,18 @@ impl Slider {
             Self::Tint => &mut params.tint,
             Self::Saturation => &mut params.saturation,
             Self::Grain => &mut params.grain,
+            Self::Angle => &mut params.crop.angle,
         } = value;
     }
 
     /// Giá trị như người dùng đọc: dấu thập phân theo ngôn ngữ, dấu trừ thật, dấu + khi thanh có hai chiều.
     pub fn written(self, value: f32) -> String {
-        let text = if self == Self::Exposure { format!("{value:.2}") } else { format!("{:.0}", value.round()) };
-        let text = text.replace("-0.00", "0.00").replace('-', "−").replace('.', tr(",", "."));
+        let text = match self {
+            Self::Exposure => format!("{value:.2}"),
+            Self::Angle => format!("{value:.1}°"),
+            _ => format!("{:.0}", value.round()),
+        };
+        let text = text.replace("-0.00", "0.00").replace("-0.0°", "0.0°").replace('-', "−").replace('.', tr(",", "."));
         let text = if text == "−0" { "0".into() } else { text };
         if self.range().0 < 0.0 && value > 0.0 { format!("+{text}") } else { text }
     }

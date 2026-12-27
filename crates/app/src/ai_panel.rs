@@ -108,6 +108,7 @@ fn command_for(kind: &str) -> Option<&'static str> {
 
 impl Workspace {
     pub fn ask_ai(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.finish_crop(cx);
         if !self.is_open() || self.ai.asking.is_some() || self.ai.consenting {
             return;
         }
@@ -166,7 +167,9 @@ impl Workspace {
 
     fn take_suggestion(&mut self, path: PathBuf, suggestion: Suggestion, cx: &mut Context<Self>) {
         let Some(before) = self.edits.get(&path).map(|history| history.now().clone()) else { return };
-        let params = suggestion.params.clone();
+        // AI không biết tới khung cắt và các thanh nâng cao, nên chúng giữ nguyên.
+        let params = before.with_suggested(&suggestion.params);
+        let suggestion = Suggestion { params: params.clone(), ..suggestion };
         self.asked.insert(path.clone(), Suggestion { before: Some(before.clone()), ..suggestion });
         if self.current.as_ref() == Some(&path) {
             self.start_glide(before, cx);

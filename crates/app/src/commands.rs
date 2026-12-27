@@ -16,6 +16,11 @@ gpui_kit::actions!(
         PhotoAbove,
         PhotoBelow,
         ToggleZoom,
+        StartCrop,
+        FinishCrop,
+        CancelCrop,
+        TurnLeft,
+        TurnRight,
         Darker,
         Brighter,
         Cooler,
@@ -173,6 +178,15 @@ pub fn all() -> Vec<Command> {
             (";", Box::new(Cooler)),
             ("'", Box::new(Warmer)),
         ),
+        one(tr("Cắt và xoay", "Crop and rotate"), Edit, Photo, "C", "c", Box::new(StartCrop)),
+        two(
+            tr("Xoay trái, xoay phải", "Rotate left, rotate right"),
+            Edit,
+            Workspace,
+            "⌘[ ⌘]",
+            ("cmd-[", Box::new(TurnLeft)),
+            ("cmd-]", Box::new(TurnRight)),
+        ),
         // Cần biết lúc thả phím, nên `workspace` tự nghe phím này.
         Command {
             name: tr("Giữ để xem ảnh gốc", "Hold to see the original"),
@@ -216,6 +230,9 @@ pub fn bind(cx: &mut App) {
         bindings.push(KeyBinding::load(key, action, context, false, None, cx).expect("phím đúng cú pháp"));
     }
     bindings.push(KeyBinding::new("escape", CloseDialog, Some("Dialog")));
+    // Khi đang cắt, hai phím này thuộc về việc cắt.
+    bindings.push(KeyBinding::new("enter", FinishCrop, Some("Crop")));
+    bindings.push(KeyBinding::new("escape", CancelCrop, Some("Crop")));
     // Dấu cách và Enter trên một nút là bấm nút đó, không phải chọn ảnh.
     bindings.push(KeyBinding::new("space", NoAction, Some("Button")));
     cx.bind_keys(bindings);

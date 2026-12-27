@@ -10,6 +10,9 @@ mod batch;
 mod batch_ui_tests;
 mod commands;
 mod controls;
+#[cfg(test)]
+mod crop_ui_tests;
+mod crop_view;
 mod export;
 #[cfg(test)]
 mod film_ui_tests;

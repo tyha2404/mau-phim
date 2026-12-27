@@ -25,7 +25,7 @@ if "thử-hỏng" in text:
     print("không phải JSON")
     sys.exit(0)
 if "thử-chậm" in text:
-    time.sleep(1)
+    time.sleep(2)
 result(structured_output={
     "film": "nostalgic-neg", "strength": 80, "exposure": 0.4, "contrast": 0, "highlights": -30, "shadows": 25,
     "temperature": 20, "tint": 0, "saturation": 0, "grain": 15,

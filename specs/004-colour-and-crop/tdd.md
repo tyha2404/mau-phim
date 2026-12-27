@@ -24,3 +24,7 @@ Written by `scripts/tdd`; do not edit by hand.
 | T022 | RED | 2026-12-27 16:46 | `@rust -p mau-phim-service everything_on_matches_the_export` | 0 passed, 1 failed |
 | T007 | GREEN | 2026-12-27 16:47 | `@rust -p mau-phim-service cropped_preview_matches` | 1 passed, 0 failed |
 | T022 | GREEN | 2026-12-27 16:47 | `@rust -p mau-phim-service everything_on_matches_the_export` | 1 passed, 0 failed |
+| T003 | RED | 2026-12-27 16:54 | `@app crops_a_photo` | 0 passed, 1 failed |
+| T009 | RED | 2026-12-27 16:55 | `@app the_frame_belongs_to_its_photo` | 0 passed, 1 failed |
+| T003 | GREEN | 2026-12-27 16:55 | `@app crops_a_photo` | 1 passed, 0 failed |
+| T009 | GREEN | 2026-12-27 16:55 | `@app the_frame_belongs_to_its_photo` | 1 passed, 0 failed |

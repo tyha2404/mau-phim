@@ -9,9 +9,10 @@ use gpui_kit::{
     base::TestSupportExt as _, canvas, div, point, prelude::*, px, size,
 };
 use mau_phim_core::edits::Params;
-use mau_phim_service::Detail;
+use mau_phim_service::{Detail, PREVIEW};
 
 use crate::{
+    crop_view::{cursors, paint_frame},
     photo_view::to_render,
     workspace::{Workspace, drop_later, work},
 };
@@ -71,7 +72,12 @@ fn place(
 
 impl Workspace {
     fn photo_size(&self) -> Option<Size<f32>> {
-        self.info.as_ref().map(|info| size(info.width as f32, info.height as f32))
+        let info = self.info.as_ref()?;
+        let (width, height) = match &self.cropping {
+            Some(cropping) => cropping.crop.frame(info.width, info.height),
+            None => self.shown_crop.size(info.width, info.height),
+        };
+        Some(size(width as f32, height as f32))
     }
 
     pub fn is_zoomed(&self) -> bool {
@@ -143,9 +149,10 @@ impl Workspace {
             return;
         }
         self.zoom.fetching = true;
-        let (service, round) = (self.service.clone(), self.photo_round);
+        let (service, round, crop) = (self.service.clone(), self.photo_round, self.params().crop);
+        let plain = Params { crop, ..Params::default() };
         cx.spawn(async move |this, cx| {
-            let drawn = work(cx, move || Ok(to_render(service.pixels(&path, &Params::default(), Detail::Full)?))).await;
+            let drawn = work(cx, move || Ok(to_render(service.pixels(&path, &plain, Detail::Full)?))).await;
             this.update(cx, |this, cx| {
                 if this.photo_round != round {
                     return;
@@ -154,6 +161,7 @@ impl Workspace {
                 // Lỗi thì vẫn còn bản thu nhỏ để so sánh.
                 if let Ok(image) = drawn
                     && this.is_zoomed()
+                    && this.params().crop == crop
                 {
                     this.zoom.full_original = Some(image);
                     cx.notify();
@@ -166,18 +174,24 @@ impl Workspace {
 
     pub fn render_picture(&self, picture: Arc<RenderImage>, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let photo = self.photo_size().unwrap_or_default();
-        let preview = self.edited.as_ref().map_or(photo.width, |image| image.size(0).width.0 as f32);
+        // Bản nháp có thể nhỏ hơn bản xem trước một chút; ảnh không được co giãn theo nó.
+        let preview = photo.width * (PREVIEW as f32 / photo.width.max(photo.height)).min(1.);
+        let cropping = self.cropping.as_ref().map(|cropping| cropping.crop);
         let (centre, shown) = (self.zoom.centre, self.zoom.shown.clone());
         let zoomed = centre.is_some();
         let draw = canvas(
             move |view, window, _| {
                 let image = place(view, photo, preview, window.scale_factor(), centre);
                 shown.set(Some(Shown { image, view, zoomed }));
-                image
+                let grips = cropping.map(|crop| (crop, cursors(crop, image, view, window)));
+                (image, grips)
             },
-            move |view, image, window, _| {
+            move |view, (image, grips), window, _| {
                 if let Err(error) = window.paint_image(view, image, Default::default(), picture, 0, false) {
                     eprintln!("mau-phim: paint: {error}");
+                }
+                if let Some((crop, grips)) = grips {
+                    paint_frame(crop, image, &grips, window);
                 }
             },
         );
@@ -189,8 +203,14 @@ impl Workspace {
             .size_full()
             .overflow_hidden()
             .child(draw.size_full())
+            .when(self.cropping.is_some(), |this| {
+                this.on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, event: &gpui_kit::MouseDownEvent, _, cx| this.grab_crop(event.position, cx)),
+                )
+            })
             .on_click(cx.listener(|this, event: &gpui_kit::ClickEvent, _, cx| {
-                if event.click_count() == 2 {
+                if event.click_count() == 2 && this.cropping.is_none() {
                     this.toggle_zoom(Some(event.position()), cx);
                 }
             }))
@@ -213,6 +233,9 @@ impl Workspace {
 
     /// Chuột đi khi đang giữ ảnh; nghe ở cả cửa sổ để kéo ra ngoài khung vẫn theo.
     pub fn drag_photo(&mut self, event: &gpui_kit::MouseMoveEvent, scale: f32, cx: &mut Context<Self>) {
+        if self.drag_crop(event, cx) {
+            return;
+        }
         let Some(grip) = self.zoom.grip else { return };
         if event.pressed_button != Some(MouseButton::Left) {
             return self.release_photo(cx);
@@ -222,6 +245,7 @@ impl Workspace {
     }
 
     pub fn release_photo(&mut self, cx: &mut Context<Self>) {
+        self.drop_crop_grip(cx);
         if self.zoom.grip.take().is_some() {
             cx.notify();
         }

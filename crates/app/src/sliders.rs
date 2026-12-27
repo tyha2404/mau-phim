@@ -1,4 +1,4 @@
-//! Các thanh kéo: ba thanh cơ bản, còn lại nằm trong tr("Nâng cao", "More controls").
+//! Các thanh kéo: ba thanh cơ bản, còn lại nằm trong "Nâng cao".
 
 use gpui_kit::{
     App, Bounds, Context, CursorStyle, FontWeight, HighlightStyle, IntoElement, MouseButton, MouseMoveEvent,
@@ -70,7 +70,7 @@ impl Workspace {
         div().flex().flex_col().gap_4().children(basic).child(toggle).children(advanced)
     }
 
-    fn render_slider(
+    pub fn render_slider(
         &self,
         slider: Slider,
         value: f32,

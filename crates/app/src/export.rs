@@ -30,6 +30,7 @@ impl Workspace {
     }
 
     pub fn export(&mut self, cx: &mut Context<Self>) {
+        self.finish_crop(cx);
         let paths = match &self.picked {
             Some(_) => self.picked_paths(),
             None => self.current.iter().filter(|_| self.is_open()).cloned().collect(),

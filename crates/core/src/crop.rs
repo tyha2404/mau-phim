@@ -95,6 +95,22 @@ impl Crop {
         Self { x: centre[0] / w - width / 2.0, y: centre[1] / h - height / 2.0, width, height, ..self }
     }
 
+    /// Cả bốn góc khung nằm trong ảnh đã nghiêng. `width` và `height` là cỡ của ảnh chưa xoay.
+    pub fn is_inside(&self, width: usize, height: usize) -> bool {
+        let slack = 1e-4;
+        let whole = |from: f32, side: f32| from >= -slack && from + side <= 1.0 + slack;
+        if !whole(self.x, self.width) || !whole(self.y, self.height) {
+            return false;
+        }
+        let (w, h) = self.frame(width, height);
+        let (w, h) = (w as f32, h as f32);
+        let (sin, cos) = self.angle.to_radians().sin_cos();
+        [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)].iter().all(|(across, down)| {
+            let (x, y) = ((self.x + self.width * across - 0.5) * w, (self.y + self.height * down - 0.5) * h);
+            (x * cos + y * sin).abs() <= w / 2.0 + 0.5 && (y * cos - x * sin).abs() <= h / 2.0 + 0.5
+        })
+    }
+
     /// Xoay thêm 90°; phần đang được cắt vẫn là phần đó.
     pub fn turned(self, clockwise: bool) -> Self {
         let (x, y) = if clockwise { (1.0 - self.y - self.height, self.x) } else { (self.y, 1.0 - self.x - self.width) };
@@ -240,6 +256,7 @@ mod tests {
                         let crop = Crop { x, y, width: w, height: h, angle, turns, flip: false };
                         let fitted = crop.fitted(width, height);
                         let made = cut(&white, &fitted);
+                        assert!(fitted.is_inside(width, height), "{fitted:?}");
                         assert!(made.pixels.iter().all(|p| p[0] > 0.98), "{crop:?} {fitted:?}");
                         // Giữ tâm và tỉ lệ.
                         let ratio = |c: &Crop| c.width / c.height;
