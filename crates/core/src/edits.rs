@@ -13,6 +13,7 @@ use crate::{
     areas::{self, Area},
     crop::Crop,
     curves::Curves,
+    heal::{self, Spot},
 };
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -47,6 +48,9 @@ pub struct Params {
     /// Có từ bản chỉnh số 3.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub areas: Vec<Area>,
+    /// Có từ bản chỉnh số 4.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub spots: Vec<Spot>,
 }
 
 /// Mỗi màu trong `film::MIXED`: đổi sắc, độ đậm, độ sáng, đều −100..100.
@@ -81,6 +85,7 @@ impl Default for Params {
             curves: Curves::default(),
             crop: Crop::default(),
             areas: Vec::new(),
+            spots: Vec::new(),
         }
     }
 }
@@ -109,12 +114,13 @@ impl Params {
             curves: self.curves.in_range(),
             crop: self.crop.in_range(),
             areas: areas::in_range(self.areas),
+            spots: heal::in_range(self.spots),
         }
     }
 
-    /// Kiểu chỉnh `look` trên ảnh này: khung cắt và các vùng là của riêng từng ảnh nên giữ nguyên.
+    /// Kiểu chỉnh `look` trên ảnh này: khung cắt, các vùng và các vết là của riêng từng ảnh nên giữ nguyên.
     pub fn with_look(&self, look: &Params) -> Self {
-        Self { crop: self.crop, areas: self.areas.clone(), ..look.clone() }
+        Self { crop: self.crop, areas: self.areas.clone(), spots: self.spots.clone(), ..look.clone() }
     }
 
     /// Màu phim và chín thanh AI biết; phần còn lại giữ nguyên.
@@ -158,7 +164,7 @@ pub struct Edit {
     pub ai: Option<Suggestion>,
 }
 
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 
 /// File không ghi số phiên bản là của app đầu tiên.
 fn version() -> u32 {
@@ -189,6 +195,7 @@ pub fn load(photo: &Path) -> Result<Option<Edit>> {
 /// Số nhỏ nhất mà app biết số đó giữ được mọi thứ trong bản chỉnh.
 fn needed(edit: &Edit) -> u32 {
     let of = |params: &Params| match params {
+        _ if !params.spots.is_empty() => 4,
         _ if !params.areas.is_empty() => 3,
         _ if *params != Params::default().with_suggested(params) => 2,
         _ => 1,

@@ -33,6 +33,7 @@ use crate::{
     curve_view::CurveState,
     export::Exporting,
     films,
+    heal_view::Heal,
     history::History,
     light::Light,
     looks_panel::Looks,
@@ -125,6 +126,7 @@ pub struct Workspace {
     pub(crate) curve: CurveState,
     /// Vùng đang chọn trong nhóm "Từng vùng", và lần kéo đang dở.
     pub(crate) area: usize,
+    pub(crate) heal: Heal,
     /// Đang tự chỉnh hoặc tự làm thẳng.
     pub(crate) fixing: bool,
     pub(crate) area_grip: Option<AreaGrip>,
@@ -313,6 +315,7 @@ impl Workspace {
             mixing: 0,
             curve: CurveState::default(),
             area: 0,
+            heal: Heal::default(),
             fixing: false,
             area_grip: None,
             marking: false,
@@ -1127,6 +1130,7 @@ impl Workspace {
                     )
                     .child(self.render_sliders(cx))
                     .child(self.render_areas(cx))
+                    .child(self.render_heal(cx))
                     .child(self.render_looks(cx))
                     .child(self.render_output(cx))
                     .children(details),

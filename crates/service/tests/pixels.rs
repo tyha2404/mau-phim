@@ -13,6 +13,7 @@ use mau_phim_core::{
     curves::Curves,
     develop,
     edits::{Edit, Mixer, Params},
+    heal::Spot,
 };
 use mau_phim_service::{Detail, Item, Service};
 
@@ -227,4 +228,36 @@ fn areas_match_the_export() {
         part.pixels().map(|p| p.0[1] as f32).sum::<f32>() / 1600.0
     };
     assert!(spot(&exact) > spot(&before) + 15.0, "{} {}", spot(&exact), spot(&before));
+}
+
+#[test]
+fn healed_spots_match_the_export() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = copy(&dir, "m3.jpg", "IMG_1.JPG");
+    let service = Service::default();
+    // Chỗ hai điểm của ảnh gốc sẽ hiện ra trên ảnh đã cắt, xoay và lật.
+    let (centre, radius) = ([0.35, 0.45], 0.03);
+    let from = service.find_patch(&path, centre, radius, &[], 0).unwrap().unwrap();
+    let crop = Crop { x: 0.2, y: 0.1, width: 0.6, height: 0.7, angle: 5.0, turns: 1, flip: true };
+    for (crop, noise) in [(Crop::default(), 0.0), (crop, 0.0), (crop, 30.0)] {
+        let plain = Params { crop, noise, ..Params::default() };
+        let params = Params { spots: vec![Spot { centre, radius, from }], ..plain.clone() };
+        let before = service.pixels(&path, &plain, Detail::Full).unwrap();
+        let full = service.pixels(&path, &params, Detail::Full).unwrap();
+        let file = exported(&service, &path, &params, &dir.path().join("out"));
+        assert!(apart(&full, &file) < 1.5, "bản phóng 100%");
+        let draft = service.pixels(&path, &params, Detail::Draft).unwrap();
+        assert!(apart(&draft, &develop::shrink(&file, draft.width().max(draft.height()))) < 3.0, "bản nháp");
+
+        // Đổi đúng chỗ đó và chỉ chỗ đó.
+        let [x, y] = Map::new(&crop, 6000, 4000).shown(centre);
+        let at = (x * full.width() as f32, y * full.height() as f32);
+        let (mut inside, mut outside) = (0u64, 0u64);
+        for ((px, py, a), b) in full.enumerate_pixels().zip(before.pixels()) {
+            let gap = (0..3).map(|c| a.0[c].abs_diff(b.0[c]) as u64).sum::<u64>();
+            let near = (px as f32 - at.0).hypot(py as f32 - at.1) < radius * 6000.0 + 40.0;
+            *(if near { &mut inside } else { &mut outside }) += gap;
+        }
+        assert!(inside > 100_000 && outside * 1000 < inside, "{inside} {outside}");
+    }
 }

@@ -30,6 +30,9 @@ mod export_ui_tests;
 #[cfg(test)]
 mod film_ui_tests;
 mod films;
+#[cfg(test)]
+mod heal_ui_tests;
+mod heal_view;
 mod history;
 #[cfg(test)]
 mod keys_ui_tests;

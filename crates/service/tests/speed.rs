@@ -7,6 +7,7 @@ use mau_phim_core::{
     areas::{Area, Shape},
     crop::Crop,
     edits::Params,
+    heal::Spot,
 };
 use mau_phim_service::{Detail, Item, Service};
 
@@ -123,4 +124,24 @@ fn speed() {
     service.pixels(path, &Params::default(), Detail::Draft).unwrap();
     timed("Tự chỉnh", 20, |_| service.auto_tone(path, &Crop::default()).unwrap());
     timed("Tự làm thẳng", 20, |_| service.auto_level(path, &Crop::default()).unwrap());
+
+    // Spec 009: 20 vết, trên ảnh chưa cắt và ảnh đã cắt.
+    let spot = |at: u32| {
+        let centre = [0.1 + at as f32 * 0.03, 0.2 + (at % 5) as f32 * 0.08];
+        let from = service.find_patch(path, centre, 0.012, &[], 0).unwrap().unwrap();
+        Spot { centre, radius: 0.012, from }
+    };
+    let spots: Vec<_> = (0..20).map(spot).collect();
+    for (name, crop) in [("", Crop::default()), (", đã cắt", Crop { width: 0.9, ..Crop::default() })] {
+        let with = |count: u32| Params { spots: spots[..count as usize].to_vec(), crop, ..Params::default() };
+        timed(&format!("Thêm một vết, bản nháp{name}"), 20, |at| {
+            service.pixels(path, &with(at + 1), Detail::Draft).unwrap()
+        });
+        timed(&format!("Kéo thanh, 20 vết{name}"), 50, |at| {
+            service.pixels(path, &Params { exposure: at as f32 / 50., ..with(20) }, Detail::Draft).unwrap()
+        });
+        timed(&format!("Bản chính xác, 20 vết{name}"), 5, |at| {
+            service.pixels(path, &with(20 - at), Detail::Preview).unwrap()
+        });
+    }
 }

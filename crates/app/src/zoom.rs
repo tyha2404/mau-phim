@@ -181,6 +181,8 @@ impl Workspace {
         let zoomed = centre.is_some();
         let marks = self.marks_over();
         let area = self.area_overlay();
+        let rings = self.heal_rings();
+        let healing = rings.is_some();
         let draw = canvas(
             move |view, window, _| {
                 let image = place(view, photo, preview, window.scale_factor(), centre);
@@ -198,6 +200,9 @@ impl Workspace {
                 }
                 if let Some((area, hitboxes)) = area {
                     area.paint(image, &hitboxes, window);
+                }
+                if let Some(rings) = &rings {
+                    rings.paint(image, view, window);
                 }
                 if let Some((crop, grips)) = grips {
                     paint_frame(crop, image, &grips, window);
@@ -225,6 +230,13 @@ impl Workspace {
                 )
             })
             .on_click(cx.listener(|this, event: &gpui_kit::ClickEvent, _, cx| {
+                if this.is_healing() {
+                    // Lần bấm thứ hai của một cú bấm đúp không được bỏ vết vừa xoá.
+                    if event.click_count() == 1 {
+                        this.heal_at(event.position(), cx);
+                    }
+                    return;
+                }
                 if event.click_count() == 2 && this.cropping.is_none() {
                     this.toggle_zoom(Some(event.position()), cx);
                 }
@@ -244,12 +256,22 @@ impl Workspace {
                         this.pan(by, window.scale_factor(), cx);
                     }))
             })
+            .when(healing, |this| {
+                this.cursor(CursorStyle::Crosshair).on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, event: &gpui_kit::MouseDownEvent, _, _| this.press_heal(event.position)),
+                )
+            })
     }
 
     /// Chuột đi khi đang giữ ảnh; nghe ở cả cửa sổ để kéo ra ngoài khung vẫn theo.
     pub fn drag_photo(&mut self, event: &gpui_kit::MouseMoveEvent, scale: f32, cx: &mut Context<Self>) {
         if self.drag_crop(event, cx) || self.drag_area(event, cx) {
             return;
+        }
+        if self.is_healing() {
+            // Vòng cho biết cỡ đi theo con trỏ.
+            cx.notify();
         }
         let Some(grip) = self.zoom.grip else { return };
         if event.pressed_button != Some(MouseButton::Left) {

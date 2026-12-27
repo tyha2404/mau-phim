@@ -11,6 +11,7 @@ mod error;
 pub mod export;
 pub mod film;
 pub mod folder;
+pub mod heal;
 pub mod lang;
 pub mod looks;
 pub mod marks;

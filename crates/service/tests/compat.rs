@@ -9,6 +9,7 @@ use mau_phim_core::{
     crop::Crop,
     curves::Curves,
     edits::{self, Params},
+    heal::Spot,
 };
 use mau_phim_service::{Item, Service};
 
@@ -96,4 +97,19 @@ fn new_settings_are_versioned() {
     let params = Params { areas: vec![area], ..Params::default() };
     assert_eq!(save(&params)["version"], 3, "app biết khung cắt vẫn chưa biết vùng");
     assert_eq!(edits::load(&photo).unwrap().unwrap().params, params);
+}
+
+#[test]
+fn spots_need_a_new_version() {
+    let dir = tempfile::tempdir().unwrap();
+    let photo = dir.path().join("IMG_1.JPG");
+    let spot = Spot { centre: [0.5, 0.25], radius: 0.01, from: [0.6, 0.25] };
+    let params = Params { spots: vec![spot], ..Params::default() };
+    Service::default().save_edit(&photo, &edits::Edit { version: 1, params: params.clone(), ai: None }).unwrap();
+    let file: serde_json::Value = serde_json::from_str(&fs::read_to_string(edits::file_for(&photo)).unwrap()).unwrap();
+    assert_eq!(file["version"], 4, "app biết vùng vẫn chưa biết vết");
+    assert_eq!(edits::load(&photo).unwrap().unwrap().params, params);
+    // Kiểu chỉnh không mang vết theo.
+    assert!(Params::default().with_look(&params).spots.is_empty());
+    assert_eq!(params.with_look(&Params::default()).spots, params.spots);
 }

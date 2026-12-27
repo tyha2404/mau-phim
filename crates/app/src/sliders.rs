@@ -27,6 +27,7 @@ pub enum Fold {
     Light,
     /// Các nhóm này nằm ngoài "Nâng cao".
     Areas,
+    Spots,
     Looks,
     Output,
 }
@@ -179,7 +180,7 @@ impl Workspace {
                         })
                         .collect(),
                     Fold::Light => self.render_light(cx),
-                    Fold::Areas | Fold::Looks | Fold::Output => Vec::new(),
+                    Fold::Areas | Fold::Spots | Fold::Looks | Fold::Output => Vec::new(),
                 };
                 groups.push(
                     div()
@@ -205,6 +206,13 @@ impl Workspace {
         if self.is_unfolded(each) {
             self.unfolded.retain(|other| *other != each);
         } else {
+            // Hai nhóm này cùng dùng chuột trên ảnh, nên mỗi lúc chỉ mở một.
+            let rival = match each {
+                Fold::Areas => Some(Fold::Spots),
+                Fold::Spots => Some(Fold::Areas),
+                _ => None,
+            };
+            self.unfolded.retain(|other| Some(*other) != rival);
             self.unfolded.push(each);
         }
         cx.notify();

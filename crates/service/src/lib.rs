@@ -23,6 +23,7 @@ use mau_phim_core::{
     edits::{self, Edit, Params, Suggestion},
     export::{self, Output},
     folder,
+    heal::{self, Spot},
     lang::{Lang, Say, both},
     photo::{self, Photo, Shot},
 };
@@ -123,7 +124,7 @@ struct Open {
     /// Phần đã cắt và khử nhiễu của khung đang dùng, để kéo thanh màu không phải làm lại.
     exact: Mutex<Option<Stage>>,
     /// Bản thu nhỏ của phần đã cắt.
-    small: Mutex<Option<(Crop, Arc<Photo>)>>,
+    small: Mutex<Option<(Crop, Vec<Spot>, Arc<Photo>)>>,
     clean: Mutex<Option<Stage>>,
 }
 
@@ -131,17 +132,20 @@ struct Open {
 struct Stage {
     crop: Crop,
     noise: f32,
+    spots: Vec<Spot>,
     photo: Arc<Photo>,
 }
 
 impl Stage {
     fn find(stage: &Option<Stage>, params: &Params) -> Option<Arc<Photo>> {
-        let found = stage.as_ref().filter(|stage| stage.crop == params.crop && stage.noise == params.noise);
+        let found = stage
+            .as_ref()
+            .filter(|stage| stage.crop == params.crop && stage.noise == params.noise && stage.spots == params.spots);
         found.map(|stage| stage.photo.clone())
     }
 
     fn new(params: &Params, photo: Arc<Photo>) -> Option<Self> {
-        Some(Self { crop: params.crop, noise: params.noise, photo })
+        Some(Self { crop: params.crop, noise: params.noise, spots: params.spots.clone(), photo })
     }
 }
 
@@ -156,7 +160,7 @@ impl Open {
 
     /// Như ảnh sẽ xuất.
     fn render_exact(&self, params: &Params) -> RgbImage {
-        if params.crop.is_none() && params.noise == 0.0 {
+        if params.crop.is_none() && params.noise == 0.0 && params.spots.is_empty() {
             *lock(&self.exact) = None;
             return develop::develop(&self.full, params);
         }
@@ -176,14 +180,19 @@ impl Open {
         )
     }
 
-    /// Ảnh thu nhỏ của phần đã cắt, và cỡ của nó so với ảnh thật.
-    fn cut_small(&self, crop: &Crop) -> (Arc<Photo>, f32) {
+    /// Ảnh thu nhỏ của phần đã xoá vết và cắt, và cỡ của nó so với ảnh thật.
+    fn cut_small(&self, params: &Params) -> (Arc<Photo>, f32) {
+        let (crop, spots) = (&params.crop, &params.spots);
         let mut small = lock(&self.small);
-        let photo = match small.as_ref().filter(|(each, _)| each == crop) {
-            Some((_, photo)) => photo.clone(),
+        let photo = match small.as_ref().filter(|(each, healed, _)| each == crop && healed == spots) {
+            Some((_, _, photo)) => photo.clone(),
             None => {
-                let photo = Arc::new(crop::cut(&self.full, crop).shrink(PREVIEW as usize));
-                *small = Some((*crop, photo.clone()));
+                let photo = Arc::new(if crop.is_none() {
+                    heal::healed(&self.draft, spots).into_owned()
+                } else {
+                    crop::cut(&heal::healed(&self.full, spots), crop).shrink(PREVIEW as usize)
+                });
+                *small = Some((*crop, spots.clone(), photo.clone()));
                 photo
             }
         };
@@ -193,7 +202,7 @@ impl Open {
 
     /// Nhanh, để kéo thanh: áp màu trên bản đã thu nhỏ.
     fn render_draft(&self, params: &Params) -> RgbImage {
-        let small = (!params.crop.is_none()).then(|| self.cut_small(&params.crop));
+        let small = (!params.crop.is_none() || !params.spots.is_empty()).then(|| self.cut_small(params));
         let (cut, scale) = match &small {
             Some((photo, scale)) => (&**photo, *scale),
             None => (&self.draft, self.draft.width as f32 / self.full.width as f32),
@@ -362,6 +371,18 @@ impl Service {
         Ok(develop::shrink(&source, size))
     }
 
+    /// Chỗ để lấp một vết mới, đứng sau `skip` chỗ hợp hơn.
+    pub fn find_patch(
+        &self,
+        path: &Path,
+        centre: [f32; 2],
+        radius: f32,
+        others: &[Spot],
+        skip: usize,
+    ) -> Result<Option<[f32; 2]>, Failure> {
+        Ok(heal::find(&self.open(path)?.draft, centre, radius, others, skip))
+    }
+
     /// Số cho các thanh sáng và màu, tính từ phần ảnh nằm trong khung cắt.
     pub fn auto_tone(&self, path: &Path, crop: &Crop) -> Result<Tone, Failure> {
         Ok(auto::tone(&crop::cut(&self.open(path)?.draft, &crop.in_range())))
@@ -414,7 +435,7 @@ impl Service {
         let turn = self.ai.begin()?;
         // Mã hoá lại từ điểm ảnh, nên thông tin chụp và vị trí không đi theo.
         let small = |photo: &Photo| develop::to_jpeg(&preview(photo, &Params::default(), ai::SENT), 85);
-        let photo = small(&self.open(path)?.cut_small(crop).0)?;
+        let photo = small(&self.open(path)?.cut_small(&Params { crop: *crop, ..Params::default() }).0)?;
         let reference = reference.map(|path| small(&photo::open(path)?)).transpose()?;
         turn.suggest(&photo, reference.as_deref(), wish, lang)
     }

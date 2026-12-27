@@ -29,7 +29,8 @@ impl Look {
     /// `None` khi tên không còn chữ nào. Khung cắt và các vùng là của riêng ảnh nên không đi theo kiểu.
     pub fn new(name: &str, params: &Params) -> Option<Self> {
         let name = tidy(name)?;
-        let params = Params { crop: Crop::default(), areas: Vec::new(), ..params.clone() }.in_range();
+        let params =
+            Params { crop: Crop::default(), areas: Vec::new(), spots: Vec::new(), ..params.clone() }.in_range();
         Some(Self { version: VERSION, name, params })
     }
 }

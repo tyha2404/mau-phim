@@ -12,14 +12,14 @@ use crate::{
     curves,
     detail::{self, Base, Sharpen},
     edits::{Mixer, Params},
-    film,
+    film, heal,
     photo::Photo,
 };
 
 /// Số hàng mỗi luồng làm một lượt.
 const STRIP: usize = 64;
 
-/// Ảnh đã cắt và khử nhiễu, sẵn sàng để áp màu. Kéo thanh màu không phải làm lại phần này.
+/// Ảnh đã xoá vết, cắt và khử nhiễu, sẵn sàng để áp màu. Kéo thanh màu không phải làm lại phần này.
 pub struct Ready<'a> {
     pub photo: Cow<'a, Photo>,
     /// Cạnh dài của ảnh chưa cắt, để hạt phim không to ra khi cắt.
@@ -32,7 +32,8 @@ pub struct Ready<'a> {
 
 pub fn prepare<'a>(photo: &'a Photo, params: &Params, scale: f32) -> Ready<'a> {
     let (long, whole) = (photo.width.max(photo.height), (photo.width, photo.height));
-    let cut = if params.crop.is_none() { Cow::Borrowed(photo) } else { Cow::Owned(crop::cut(photo, &params.crop)) };
+    let whole_photo = heal::healed(photo, &params.spots);
+    let cut = if params.crop.is_none() { whole_photo } else { Cow::Owned(crop::cut(&whole_photo, &params.crop)) };
     let photo = if params.noise > 0.0 { Cow::Owned(detail::clean(&cut, params.noise, scale)) } else { cut };
     Ready { photo, long, whole, scale }
 }
@@ -41,7 +42,7 @@ pub fn develop(photo: &Photo, params: &Params) -> RgbImage {
     render(&prepare(photo, params, 1.0), params)
 }
 
-/// Áp mọi thứ trừ khung cắt và khử nhiễu, là phần của `prepare`.
+/// Áp mọi thứ trừ xoá vết, khung cắt và khử nhiễu, là phần của `prepare`.
 pub fn render(ready: &Ready, params: &Params) -> RgbImage {
     let photo = ready.photo.as_ref();
     let (width, height) = (photo.width, photo.height);
