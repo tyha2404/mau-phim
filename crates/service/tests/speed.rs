@@ -2,7 +2,11 @@
 
 use std::{fs, path::PathBuf, time::Instant};
 
-use mau_phim_core::{crop::Crop, edits::Params};
+use mau_phim_core::{
+    areas::{Area, Shape},
+    crop::Crop,
+    edits::Params,
+};
 use mau_phim_service::{Detail, Item, Service};
 
 fn timed<T>(what: &str, times: u32, mut run: impl FnMut(u32) -> T) {
@@ -84,4 +88,21 @@ fn speed() {
         }
     });
     timed("Xem nhanh ảnh RAW để so", 5, |_| service.glance(path, None).unwrap());
+
+    // Ba vùng của spec 006, trên nền mọi thứ khác đang bật.
+    let parts = |at: u32| {
+        let round = |outside| Shape::Round { centre: [0.4, 0.3], radius: 0.2 + at as f32 / 1000., outside };
+        let fade = Shape::Fade { from: [0.5, 0.1], to: [0.5, 0.4] };
+        let area = |shape| Area { shape, exposure: 0.5, temperature: 20., saturation: 20. };
+        Params { areas: vec![area(round(false)), area(round(true)), area(fade)], ..all(1) }
+    };
+    timed("Kéo vùng, mọi thứ bật", 50, |at| service.pixels(path, &parts(at), Detail::Draft).unwrap());
+    timed("Bản chính xác, ba vùng", 10, |at| service.pixels(path, &parts(at), Detail::Preview).unwrap());
+    timed("Xuất 24 MP, ba vùng", 3, |at| {
+        let item = Item { path: path.clone(), params: Some(parts(at)) };
+        let job = service.export(vec![item], dir.path().into());
+        while !service.export_status(job).unwrap().finished {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    });
 }
