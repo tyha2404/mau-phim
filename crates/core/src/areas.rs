@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    develop::{compress, light_gains},
+    develop::{Cube, compress, light_gains, mix},
     film::{saturate, smooth},
 };
 
@@ -51,7 +51,8 @@ impl Shape {
                 1.0 - smooth(along / long.max(1e-9))
             }
             Self::Round { centre, radius, outside } => {
-                let away = (at[0] - centre[0]).hypot(at[1] - centre[1]) / radius;
+                let (x, y) = (at[0] - centre[0], at[1] - centre[1]);
+                let away = (x * x + y * y).sqrt() / radius;
                 let inside = 1.0 - smooth((away - 0.35) / 0.65);
                 if *outside { 1.0 - inside } else { inside }
             }
@@ -98,6 +99,25 @@ pub fn in_range(areas: Vec<Area>) -> Vec<Area> {
     fine.take(MOST).collect()
 }
 
+/// Các vùng của một ảnh, đã tính sẵn những gì không đổi theo điểm ảnh.
+pub struct Areas {
+    parts: Vec<Part>,
+    /// 2 mũ x, với x từ −`FAR` tới `FAR`.
+    powers: Vec<f32>,
+    /// Màu khi hết sạch độ đậm, và khi đậm nhất; ở giữa thì pha.
+    depths: Option<[Cube; 2]>,
+}
+
+struct Part {
+    shape: Shape,
+    /// Số nấc sáng của đỏ, lục, lam khi thuộc hẳn vùng.
+    stops: [f32; 3],
+    saturation: f32,
+}
+
+const FAR: f32 = 6.0;
+const STEPS: f32 = 128.0;
+
 /// Thay đổi của mọi vùng gộp lại tại một điểm.
 #[derive(Clone, Copy)]
 pub struct Local {
@@ -105,32 +125,59 @@ pub struct Local {
     saturation: f32,
 }
 
-impl Local {
-    /// `None` khi điểm này không thuộc vùng nào.
-    pub fn at(areas: &[Area], at: At) -> Option<Self> {
-        let (mut exposure, mut temperature, mut saturation) = (0.0, 0.0, 0.0);
-        for area in areas {
-            let weight = area.shape.weight(at);
-            exposure += area.exposure * weight;
-            temperature += area.temperature * weight;
-            saturation += area.saturation * weight;
-        }
-        if exposure == 0.0 && temperature == 0.0 && saturation == 0.0 {
-            return None;
-        }
-        let gains = if temperature == 0.0 { [1.0; 3] } else { light_gains(temperature.clamp(-100.0, 100.0), 0.0) };
-        let light = exposure.clamp(-3.0, 3.0).exp2();
-        Some(Self { gains: gains.map(|v| v * light), saturation: saturation.clamp(-100.0, 100.0) / 100.0 })
+impl Areas {
+    /// `None` khi không vùng nào đổi gì.
+    pub fn new(areas: &[Area]) -> Option<Self> {
+        let moved = |area: &&Area| area.exposure != 0.0 || area.temperature != 0.0 || area.saturation != 0.0;
+        let part = |area: &Area| Part {
+            shape: area.shape,
+            stops: light_gains(area.temperature, 0.0).map(|gain| gain.log2() + area.exposure),
+            saturation: area.saturation / 100.0,
+        };
+        let parts: Vec<_> = areas.iter().filter(moved).map(part).collect();
+        let count = (2.0 * FAR * STEPS) as usize;
+        let powers = (0..=count + 1).map(|i| (i as f32 / STEPS - FAR).exp2()).collect();
+        let deepened = parts.iter().any(|part| part.saturation != 0.0);
+        let depths = deepened.then(|| [-1.0, 1.0].map(|amount| Cube::new(|p| saturate(p, amount))));
+        (!parts.is_empty()).then_some(Self { parts, powers, depths })
     }
 
+    fn power(&self, x: f32) -> f32 {
+        let at = (x.clamp(-FAR, FAR) + FAR) * STEPS;
+        let low = at as usize;
+        self.powers[low] + (self.powers[low + 1] - self.powers[low]) * (at - low as f32)
+    }
+
+    /// Độ đậm của vùng, trên màu hiển thị sau phim.
+    pub fn colour(&self, local: &Local, colour: [f32; 3]) -> [f32; 3] {
+        let amount = local.saturation;
+        match &self.depths {
+            Some([grey, deep]) if amount != 0.0 => {
+                mix(colour, if amount < 0.0 { grey } else { deep }.at(colour), amount.abs())
+            }
+            _ => colour,
+        }
+    }
+
+    /// `None` khi điểm này không thuộc vùng nào.
+    pub fn at(&self, at: At) -> Option<Local> {
+        let (mut stops, mut saturation, mut touched) = ([0.0; 3], 0.0, false);
+        for part in &self.parts {
+            let weight = part.shape.weight(at);
+            if weight > 0.0 {
+                touched = true;
+                (0..3).for_each(|c| stops[c] += part.stops[c] * weight);
+                saturation += part.saturation * weight;
+            }
+        }
+        touched.then(|| Local { gains: stops.map(|v| self.power(v)), saturation: saturation.clamp(-1.0, 1.0) })
+    }
+}
+
+impl Local {
     /// Trên ánh sáng tuyến tính, trước tone và phim. Chỗ vốn sáng dồn dần về trắng thay vì bị cắt.
     pub fn light(&self, pixel: [f32; 3]) -> [f32; 3] {
         [0, 1, 2].map(|c| compress(pixel[c], self.gains[c]))
-    }
-
-    /// Trên màu hiển thị, sau phim.
-    pub fn colour(&self, colour: [f32; 3]) -> [f32; 3] {
-        saturate(colour, self.saturation)
     }
 }
 

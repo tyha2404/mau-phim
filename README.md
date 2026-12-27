@@ -63,7 +63,7 @@ AI is optional and needs [Claude Code](https://claude.com/claude-code), signed i
 
 ## Roadmap
 
-1. Masks: gradients, circles and brush, by colour or brightness
+1. More ways to pick an area: brush, by colour or brightness
 2. Lens correction, more cameras, more export formats
 
 [RapidRAW](https://github.com/CyberTimon/RapidRAW) is the inspiration for much of this list. If you need those features today, or Windows, Linux and Android, use it.

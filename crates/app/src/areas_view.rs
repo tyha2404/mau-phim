@@ -93,7 +93,7 @@ impl Overlay {
         }
     }
 
-    /// Các chấm để nắm, chấm đầu là chỗ đổi nhiều nhất.
+    /// Các chấm để nắm: chấm vàng ở phía đổi nhiều nhất.
     fn knobs(&self, image: Bounds<Pixels>) -> Vec<Point<Pixels>> {
         match self.shape {
             Shape::Fade { from, to } => vec![self.place(from, image), self.place(to, image)],
@@ -146,6 +146,7 @@ impl Overlay {
                     line(&ring, 2.);
                 }
             }
+            let most = matches!(self.shape, Shape::Round { outside: true, .. }) as usize;
             for (i, at) in self.knobs(image).into_iter().enumerate() {
                 let mut dot = |radius: f32, hue| {
                     let bounds =
@@ -153,7 +154,7 @@ impl Overlay {
                     window.paint_quad(fill(bounds, hue).corner_radii(px(radius)));
                 };
                 dot(KNOB + 2., colour(FILM));
-                dot(KNOB, colour(if i == 0 { WAX } else { INK }));
+                dot(KNOB, colour(if i == most { WAX } else { INK }));
             }
         });
         for hitbox in hitboxes {

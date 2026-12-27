@@ -256,6 +256,10 @@ Nền Well, bo 4px, lưới Raised. Đường của kênh nào mang màu kênh �
 ### Chế độ cắt
 Bảng bên phải đổi hẳn sang việc cắt, khay phim ẩn đi. Khung trắng 1px, lưới ba phần, bốn góc Wax dày 4px là chỗ nắm; phần sẽ bị cắt tối đi 72%. Hai lệnh cuối bảng: Bỏ và Xong.
 
+### Từng vùng
+- Nút thêm gọi tên việc ("Trời đậm hơn"), không dùng từ kỹ thuật. Dưới đó là danh sách vùng, câu chỉ cách kéo, ba thanh, rồi "Đảo vùng" và "Xoá vùng này".
+- Trên ảnh, đường trắng mực có viền tối để thấy được trên mọi nền. Chấm vàng ở phía đổi nhiều nhất, chấm trắng ở phía kia. Hình chỉ hiện khi nhóm đang mở và ảnh vừa khung.
+
 ### Lựa chọn cạnh nhau
 Tỉ lệ khung và kênh màu: ô cao 36, viền Line; ô đang chọn có viền và chữ Wax. Chấm 5px ở góc nghĩa là phần đó đã được chỉnh.
 

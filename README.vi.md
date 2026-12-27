@@ -53,7 +53,7 @@ Muốn góp code hoặc ảnh RAW mẫu: xem [CONTRIBUTING.md](CONTRIBUTING.md) 
 
 ## Lộ trình
 
-1. Chỉnh từng vùng: dải chuyển, vòng tròn, cọ, theo màu hoặc độ sáng
+1. Thêm cách chọn vùng: cọ, theo màu hoặc độ sáng
 2. Sửa méo ống kính, thêm máy ảnh, thêm định dạng xuất
 
 Nhiều mục lấy cảm hứng từ [RapidRAW](https://github.com/CyberTimon/RapidRAW).

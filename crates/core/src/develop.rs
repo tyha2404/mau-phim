@@ -7,7 +7,7 @@ use rayon::prelude::*;
 
 use crate::{
     Error, Result,
-    areas::Local,
+    areas::Areas,
     crop::{self, Map},
     curves,
     detail::{self, Base, Sharpen},
@@ -65,18 +65,16 @@ pub fn render(ready: &Ready, params: &Params) -> RgbImage {
             film::saturate(filmed, params.saturation / 100.0)
         })
     });
+    let areas = Areas::new(&params.areas);
     let map = Map::new(&params.crop, ready.whole.0, ready.whole.1);
     let toned = |x: usize, y: usize, pixel: [f32; 3]| {
-        let local = if params.areas.is_empty() {
-            None
-        } else {
-            let at = map.source((x as f32 + 0.5) / width as f32, (y as f32 + 0.5) / height as f32);
-            Local::at(&params.areas, at)
-        };
+        let local = areas
+            .as_ref()
+            .and_then(|areas| areas.at(map.source((x as f32 + 0.5) / width as f32, (y as f32 + 0.5) / height as f32)));
         let pixel = local.map_or(pixel, |local| local.light(pixel));
         let colour = [0, 1, 2].map(|c| tones[c].at(pixel[c]));
         let colour = look.as_ref().map_or(colour, |look| look.at(colour));
-        local.map_or(colour, |local| local.colour(colour))
+        areas.as_ref().zip(local).map_or(colour, |(areas, local)| areas.colour(&local, colour))
     };
     let base = (params.clarity != 0.0).then(|| Base::new(photo, params.clarity, |x, y, p| luma(toned(x, y, p))));
     let sharpen = (params.sharpness > 0.0).then(|| Sharpen::new(params.sharpness, ready.scale));
@@ -240,23 +238,23 @@ pub fn to_jpeg(image: &RgbImage, quality: u8) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn mix(from: [f32; 3], to: [f32; 3], amount: f32) -> [f32; 3] {
+pub(crate) fn mix(from: [f32; 3], to: [f32; 3], amount: f32) -> [f32; 3] {
     [0, 1, 2].map(|c| from[c] + (to[c] - from[c]) * amount)
 }
 
 /// Hàm màu -> màu được tính sẵn trên một lưới, nội suy ở giữa.
-struct Cube(Vec<[f32; 3]>);
+pub(crate) struct Cube(Vec<[f32; 3]>);
 
 impl Cube {
     const SIDE: usize = 33;
 
-    fn new(f: impl Fn([f32; 3]) -> [f32; 3] + Sync) -> Self {
+    pub fn new(f: impl Fn([f32; 3]) -> [f32; 3] + Sync) -> Self {
         let step = |i: usize| i as f32 / (Self::SIDE - 1) as f32;
         let n = Self::SIDE;
         Self((0..n * n * n).into_par_iter().map(|i| f([step(i / (n * n)), step(i / n % n), step(i % n)])).collect())
     }
 
-    fn at(&self, p: [f32; 3]) -> [f32; 3] {
+    pub fn at(&self, p: [f32; 3]) -> [f32; 3] {
         let n = Self::SIDE;
         let x = p.map(|v| v.clamp(0.0, 1.0) * (n - 1) as f32);
         let low = x.map(|v| (v as usize).min(n - 2));
