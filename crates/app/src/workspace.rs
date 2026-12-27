@@ -36,6 +36,7 @@ use crate::{
     settings::Settings,
     strip::{Thumb, columns},
     theme::*,
+    zoom::Zoom,
 };
 
 /// Từ bề rộng này dải ảnh có hai cột và lề rộng hơn.
@@ -78,16 +79,17 @@ pub struct Workspace {
     columns: usize,
 
     pub(crate) current: Option<PathBuf>,
-    photo_round: usize,
-    info: Option<Opened>,
+    pub(crate) photo_round: usize,
+    pub(crate) info: Option<Opened>,
     pub(crate) photo_error: Option<SharedString>,
     pub(crate) edits: HashMap<PathBuf, History<Params>>,
-    edited: Option<Arc<RenderImage>>,
+    pub(crate) edited: Option<Arc<RenderImage>>,
     original: Option<Arc<RenderImage>>,
     pub(crate) comparing: bool,
     pub(crate) samples: HashMap<&'static str, Arc<RenderImage>>,
     queue: RenderQueue<Draw>,
     settle: Option<Task<()>>,
+    pub(crate) zoom: Zoom,
 
     pub(crate) advanced: bool,
     /// Thanh đang được kéo bằng chuột.
@@ -238,6 +240,7 @@ impl Workspace {
             samples: HashMap::new(),
             queue: RenderQueue::default(),
             settle: None,
+            zoom: Zoom::default(),
             advanced: false,
             dragging: None,
             moving: None,
@@ -405,6 +408,7 @@ impl Workspace {
         self.dragging = None;
         self.moving = None;
         self.stop_glide();
+        self.leave_zoom(cx);
         self.save_now(cx);
         let samples = std::mem::take(&mut self.samples).into_values();
         for image in self.edited.take().into_iter().chain(self.original.take()).chain(samples) {
@@ -513,14 +517,20 @@ impl Workspace {
     }
 
     pub fn picture(&self) -> Option<Arc<RenderImage>> {
-        let original = self.original.as_ref().filter(|_| self.comparing);
-        original.or(self.edited.as_ref()).cloned()
+        if self.comparing && self.original.is_some() {
+            return self.zoom.full_original.as_ref().or(self.original.as_ref()).cloned();
+        }
+        // Vừa thu về mà bản vừa khung chưa dựng xong thì bản cỡ đầy đủ vẫn đúng màu hơn.
+        self.zoom.full.as_ref().or(self.edited.as_ref()).cloned()
     }
 
     pub fn compare(&mut self, on: bool, cx: &mut Context<Self>) {
         let on = on && self.info.is_some() && is_edited(&self.params());
         if self.comparing != on {
             self.comparing = on;
+            if on {
+                self.want_full_original(cx);
+            }
             cx.notify();
         }
     }
@@ -579,8 +589,9 @@ impl Workspace {
         if self.current.as_deref() != Some(path) || self.info.is_none() {
             return;
         }
-        let exact = Draw { params: params.clone(), detail: Detail::Preview };
-        if !dragging {
+        let exact = Draw { params: params.clone(), detail: self.exact() };
+        // Lúc phóng thì bản nháp quá mờ để soi, nên dựng thẳng cỡ đầy đủ.
+        if !dragging || self.is_zoomed() {
             self.settle = None;
             return self.draw(exact, cx);
         }
@@ -589,7 +600,7 @@ impl Workspace {
             cx.background_executor().timer(SETTLE).await;
             this.update(cx, |this, cx| {
                 this.settle = None;
-                this.draw(exact, cx);
+                this.redraw(cx);
             })
             .ok();
         }));
@@ -755,7 +766,7 @@ impl Workspace {
 
     /// Dựng lại ảnh đang mở sau một lần lỗi.
     pub fn redraw(&mut self, cx: &mut Context<Self>) {
-        self.draw(Draw { params: self.params(), detail: Detail::Preview }, cx);
+        self.draw(Draw { params: self.params(), detail: self.exact() }, cx);
     }
 
     fn draw(&mut self, job: Draw, cx: &mut Context<Self>) {
@@ -768,11 +779,12 @@ impl Workspace {
         let Some(path) = self.current.clone() else { return };
         let service = self.service.clone();
         cx.spawn(async move |this, cx| {
-            let drawn = work(cx, move || Ok(to_render(service.pixels(&path, &job.params, job.detail)?))).await;
+            let detail = job.detail;
+            let drawn = work(cx, move || Ok(to_render(service.pixels(&path, &job.params, detail)?))).await;
             this.update(cx, |this, cx| {
                 let Finished { show, next } = this.queue.finish(round);
                 match drawn {
-                    Ok(image) if show => this.show(image, cx),
+                    Ok(image) if show => this.show(image, detail, cx),
                     Err(error) if show => {
                         this.tell(Notice::new("draw", Kind::Error, error.message).act(Act::RetryDraw), cx)
                     }
@@ -787,8 +799,17 @@ impl Workspace {
         .detach();
     }
 
-    fn show(&mut self, image: Arc<RenderImage>, cx: &mut Context<Self>) {
+    fn show(&mut self, image: Arc<RenderImage>, detail: Detail, cx: &mut Context<Self>) {
         self.notices.dismiss("draw");
+        if detail == Detail::Full {
+            // Thu về rồi thì bản cỡ đầy đủ tới trễ không còn cần nữa.
+            let unused = if self.is_zoomed() { self.zoom.full.replace(image) } else { Some(image) };
+            unused.into_iter().for_each(|image| drop_later(image, cx));
+            return cx.notify();
+        }
+        if !self.is_zoomed() {
+            self.drop_full(cx);
+        }
         let old = self.edited.replace(image);
         // Ảnh chưa chỉnh dùng chung một bản với ảnh gốc.
         if let Some(old) = old.filter(|old| !self.original.as_ref().is_some_and(|original| Arc::ptr_eq(old, original)))
@@ -964,6 +985,7 @@ impl Render for Workspace {
                     .on_action(cx.listener(|this, _: &NextPhoto, _, cx| this.step(1, cx)))
                     .on_action(cx.listener(|this, _: &PhotoAbove, _, cx| this.step(-(this.columns as isize), cx)))
                     .on_action(cx.listener(|this, _: &PhotoBelow, _, cx| this.step(this.columns as isize, cx)))
+                    .on_action(cx.listener(|this, _: &ToggleZoom, _, cx| this.toggle_zoom(None, cx)))
                     .on_action(cx.listener(|this, _: &OpenFolder, _, cx| this.choose_folder(cx)))
                     .on_action(cx.listener(|this, _: &Export, _, cx| this.export(cx)))
                     .on_action(cx.listener(|this, film: &PickFilm, _, cx| {
@@ -1003,7 +1025,14 @@ impl Render for Workspace {
                     this.compare(false, cx);
                 }
             }))
-            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, cx| this.compare(false, cx)));
+            .on_mouse_move(cx.listener(|this, event, window, cx| this.drag_photo(event, window.scale_factor(), cx)))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    this.compare(false, cx);
+                    this.release_photo(cx);
+                }),
+            );
         if self.settings.folder.is_none() {
             return root.child(self.render_photo(margin, cx));
         }

@@ -2,10 +2,7 @@
 
 use std::sync::Arc;
 
-use gpui_kit::{
-    Context, FontWeight, IntoElement, ObjectFit, RenderImage, Role, SharedString, base::TestSupportExt as _, div, img,
-    prelude::*, px,
-};
+use gpui_kit::{Context, FontWeight, IntoElement, RenderImage, Role, SharedString, div, prelude::*, px};
 use image::{Frame, RgbImage, RgbaImage};
 
 use crate::{
@@ -71,6 +68,8 @@ impl Workspace {
     }
 
     pub fn render_photo(&self, margin: f32, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        // Lúc phóng thì dùng hết khung, không chừa lề.
+        let margin = if self.is_zoomed() { 0. } else { margin };
         let area = div().relative().flex_1().min_h_0().w_full().p(px(margin)).flex().items_center().justify_center();
         if let Some(problem) = self.trouble() {
             return area.child(render_problem(problem, cx));
@@ -78,16 +77,12 @@ impl Workspace {
         let Some(picture) = self.picture() else {
             return area.child(div().text_size(px(16.)).text_color(colour(QUIET)).child("Đang đọc ảnh…"));
         };
-        area.child(
-            div()
-                .id("picture")
-                .test_support()
-                .role(Role::Image)
-                .aria_label("Ảnh đang chỉnh")
-                .size_full()
-                .child(img(picture).size_full().object_fit(ObjectFit::ScaleDown)),
-        )
-        .when(self.comparing, |this| {
+        area.child(self.render_picture(picture, cx)).when(self.comparing || self.is_zoomed(), |this| {
+            let label = match (self.comparing, self.is_zoomed()) {
+                (true, true) => "Ảnh gốc, 100%",
+                (true, false) => "Ảnh gốc",
+                _ => "100%",
+            };
             this.child(
                 div().absolute().top_6().left_0().right_0().flex().justify_center().child(
                     div()
@@ -97,7 +92,7 @@ impl Workspace {
                         .py_1()
                         .text_xs()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child("Ảnh gốc"),
+                        .child(label),
                 ),
             )
         })

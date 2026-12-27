@@ -13,6 +13,7 @@ gpui_kit::actions!(
         NextPhoto,
         PhotoAbove,
         PhotoBelow,
+        ToggleZoom,
         Darker,
         Brighter,
         Cooler,
@@ -124,6 +125,7 @@ pub fn all() -> Vec<Command> {
             ("up", Box::new(PhotoAbove)),
             ("down", Box::new(PhotoBelow)),
         ),
+        one("Phóng to 100%, về vừa khung", Photos, Photo, "Z", "z", Box::new(ToggleZoom)),
         one("Chọn hoặc bỏ chọn ảnh đang mở", Photos, Photo, "dấu cách", "space", Box::new(TogglePick)),
         one("Chọn tất cả ảnh", Photos, Photo, "⌘A", "cmd-a", Box::new(PickAll)),
         one("Thôi chọn", Photos, Photo, "Esc", "escape", Box::new(StopPicking)),
@@ -253,6 +255,7 @@ mod tests {
             "cmd-e",
             "cmd-o",
             "cmd-/",
+            "z",
         ];
         for key in expected {
             assert!(keys.contains(key), "thiếu {key}");

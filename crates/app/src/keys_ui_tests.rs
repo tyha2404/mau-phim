@@ -79,6 +79,11 @@ fn every_shortcut_works(cx: &mut TestAppContext) {
     bench.act(cx, |window, cx| window.key_up("\\", cx));
     assert!(!cx.read_entity(&bench.view, |view, _| view.comparing));
 
+    press(cx, "z");
+    assert!(cx.read_entity(&bench.view, |view, _| view.shown()).unwrap().zoomed);
+    press(cx, "z");
+    assert!(!cx.read_entity(&bench.view, |view, _| view.shown()).unwrap().zoomed);
+
     press(cx, "cmd-backspace");
     assert_eq!(film(&bench, cx), "none");
     press(cx, "cmd-z");
@@ -201,7 +206,9 @@ fn typing_is_not_a_shortcut(cx: &mut TestAppContext) {
 fn dialogs_block_shortcuts(cx: &mut TestAppContext) {
     let bench = three_photos(cx);
     let same = |cx: &mut TestAppContext| {
-        for key in ["right", "3", "]", "space", "cmd-a", "cmd-z", "cmd-c", "cmd-v", "cmd-e", "cmd-o", "cmd-backspace"] {
+        for key in
+            ["right", "3", "]", "z", "space", "cmd-a", "cmd-z", "cmd-c", "cmd-v", "cmd-e", "cmd-o", "cmd-backspace"]
+        {
             bench.press(cx, key);
         }
         // Menu gửi thẳng lệnh chứ không qua phím.

@@ -64,3 +64,11 @@ Written by `scripts/tdd`; do not edit by hand.
 | T066 | GREEN | 2026-12-27 13:47 | `@app undo_from_the_notice` | 1 passed, 0 failed |
 | T068 | GREEN | 2026-12-27 13:47 | `@app notices_fit_the_smallest_window` | 1 passed, 0 failed |
 | T070 | GREEN | 2026-12-27 13:47 | `@rust -p mau-phim-app notifies_only_in_the_background` | 1 passed, 0 failed |
+| T073 | RED | 2026-12-27 13:50 | `@app zooms_to_the_spot` | 0 passed, 1 failed |
+| T076 | RED | 2026-12-27 13:50 | `@app panning_stops_at_the_edge` | 0 passed, 1 failed |
+| T078 | RED | 2026-12-27 13:50 | `@app zoom_keeps_its_place` | 0 passed, 1 failed |
+| T074 | RED | 2026-12-27 13:50 | `@rust -p mau-phim-service full_size_matches_export` | 0 passed, 1 failed |
+| T073 | GREEN | 2026-12-27 13:52 | `@app zooms_to_the_spot` | 1 passed, 0 failed |
+| T076 | GREEN | 2026-12-27 13:52 | `@app panning_stops_at_the_edge` | 1 passed, 0 failed |
+| T078 | GREEN | 2026-12-27 13:52 | `@app zoom_keeps_its_place` | 1 passed, 0 failed |
+| T074 | GREEN | 2026-12-27 13:52 | `@rust -p mau-phim-service full_size_matches_export` | 1 passed, 0 failed |

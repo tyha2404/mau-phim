@@ -172,7 +172,8 @@ fn errors_stay(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn progress_stays_visible(cx: &mut TestAppContext) {
     let mut setup = Setup::new();
-    for n in 1..=5 {
+    // Đủ nhiều để máy nhanh cũng chưa xuất xong khi bấm Dừng.
+    for n in 1..=16 {
         setup = setup.large_photo(&format!("IMG_{n}.JPG"), n);
     }
     let bench = setup.open(cx);
@@ -181,7 +182,7 @@ fn progress_stays_visible(cx: &mut TestAppContext) {
     let out = bench.folder("xuất");
     export_to(&bench, cx, &out);
     let text = said(&bench, cx, "export");
-    assert!(text.starts_with("Đang xuất ") && text.ends_with("/5"), "{text}");
+    assert!(text.starts_with("Đang xuất ") && text.ends_with("/16"), "{text}");
 
     // Đổi ảnh và chỉnh tiếp, có thêm thông báo khác: tiến độ và nút Dừng vẫn còn.
     bench.press(cx, "right");

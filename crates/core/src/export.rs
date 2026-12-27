@@ -11,6 +11,9 @@ use image::{ImageEncoder, codecs::jpeg::JpegEncoder};
 
 use crate::{Error, Result, develop::develop, edits::Params, photo::Photo};
 
+/// Độ nén JPEG của ảnh xuất.
+pub const QUALITY: u8 = 95;
+
 /// Thông tin chụp được giữ lại. Không có hướng ảnh, vì điểm ảnh đã được xoay.
 const KEPT: [Tag; 14] = [
     Tag::Make,
@@ -33,7 +36,7 @@ const KEPT: [Tag; 14] = [
 pub fn export(source: &Path, photo: &Photo, params: &Params, folder: &Path) -> Result<PathBuf> {
     let image = develop(photo, params);
     let mut bytes = Vec::new();
-    let mut encoder = JpegEncoder::new_with_quality(&mut bytes, 95);
+    let mut encoder = JpegEncoder::new_with_quality(&mut bytes, QUALITY);
     if let Some(info) = shooting_info(source) {
         encoder.set_exif_metadata(info).map_err(|e| Error::Other(e.to_string()))?;
     }

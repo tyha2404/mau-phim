@@ -107,6 +107,8 @@ pub enum Detail {
     Draft,
     /// Như ảnh xuất, thu nhỏ vừa màn hình.
     Preview,
+    /// Đủ mọi điểm ảnh, đúng như sẽ xuất.
+    Full,
     /// Ảnh mẫu nhỏ của một màu phim, cạnh dài tính bằng điểm ảnh.
     Sample(u32),
 }
@@ -194,12 +196,14 @@ impl Service {
     /// Dựng ảnh thành điểm ảnh.
     pub fn pixels(&self, path: &Path, params: &Params, detail: Detail) -> Result<RgbImage, Failure> {
         let open = self.open(path)?;
+        let params = params.clone().in_range();
         let (source, size) = match detail {
             Detail::Draft => (&open.draft, PREVIEW),
             Detail::Preview => (&open.full, PREVIEW),
+            Detail::Full => return Ok(develop::develop(&open.full, &params)),
             Detail::Sample(size) => (&open.draft, size.clamp(16, PREVIEW)),
         };
-        Ok(preview(source, &params.clone().in_range(), size))
+        Ok(preview(source, &params, size))
     }
 
     pub fn save_edit(&self, path: &Path, edit: &Edit) -> Result<(), Failure> {

@@ -133,14 +133,14 @@ description: "Test-driven task list for a feature"
 
 **Independent Test**: phóng ảnh, so một vùng với file xuất cùng thông số.
 
-- [ ] T073 [US4] Test (e2e): US4, US4/AC1 bấm đúp phóng đúng chỗ rồi về vừa khung, US4/AC2 phím Z, `zooms_to_the_spot` in crates/app/src/zoom_ui_tests.rs (stays red until T080)
-- [ ] T074 [US4] Test (integration): US4/AC5 điểm ảnh cỡ đầy đủ khớp ảnh xuất trước khi nén, `full_size_matches_export` in crates/service/tests/pixels.rs
-- [ ] T075 [US4] `pixels` cỡ đầy đủ trong crates/service/src/lib.rs (makes T074 pass)
-- [ ] T076 [US4] Test (e2e): US4/AC3 kéo và cuộn không quá mép; EC11 ảnh nhỏ hơn khung nằm giữa, không kéo được, `panning_stops_at_the_edge` in crates/app/src/zoom_ui_tests.rs
-- [ ] T077 [US4] Tính vị trí theo điểm vật lý của màn hình trong crates/app/src/photo_view.rs (makes T076 pass)
-- [ ] T078 [US4] Test (e2e): US4/AC4 đổi màu, kéo thanh, xem ảnh gốc thì giữ nguyên chỗ; EC12 đổi ảnh thì về vừa khung, `zoom_keeps_its_place` in crates/app/src/zoom_ui_tests.rs
-- [ ] T079 [US4] Dựng cỡ đầy đủ khi đang phóng trong crates/app/src/photo_view.rs, render_queue.rs (makes T078 pass)
-- [ ] T080 [US4] Nối bấm đúp, phím Z và lệnh trong menu; bỏ bản cỡ đầy đủ khi thu về, trong crates/app/src/photo_view.rs, commands.rs (makes T073 pass)
+- [X] T073 [US4] Test (e2e): US4, US4/AC1 bấm đúp phóng đúng chỗ rồi về vừa khung, US4/AC2 phím Z, `zooms_to_the_spot` in crates/app/src/zoom_ui_tests.rs (stays red until T080)
+- [X] T074 [US4] Test (integration): US4/AC5 điểm ảnh cỡ đầy đủ khớp ảnh xuất trước khi nén, `full_size_matches_export` in crates/service/tests/pixels.rs
+- [X] T075 [US4] `pixels` cỡ đầy đủ trong crates/service/src/lib.rs (makes T074 pass)
+- [X] T076 [US4] Test (e2e): US4/AC3 kéo và cuộn không quá mép; EC11 ảnh nhỏ hơn khung nằm giữa, không kéo được, `panning_stops_at_the_edge` in crates/app/src/zoom_ui_tests.rs
+- [X] T077 [US4] Tính vị trí theo điểm vật lý của màn hình trong crates/app/src/photo_view.rs (makes T076 pass)
+- [X] T078 [US4] Test (e2e): US4/AC4 đổi màu, kéo thanh, xem ảnh gốc thì giữ nguyên chỗ; EC12 đổi ảnh thì về vừa khung, `zoom_keeps_its_place` in crates/app/src/zoom_ui_tests.rs
+- [X] T079 [US4] Dựng cỡ đầy đủ khi đang phóng trong crates/app/src/photo_view.rs, render_queue.rs (makes T078 pass)
+- [X] T080 [US4] Nối bấm đúp, phím Z và lệnh trong menu; bỏ bản cỡ đầy đủ khi thu về, trong crates/app/src/photo_view.rs, commands.rs (makes T073 pass)
 
 **Checkpoint**: vùng đang xem khớp ảnh xuất.
 

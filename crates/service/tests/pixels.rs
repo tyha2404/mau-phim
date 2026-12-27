@@ -3,7 +3,7 @@
 use std::{fs, path::PathBuf};
 
 use mau_phim_core::{develop, edits::Params};
-use mau_phim_service::{Detail, Service};
+use mau_phim_service::{Detail, Item, Service};
 
 fn copy(dir: &tempfile::TempDir, sample: &str, name: &str) -> PathBuf {
     let path = dir.path().join(name);
@@ -53,4 +53,30 @@ fn raw_photos_open() {
         (Some("Canon EOS M3"), Some("2017-01-20 17:34:55"))
     );
     assert_eq!(service.open_photo(&dir.path().join("none.jpg")).unwrap_err().kind, "not_found");
+}
+
+#[test]
+fn full_size_matches_export() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = copy(&dir, "m3.CR2", "IMG_1.CR2");
+    let service = Service::default();
+    let params = Params { film: "velvia".into(), exposure: 0.3, grain: 60.0, ..Params::default() };
+    let full = service.pixels(&path, &params, Detail::Full).unwrap();
+    assert_eq!(full.dimensions(), (6000, 4000));
+
+    // Cùng điểm ảnh trước khi nén, nên nén ra phải giống hệt phần ảnh trong file xuất.
+    let out = dir.path().join("out");
+    fs::create_dir(&out).unwrap();
+    let job = service.export(vec![Item { path, params: Some(params) }], out);
+    let status = loop {
+        let status = service.export_status(job).unwrap();
+        if status.finished {
+            break status;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
+    let exported = image::open(&status.files[0]).unwrap().into_rgb8();
+    let jpeg = develop::to_jpeg(&full, mau_phim_core::export::QUALITY).unwrap();
+    let again = image::load_from_memory(&jpeg).unwrap().into_rgb8();
+    assert!(exported == again, "vùng đang soi phải là đúng ảnh sẽ xuất");
 }

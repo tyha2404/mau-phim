@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 #[cfg(test)]
 mod adjust_ui_tests;
 mod ai_marks;
@@ -38,6 +37,9 @@ mod test_support;
 mod theme;
 mod wax;
 mod workspace;
+mod zoom;
+#[cfg(test)]
+mod zoom_ui_tests;
 
 use gpui_kit::{App, AppContext as _, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size};
 use mau_phim_service::Service;
