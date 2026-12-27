@@ -21,6 +21,8 @@ App không bao giờ sửa ảnh gốc. Bản chỉnh nằm trong thư mục ẩ
 | 1…9, 0 | Chọn màu phim, bỏ màu phim |
 | [ ] và ; ' | Tối/sáng, lạnh/ấm |
 | Z hoặc bấm đúp vào ảnh | Phóng to 100%, rồi kéo để xem chỗ khác |
+| P, X | Giữ, loại ảnh |
+| D | So hai ảnh cạnh nhau |
 | C, ⌘[ ⌘] | Cắt, xoay |
 | J | Tô dấu chỗ cháy trắng và đen kịt |
 | giữ `\` | Xem ảnh gốc |
@@ -51,9 +53,8 @@ Muốn góp code hoặc ảnh RAW mẫu: xem [CONTRIBUTING.md](CONTRIBUTING.md) 
 
 ## Lộ trình
 
-1. Quản lý ảnh: chấm sao, giữ hoặc loại, lọc, so sánh hai ảnh
-2. Chỉnh từng vùng: cọ, dải chuyển, theo màu hoặc độ sáng
-3. Sửa méo ống kính, thêm máy ảnh, thêm định dạng xuất
+1. Chỉnh từng vùng: dải chuyển, vòng tròn, cọ, theo màu hoặc độ sáng
+2. Sửa méo ống kính, thêm máy ảnh, thêm định dạng xuất
 
 Nhiều mục lấy cảm hứng từ [RapidRAW](https://github.com/CyberTimon/RapidRAW).
 

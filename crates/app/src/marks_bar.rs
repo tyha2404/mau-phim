@@ -248,7 +248,11 @@ impl Workspace {
                 Show::Only(Mark::Reject) => Some(div().size(px(9.)).child(cross(hue, 2.)).into_any_element()),
             };
             // Dải hẹp chỉ đủ chỗ cho hình; số vẫn có trong lời nhắc.
-            let text = (wide || show == Show::All).then(|| count.to_string());
+            let text = match (show, wide) {
+                (Show::All, true) => Some(tr("Tất cả", "All").to_owned()),
+                (Show::Only(_), false) => None,
+                _ => Some(count.to_string()),
+            };
             let face = div().flex().items_center().gap_1().children(sign).children(text);
             let pick = cx.listener(move |this, _, _, cx| this.show_only(show, cx));
             face_choice(id, format!("{name}: {count}"), face, chosen, Some(name.into()), pick)
@@ -288,7 +292,7 @@ impl Workspace {
                     this.focus_photo(window, cx);
                 }
             });
-            div().w(px(84.)).flex().child(face_choice(id, label, label, now == Some(mark), Some(tip), press))
+            div().w(px(84.)).h(px(40.)).flex().child(face_choice(id, label, label, now == Some(mark), Some(tip), press))
         };
         div().flex().gap_2().child(one(ids[0], tr("Giữ", "Keep"), Mark::Keep, tip(&Keep))).child(one(
             ids[1],

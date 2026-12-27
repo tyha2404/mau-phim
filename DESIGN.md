@@ -224,6 +224,11 @@ Chắc và quen thuộc; độ nặng của nút nói việc nào là việc ch�
 - **Chọn nhiều:** mỗi ảnh có ô đánh dấu 24px ở góc phải trên; đã chọn thì nền vàng với dấu tích tối, chưa chọn thì viền trắng. Vòng bút sáp vẫn chỉ ở ảnh đang mở. Hai lệnh ở đáy là "Áp kiểu này cho N ảnh" (nút thường) và "Xuất N ảnh" (nút chính).
 - **Đang tải / lỗi:** ô xám hốc mờ tỏ nhẹ; ảnh hỏng ghi "Không đọc được".
 
+- **Giữ và loại:** ảnh giữ có ngôi sao vàng trên nền đen ở góc dưới trái; ảnh loại mờ còn 35% và có gạch chéo đỏ nhạt, như gạch trên tờ in phim. Bộ lọc là ba ô cạnh nhau, có hình và số; dải hẹp chỉ còn hình.
+
+### So hai ảnh
+- Hai ảnh bằng nhau, chiếm cả chỗ của bảng và khay phim. Dưới mỗi ảnh là tên, thông tin chụp, rồi Giữ và Loại. Đáy cửa sổ có một câu chỉ cách dùng, "Thôi so" và nút đặc "Ảnh phải đẹp hơn".
+
 ### Khay màu phim
 Mỗi màu phim được xem thử trên chính ảnh đang mở, không dùng ảnh minh hoạ.
 - **Đang chọn:** viền ngoài vàng 3px và tên màu vàng 600.
@@ -288,7 +293,7 @@ Phím hiện ở ba chỗ, đều lấy từ một bảng trong `commands.rs`: t
 ### Don't:
 - **Don't** đặt nền ám màu hay chuyển màu quanh ảnh.
 - **Don't** dùng vàng để trang trí, làm tiêu đề hay viền cho đẹp.
-- **Don't** thêm màu nhấn thứ hai; đỏ #ff9a8a chỉ dành cho lỗi.
+- **Don't** thêm màu nhấn thứ hai; đỏ #ff9a8a chỉ dành cho lỗi và gạch chéo trên ảnh bị loại.
 - **Don't** dùng nét vẽ tay cho nút, viền ô hay biểu tượng; nét sáp chỉ khoanh ảnh đang mở và đánh dấu thanh AI kéo.
 - **Don't** bo góc hay đổ bóng cho ảnh.
 - **Don't** giữ dấu AI trên thanh mà người dùng đã tự kéo.

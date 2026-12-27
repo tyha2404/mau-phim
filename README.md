@@ -45,6 +45,8 @@ Move the app to `/Applications`, so that macOS can show its notifications.
 | 1…9, 0 | Pick a look, remove it |
 | [ ] and ; ' | Darker/brighter, cooler/warmer |
 | Z or double-click | Zoom to 100% |
+| P, X | Keep, reject |
+| D | Compare two photos |
 | C, ⌘[ ⌘] | Crop, rotate |
 | J | Mark pure white and pure black |
 | hold `\` | See the original |
@@ -61,9 +63,8 @@ AI is optional and needs [Claude Code](https://claude.com/claude-code), signed i
 
 ## Roadmap
 
-1. Library: ratings, pick and reject, filters, side-by-side compare
-2. Masks: brush, gradients, by colour or brightness
-3. Lens correction, more cameras, more export formats
+1. Masks: gradients, circles and brush, by colour or brightness
+2. Lens correction, more cameras, more export formats
 
 [RapidRAW](https://github.com/CyberTimon/RapidRAW) is the inspiration for much of this list. If you need those features today, or Windows, Linux and Android, use it.
 

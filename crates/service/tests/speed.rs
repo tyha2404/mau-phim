@@ -83,4 +83,5 @@ fn speed() {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
     });
+    timed("Xem nhanh ảnh RAW để so", 5, |_| service.glance(path, None).unwrap());
 }

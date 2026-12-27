@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Choose your best photos: keep with P, reject with X, then show only the ones you kept. No photo is ever deleted or moved.
+- Compare two photos side by side with D, and keep the better one.
+- See shutter speed, aperture and ISO, with a sentence on why a photo may be noisy or blurry.
 - Crop, rotate, flip and straighten. What you crop is kept, so you can bring it back.
 - Change one colour without touching the others, and bend a tone curve.
 - Noise reduction, sharpness, clarity and dark or light corners.
