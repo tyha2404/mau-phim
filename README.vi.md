@@ -12,7 +12,7 @@ App không bao giờ sửa ảnh gốc. Bản chỉnh nằm trong thư mục ẩ
 
 1. Bấm **Chọn thư mục ảnh**.
 2. Bấm một màu phim dưới ảnh, bấm **Tự chỉnh** để cân sáng và màu ngay trên máy, hoặc ghi ý muốn rồi bấm **AI chỉnh ảnh**.
-3. Kéo lại các thanh nếu cần, hoặc bấm **Cắt** (có nút **Tự làm thẳng**). **Từng vùng** chỉ đổi một phần ảnh, như bầu trời hay khuôn mặt. **Xoá vết**: mở nhóm này rồi bấm vào mụn, đốm bụi hay vật nhỏ. Các phần sâu hơn nằm trong **Nâng cao**. App tự lưu.
+3. Kéo lại các thanh nếu cần, hoặc bấm **Cắt** (có nút **Tự làm thẳng**). **Từng vùng** chỉ đổi một phần ảnh, như bầu trời hay khuôn mặt; bấm thêm vào một màu thì chỉ màu đó đổi. **Xoá vết**: mở nhóm này rồi bấm vào mụn, đốm bụi hay vật nhỏ. Các phần sâu hơn nằm trong **Nâng cao**. App tự lưu.
 4. Bấm **Xuất ảnh**. **Cách xuất** cho chọn cỡ để đăng mạng hay gửi nhanh. Muốn làm cả bộ thì bấm **Chọn nhiều ảnh**.
 
 | Phím | Việc |
@@ -54,7 +54,7 @@ Muốn góp code hoặc ảnh RAW mẫu: xem [CONTRIBUTING.md](CONTRIBUTING.md) 
 
 ## Lộ trình
 
-1. Thêm cách chọn vùng: cọ, theo màu hoặc độ sáng
+1. Thêm cách chọn vùng: cọ, tự nhận ra trời hoặc người
 2. Sửa méo ống kính, thêm máy ảnh, thêm định dạng xuất
 
 Nhiều mục lấy cảm hứng từ [RapidRAW](https://github.com/CyberTimon/RapidRAW).

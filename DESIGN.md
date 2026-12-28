@@ -267,6 +267,7 @@ Bảng bên phải đổi hẳn sang việc cắt, khay phim ẩn đi. Khung tr�
 ### Từng vùng
 - Nút thêm gọi tên việc ("Trời đậm hơn"), không dùng từ kỹ thuật. Dưới đó là danh sách vùng, câu chỉ cách kéo, ba thanh, rồi "Đảo vùng" và "Xoá vùng này".
 - Trên ảnh, đường trắng mực có viền tối để thấy được trên mọi nền. Chấm vàng ở phía đổi nhiều nhất, chấm trắng ở phía kia. Hình chỉ hiện khi nhóm đang mở và ảnh vừa khung.
+- "Chỉ đổi màu tôi chọn" đứng trên các thanh. Bấm nút thì hình vùng ẩn, con trỏ thành dấu cộng và câu chỉ cách bấm thay chỗ nút. Chọn xong hiện ô màu 20px, thanh "Lấy màu gần giống", "Chọn màu khác" và "Đổi mọi màu". Esc là thôi.
 
 ### Xoá vết
 - Mở nhóm là vào việc: bấm vào ảnh để xoá, bấm vào vòng để lấy lại. Mở nhóm này thì "Từng vùng" gập, vì cả hai dùng chuột trên ảnh.

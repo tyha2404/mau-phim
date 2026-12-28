@@ -476,11 +476,12 @@ impl Workspace {
                     .child(div().caption().text_color(colour(QUIET)).child(area_help(&shape)))
                     .into_any_element(),
             );
+            // Đứng trước các thanh, vì nó quyết định thứ gì sẽ đổi.
+            parts.extend(self.render_only(now, &params, cx));
             parts.extend((0..3).map(|part| {
                 let slider = Slider::Area(now as u8, part);
                 self.render_slider(slider, slider.get(&params), None, !self.is_open(), cx).into_any_element()
             }));
-            parts.extend(self.render_only(now, &params, cx));
             let invert = cx.listener(|this, _, _, cx| {
                 this.change_area(cx, |areas, at| areas[at].shape = areas[at].shape.inverted())
             });

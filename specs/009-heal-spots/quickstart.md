@@ -21,7 +21,7 @@ cargo run --release -p mau-phim-core --example heal -- ra.jpg anh.jpg 0.014 0.39
 
 Đã xem trước/sau của 8 vết trên ảnh mẫu.
 
-**Chưa kiểm tra:** nhìn nhóm và các vòng trong app thật, vì lúc làm màn hình đang khoá.
+Đã xem nhóm và các vòng trong app thật ở 1440×900, tiếng Việt.
 
 ## Giới hạn đã biết
 

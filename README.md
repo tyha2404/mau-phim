@@ -21,7 +21,7 @@
 - **Sliders** for exposure, white balance, contrast, highlights, shadows, saturation and grain.
 - **More when you want it**, folded away until then: eight single colours, tone curves, noise reduction, sharpness, clarity, vignette and a histogram that explains itself.
 - **Remove spots**: click a blemish, dust or a small object and it is gone. Click its ring to bring it back.
-- **Parts of a photo**: a richer sky, a brighter face or darker surroundings, then drag the area where you want it.
+- **Parts of a photo**: a richer sky, a brighter face or darker surroundings, then drag the area where you want it. Click a colour to change only that colour, so a darker sky leaves the trees alone.
 - **Picking the good ones**: keep, reject, filter, and compare two photos side by side.
 - **Export for a purpose**: full size, for posting or for sending, with or without the shooting information.
 - **Your own looks**, saved, reused and shared as small files.
@@ -69,7 +69,7 @@ AI is optional and needs [Claude Code](https://claude.com/claude-code), signed i
 
 ## Roadmap
 
-1. More ways to pick an area: brush, by colour or brightness
+1. More ways to pick an area: brush, sky or people found for you
 2. Lens correction, more cameras, more export formats
 
 [RapidRAW](https://github.com/CyberTimon/RapidRAW) is the inspiration for much of this list. If you need those features today, or Windows, Linux and Android, use it.
