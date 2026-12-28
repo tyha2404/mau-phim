@@ -13,9 +13,15 @@ App không bao giờ sửa ảnh gốc. Bản chỉnh nằm trong thư mục ẩ
 
 ## Cài
 
-Tải file zip mới nhất ở [Releases](https://github.com/tyha2404/mau-phim/releases), giải nén rồi chép app vào `/Applications`. Cần máy Mac chip Apple, macOS 12 trở lên.
+**macOS** (chip Apple, macOS 12 trở lên), cài nhanh một dòng:
 
-App chưa có chữ ký Apple Developer nên lần đầu macOS sẽ chặn. Mở app một lần, rồi vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Vẫn mở**.
+```sh
+curl -fsSL https://raw.githubusercontent.com/tyha2404/mau-phim/main/scripts/install.sh | sh
+```
+
+Hoặc tải gói `.dmg` hay `.zip` mới nhất ở [Releases](https://github.com/tyha2404/mau-phim/releases) rồi kéo **Màu Phim.app** vào `/Applications`.
+
+> **macOS:** app chưa có chữ ký Apple Developer nên lần đầu macOS có thể chặn. Chạy `xattr -cr "/Applications/Màu Phim.app"` một lần, hoặc vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Vẫn mở**.
 
 ## Dùng
 
@@ -57,7 +63,8 @@ Cần Rust và Xcode Command Line Tools.
 ```sh
 scripts/fetch-sample.sh            # ảnh RAW mẫu (CC0) cho test
 cargo run -p mau-phim-app          # chạy app
-scripts/package-macos.sh           # đóng gói ra dist/Màu Phim.app
+scripts/package-macos.sh           # đóng gói ra dist/ (.app, .dmg, .zip, SHA256SUMS; thêm --universal nếu cần cả Intel)
+scripts/install.sh --local         # cài Màu Phim.app vào /Applications
 scripts/tdd gate                   # linter và mọi test
 ```
 

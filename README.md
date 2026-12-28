@@ -38,16 +38,28 @@ Most RAW editors ask you to learn them first. Màu Phim opens your folder, offer
 
 ## Install
 
-Download the latest zip from [Releases](https://github.com/tyha2404/mau-phim/releases), unzip it and move the app to `/Applications`. It needs a Mac with Apple silicon and macOS 12 or later.
+**macOS** (Apple silicon, macOS 12 or later), quick install:
 
-The app is not signed with an Apple Developer ID yet, so macOS blocks it the first time. Open it once, then choose **System Settings → Privacy & Security → Open Anyway**.
+```sh
+curl -fsSL https://raw.githubusercontent.com/tyha2404/mau-phim/main/scripts/install.sh | sh
+```
 
-Or build it with [Rust](https://rustup.rs) and the Xcode Command Line Tools:
+Or download a package from [Releases](https://github.com/tyha2404/mau-phim/releases):
+
+| Platform | Package |
+| --- | --- |
+| macOS (Apple Silicon) | `.dmg`, `.zip` |
+
+> **macOS:** if the app is blocked as coming from an unidentified developer, run
+> `xattr -cr "/Applications/Màu Phim.app"` once (or choose **System Settings → Privacy & Security → Open Anyway**).
+
+Or build and install from source with [Rust](https://rustup.rs) and the Xcode Command Line Tools:
 
 ```sh
 git clone https://github.com/tyha2404/mau-phim.git
 cd mau-phim
-scripts/package-macos.sh     # makes "dist/Màu Phim.app"
+scripts/package-macos.sh     # builds dist/Màu Phim.app, .dmg, .zip and SHA256SUMS (add --universal for Intel + Apple silicon)
+scripts/install.sh --local   # installs Màu Phim.app into /Applications
 ```
 
 Keep the app in `/Applications`, so that macOS can show its notifications.

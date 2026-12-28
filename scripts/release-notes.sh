@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# In ghi chú phát hành: phần của phiên bản này trong CHANGELOG.md, và cách mở app chưa có chữ ký Apple.
+# In ghi chú phát hành: phần của phiên bản này trong CHANGELOG.md, và hướng dẫn cài đặt.
 # Dùng: scripts/release-notes.sh 0.3.1
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -12,7 +12,13 @@ What the app does: [README](https://github.com/tyha2404/mau-phim#readme). Earlie
 
 ## Install
 
-For Macs with Apple silicon, macOS 12 or later. Unzip and move the app to \`/Applications\`.
+Quick install on macOS (Apple silicon, macOS 12 or later):
 
-The app is not signed with an Apple Developer ID yet, so macOS blocks it the first time. Open it once, then choose **System Settings → Privacy & Security → Open Anyway**.
+\`\`\`sh
+curl -fsSL https://raw.githubusercontent.com/tyha2404/mau-phim/main/scripts/install.sh | sh
+\`\`\`
+
+Or open the \`.dmg\` (or unzip the \`.zip\`) attached below and move **Màu Phim.app** to \`/Applications\`.
+
+> **macOS:** if the app is blocked as coming from an unidentified developer, run \`xattr -cr "/Applications/Màu Phim.app"\` once (or choose **System Settings → Privacy & Security → Open Anyway**).
 NOTES

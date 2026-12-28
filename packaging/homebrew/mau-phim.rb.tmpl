@@ -1,0 +1,22 @@
+cask "mau-phim" do
+  version "@VERSION@"
+  sha256 "@MACOS_DMG_SHA256@"
+
+  url "https://github.com/tyha2404/mau-phim/releases/download/v#{version}/MauPhim-#{version}-macos-@MACOS_ARCH@.dmg"
+  name "Màu Phim"
+  desc "Photo editor for beginners with film-inspired looks and visible AI sliders"
+  homepage "https://github.com/tyha2404/mau-phim"
+
+  depends_on macos: ">= :monterey"
+  @DEPENDS_ON_ARCH@
+
+  app "Màu Phim.app"
+
+  zap trash: [
+    "~/Library/Application Support/app.mau-phim.desktop",
+    "~/Library/Caches/app.mau-phim.desktop",
+    "~/Library/Preferences/app.mau-phim.desktop.plist",
+    "~/Library/Saved Application State/app.mau-phim.desktop.savedState",
+    "~/Library/WebKit/app.mau-phim.desktop",
+  ]
+end
