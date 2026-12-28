@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 - 2026-12-28
 
 - Let an area change only one colour: click the sky, and clouds, trees and roofs in the same area stay as they are.
 - Click a blemish, dust or a small object to remove it. The spot is filled from a nearby part of the same photo, on your Mac. Click its ring to bring it back.

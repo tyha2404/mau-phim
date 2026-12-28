@@ -69,8 +69,11 @@ AI is optional and needs [Claude Code](https://claude.com/claude-code), signed i
 
 ## Roadmap
 
-1. More ways to pick an area: brush, sky or people found for you
-2. Lens correction, more cameras, more export formats
+1. Find the best shot among similar photos
+2. More ways to pick an area: brush, sky or people found for you
+3. Lens correction, more cameras, more export formats
+
+Details and known limits: [docs/roadmap.md](docs/roadmap.md) (Vietnamese).
 
 [RapidRAW](https://github.com/CyberTimon/RapidRAW) is the inspiration for much of this list. If you need those features today, or Windows, Linux and Android, use it.
 

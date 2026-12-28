@@ -54,8 +54,11 @@ Muốn góp code hoặc ảnh RAW mẫu: xem [CONTRIBUTING.md](CONTRIBUTING.md) 
 
 ## Lộ trình
 
-1. Thêm cách chọn vùng: cọ, tự nhận ra trời hoặc người
-2. Sửa méo ống kính, thêm máy ảnh, thêm định dạng xuất
+1. Tìm ảnh đẹp nhất trong loạt ảnh giống nhau
+2. Thêm cách chọn vùng: cọ, tự nhận ra trời hoặc người
+3. Sửa méo ống kính, thêm máy ảnh, thêm định dạng xuất
+
+Chi tiết và giới hạn đã biết: [docs/roadmap.md](docs/roadmap.md).
 
 Nhiều mục lấy cảm hứng từ [RapidRAW](https://github.com/CyberTimon/RapidRAW).
 
