@@ -1,6 +1,11 @@
 //! Các thanh kéo: tên, giới hạn, câu giải thích và cách ghi giá trị.
 
-use mau_phim_core::{crop::STEEPEST, edits::Params, lang::tr};
+use mau_phim_core::{
+    areas::{Area, Near},
+    crop::STEEPEST,
+    edits::Params,
+    lang::tr,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Slider {
@@ -56,7 +61,8 @@ impl Slider {
             Self::Mix(..) => "light",
             Self::Area(_, 0) => "area-exposure",
             Self::Area(_, 1) => "area-temperature",
-            Self::Area(..) => "area-saturation",
+            Self::Area(_, 2) => "area-saturation",
+            Self::Area(..) => "area-spread",
             Self::Angle => "angle",
         }
     }
@@ -81,7 +87,8 @@ impl Slider {
             Self::Mix(..) => tr("Độ sáng", "Lightness"),
             Self::Area(_, 0) => Self::Exposure.name(),
             Self::Area(_, 1) => Self::Temperature.name(),
-            Self::Area(..) => Self::Saturation.name(),
+            Self::Area(_, 2) => Self::Saturation.name(),
+            Self::Area(..) => tr("Lấy màu gần giống", "Similar colours"),
             Self::Angle => tr("Làm thẳng", "Straighten"),
         }
     }
@@ -125,14 +132,18 @@ impl Slider {
                 tr("Làm riêng vùng này sáng lên hoặc tối đi.", "Makes only this area lighter or darker.")
             }
             Self::Area(_, 1) => Self::Temperature.help(),
-            Self::Area(..) => Self::Saturation.help(),
+            Self::Area(_, 2) => Self::Saturation.help(),
+            Self::Area(..) => tr(
+                "Phải thì nhiều màu gần giống được đổi theo, trái thì chỉ đúng màu đã chọn.",
+                "Right includes more similar colours, left keeps to the colour you picked.",
+            ),
             Self::Angle => tr("Kéo tới khi đường chân trời nằm ngang.", "Drag until the horizon is level."),
         }
     }
 
     pub fn range(self) -> (f32, f32) {
         match self {
-            Self::Strength | Self::Grain | Self::Noise | Self::Sharpness => (0.0, 100.0),
+            Self::Strength | Self::Grain | Self::Noise | Self::Sharpness | Self::Area(_, 3) => (0.0, 100.0),
             Self::Exposure | Self::Area(_, 0) => (-3.0, 3.0),
             Self::Angle => (-STEEPEST, STEEPEST),
             _ => (-100.0, 100.0),
@@ -148,7 +159,10 @@ impl Slider {
     }
 
     pub fn default(self) -> f32 {
-        self.get(&Params::default())
+        match self {
+            Self::Area(_, 3) => Near::SPREAD,
+            _ => self.get(&Params::default()),
+        }
     }
 
     pub fn get(self, params: &Params) -> f32 {
@@ -171,7 +185,8 @@ impl Slider {
             Self::Area(at, part) => params.areas.get(at as usize).map_or(0.0, |area| match part {
                 0 => area.exposure,
                 1 => area.temperature,
-                _ => area.saturation,
+                2 => area.saturation,
+                _ => area.only.map_or(Near::SPREAD, |only| only.spread),
             }),
             Self::Angle => params.crop.angle,
         }
@@ -202,7 +217,9 @@ impl Slider {
                 (None, _) => return,
                 (Some(area), 0) => &mut area.exposure,
                 (Some(area), 1) => &mut area.temperature,
-                (Some(area), _) => &mut area.saturation,
+                (Some(area), 2) => &mut area.saturation,
+                (Some(Area { only: Some(only), .. }), _) => &mut only.spread,
+                (Some(_), _) => return,
             },
             Self::Angle => &mut params.crop.angle,
         } = value;

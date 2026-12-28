@@ -201,3 +201,73 @@ fn keeps_several_areas(cx: &mut TestAppContext) {
     bench.click(cx, "area-sky");
     assert_eq!(areas(&bench, cx).len(), mau_phim_core::areas::MOST);
 }
+
+#[gpui_kit::test]
+fn an_area_follows_the_clicked_colour(cx: &mut TestAppContext) {
+    let setup = Setup::new();
+    for name in ["IMG_1.JPG", "IMG_2.JPG"] {
+        // Trái là trời, phải là cây.
+        let image = image::RgbImage::from_fn(1500, 1000, |x, _| {
+            image::Rgb(if x < 900 { [90, 140, 215] } else { [50, 90, 40] })
+        });
+        image.save(setup.photos().join(name)).unwrap();
+    }
+    let bench = open(setup, cx);
+    bench.click(cx, "area-sky");
+    let sampling = |cx: &mut TestAppContext| cx.read_entity(&bench.view, |view, _| view.is_sampling());
+    let pick = |cx: &mut TestAppContext, x: f32| {
+        bench.scroll(cx, "panel", -3000.);
+        bench.click(cx, "area-sample");
+        assert!(sampling(cx) && knobs(&bench, cx).is_none(), "hình vùng nhường chỗ cho cú bấm");
+        let image = cx.read_entity(&bench.view, |view, _| view.shown()).unwrap();
+        let at = point(image.image.origin.x + image.image.size.width * x, image.view.center().y);
+        bench.act(cx, |window, cx| window.pointer_down(at, MouseButton::Left, cx));
+        bench.act(cx, |window, cx| window.pointer_up(at, MouseButton::Left, cx));
+    };
+    pick(cx, 0.2);
+    bench.wait(cx, "chọn trời", |view| view.is_settled() && view.params().areas[0].only.is_some());
+    let first = areas(&bench, cx)[0];
+    let [r, _, b] = first.only.unwrap().colour;
+    assert!(b > r && !sampling(cx) && knobs(&bench, cx).is_some());
+
+    // Kéo thanh chỉ đổi mức gần giống.
+    bench.scroll(cx, "panel", -3000.);
+    bench.drag(cx, "slider-area-spread", &[0.4, 0.8]);
+    let wide = areas(&bench, cx)[0];
+    assert!((wide.only.unwrap().spread - 80.).abs() < 3. && wide.exposure == first.exposure);
+
+    // Chọn màu khác khi đang phóng thì giữ mức đó.
+    bench.press(cx, "z");
+    let shown = cx.read_entity(&bench.view, |view, _| view.shown()).unwrap();
+    assert!(shown.zoomed);
+    let right = f32::from(shown.view.right() - shown.image.origin.x) / f32::from(shown.image.size.width) - 0.02;
+    let right = right.min(0.9);
+    pick(cx, right);
+    bench.wait(cx, "chọn cây", |view| view.params().areas[0].only != wide.only);
+    let tree = areas(&bench, cx)[0].only.unwrap();
+    assert!(tree.colour[1] > tree.colour[2] && tree.spread == wide.only.unwrap().spread, "{tree:?}");
+    bench.press(cx, "z");
+
+    // Bỏ màu thì vùng như trước khi chọn.
+    bench.scroll(cx, "panel", -3000.);
+    bench.click(cx, "area-all");
+    assert_eq!(areas(&bench, cx)[0], Area { only: None, ..first });
+
+    // Đổi ý: nút Thôi, Esc, gập nhóm, sang ảnh khác.
+    for way in ["area-sample-stop", "escape", "areas", "right"] {
+        bench.scroll(cx, "panel", -3000.);
+        bench.click(cx, "area-sample");
+        assert!(sampling(cx), "{way}");
+        match way {
+            "escape" | "right" => bench.press(cx, way),
+            "areas" => {
+                cx.update_entity(&bench.view, |view, cx| view.flip_fold(Fold::Areas, cx));
+                bench.frame(cx);
+                cx.update_entity(&bench.view, |view, cx| view.flip_fold(Fold::Areas, cx));
+                bench.frame(cx);
+            }
+            _ => bench.click(cx, way),
+        }
+        assert!(!sampling(cx), "{way}");
+    }
+}

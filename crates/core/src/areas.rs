@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     develop::{Cube, compress, light_gains, mix},
     film::{saturate, smooth},
+    photo::Photo,
 };
 
 /// Nhiều hơn thì khó theo dõi, và kéo thanh chậm đi.
@@ -29,6 +30,57 @@ pub enum Shape {
     },
 }
 
+/// Màu mà vùng chỉ đổi riêng nó.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Near {
+    /// Căn bậc hai của ánh sáng trên ảnh gốc, để chỉnh gì thì phần được chọn cũng không nhảy.
+    pub colour: [f32; 3],
+    /// Lấy rộng tới đâu, 0..100.
+    pub spread: f32,
+}
+
+impl Near {
+    pub const SPREAD: f32 = 40.0;
+
+    /// Điểm này giống màu mẫu bao nhiêu phần, 0..1.
+    fn likeness(&self, pixel: [f32; 3]) -> f32 {
+        let split = |[r, g, b]: [f32; 3]| {
+            let light = 0.3 * r + 0.59 * g + 0.11 * b;
+            [r - light, b - light, light]
+        };
+        let (a, b) = (split(pixel.map(|v| v.max(0.0).sqrt())), split(self.colour));
+        // Sắc nặng hơn sáng: trời đậm ở trên và nhạt ở dưới vẫn là một màu.
+        let away = ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (0.3 * (a[2] - b[2])).powi(2)).sqrt();
+        // Đầu dưới của thanh cần tinh hơn; đầu trên lấy gần như mọi màu.
+        let reach = 0.03 + 0.9 * (self.spread / 100.0).powi(2);
+        1.0 - smooth((away / reach - 0.5) / 0.5)
+    }
+
+    fn in_range(self) -> Option<Self> {
+        let fine = self.colour.iter().all(|v| v.is_finite()) && self.spread.is_finite();
+        fine.then(|| Self { colour: self.colour.map(|v| v.clamp(0.0, 4.0)), spread: self.spread.clamp(0.0, 100.0) })
+    }
+}
+
+/// Màu của ảnh quanh `at`, để làm màu mẫu.
+pub fn colour_at(photo: &Photo, at: At) -> [f32; 3] {
+    let long = photo.width.max(photo.height) as f32;
+    let reach = (long * 0.002).ceil() as isize;
+    let near = |v: f32, most: usize| {
+        let v = (v * long) as isize;
+        (-reach..=reach).map(move |by| (v + by).clamp(0, most as isize - 1) as usize)
+    };
+    let (mut sum, mut count) = ([0.0; 3], 0.0);
+    for y in near(at[1], photo.height) {
+        for x in near(at[0], photo.width) {
+            let pixel = photo.pixels[y * photo.width + x];
+            (0..3).for_each(|c| sum[c] += pixel[c].max(0.0).sqrt());
+            count += 1.0;
+        }
+    }
+    sum.map(|v| v / count)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Area {
     pub shape: Shape,
@@ -38,6 +90,9 @@ pub struct Area {
     pub temperature: f32,
     #[serde(default)]
     pub saturation: f32,
+    /// Có từ bản chỉnh số 5.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub only: Option<Near>,
 }
 
 impl Shape {
@@ -94,6 +149,7 @@ pub fn in_range(areas: Vec<Area>) -> Vec<Area> {
             exposure: both(area.exposure, 3.0),
             temperature: both(area.temperature, 100.0),
             saturation: both(area.saturation, 100.0),
+            only: area.only.and_then(Near::in_range),
         })
     });
     fine.take(MOST).collect()
@@ -110,6 +166,7 @@ pub struct Areas {
 
 struct Part {
     shape: Shape,
+    only: Option<Near>,
     /// Số nấc sáng của đỏ, lục, lam khi thuộc hẳn vùng.
     stops: [f32; 3],
     saturation: f32,
@@ -131,6 +188,7 @@ impl Areas {
         let moved = |area: &&Area| area.exposure != 0.0 || area.temperature != 0.0 || area.saturation != 0.0;
         let part = |area: &Area| Part {
             shape: area.shape,
+            only: area.only,
             stops: light_gains(area.temperature, 0.0).map(|gain| gain.log2() + area.exposure),
             saturation: area.saturation / 100.0,
         };
@@ -159,11 +217,14 @@ impl Areas {
         }
     }
 
-    /// `None` khi điểm này không thuộc vùng nào.
-    pub fn at(&self, at: At) -> Option<Local> {
+    /// `pixel` là màu trên ảnh gốc. `None` khi điểm này không thuộc vùng nào.
+    pub fn at(&self, at: At, pixel: [f32; 3]) -> Option<Local> {
         let (mut stops, mut saturation, mut touched) = ([0.0; 3], 0.0, false);
         for part in &self.parts {
-            let weight = part.shape.weight(at);
+            let mut weight = part.shape.weight(at);
+            if let Some(only) = part.only.filter(|_| weight > 0.0) {
+                weight *= only.likeness(pixel);
+            }
             if weight > 0.0 {
                 touched = true;
                 (0..3).for_each(|c| stops[c] += part.stops[c] * weight);
@@ -191,7 +252,49 @@ mod tests {
     };
 
     fn area(shape: Shape) -> Area {
-        Area { shape, exposure: 0.0, temperature: 0.0, saturation: 0.0 }
+        Area { shape, exposure: 0.0, temperature: 0.0, saturation: 0.0, only: None }
+    }
+
+    #[test]
+    fn areas_can_follow_a_colour() {
+        // Trên là trời chuyển từ đậm sang nhạt, có một cột cây ở giữa.
+        let (sky, tree) = ([0.35, 0.55, 0.85], [0.2, 0.35, 0.15]);
+        let pixels = (0..20000).map(|i| {
+            let (x, y) = (i % 200, i / 200);
+            let pale = y as f32 / 100.0 * 0.15;
+            if (90..110).contains(&x) { tree } else { sky.map(|v| v + pale) }.map(decode)
+        });
+        let photo = Photo { width: 200, height: 100, pixels: pixels.collect(), gain: 1.0 };
+        let shape = Shape::Fade { from: [0.0, 0.6], to: [0.0, 0.9] };
+        let colour = colour_at(&photo, [0.2, 0.1]);
+        let made = |only, params: Params| {
+            let area = Area { exposure: -1.0, only, ..area(shape) };
+            let plain = develop(&photo, &params);
+            let image = develop(&photo, &Params { areas: vec![area], ..params });
+            // Tối đi bao nhiêu ở trời trên, trời dưới và cây.
+            [(20, 5), (180, 95), (100, 50)].map(|(x, y)| {
+                let sum = |image: &image::RgbImage| image.get_pixel(x, y).0.iter().map(|v| *v as i32).sum::<i32>();
+                sum(&plain) - sum(&image)
+            })
+        };
+        let near = |spread| Some(Near { colour, spread });
+        let all = made(None, Params::default());
+        assert!(all.iter().all(|by| *by > 40), "{all:?}");
+        let only = made(near(Near::SPREAD), Params::default());
+        assert!(only[0] == all[0] && only[1] > all[1] / 2 && only[2] == 0, "{only:?} {all:?}");
+        // Hẹp thì chỉ còn đúng màu đó, rộng hết cỡ thì lấy cả cây.
+        let narrow = made(near(0.0), Params::default());
+        assert!(narrow[0] == all[0] && narrow[1] < only[1] && narrow[2] == 0, "{narrow:?}");
+        assert!(made(near(100.0), Params::default())[2] > 0);
+        // Chỉnh cả ảnh thì phần được chọn vẫn là trời.
+        let toned = Params { exposure: 1.0, temperature: 80.0, film: "velvia".into(), ..Params::default() };
+        let after = made(near(Near::SPREAD), toned);
+        assert!(after[0] > 40 && after[2] == 0, "{after:?}");
+
+        let odd = |colour, spread| Area { only: Some(Near { colour, spread }), ..area(shape) };
+        let fixed = in_range(vec![odd([f32::NAN; 3], 10.0), odd([9.0, -1.0, 0.5], 900.0)]);
+        assert_eq!(fixed[0].only, None);
+        assert_eq!(fixed[1].only, Some(Near { colour: [4.0, 0.0, 0.5], spread: 100.0 }));
     }
 
     #[test]

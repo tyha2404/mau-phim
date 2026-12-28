@@ -69,9 +69,10 @@ pub fn render(ready: &Ready, params: &Params) -> RgbImage {
     let areas = Areas::new(&params.areas);
     let map = Map::new(&params.crop, ready.whole.0, ready.whole.1);
     let toned = |x: usize, y: usize, pixel: [f32; 3]| {
-        let local = areas
-            .as_ref()
-            .and_then(|areas| areas.at(map.source((x as f32 + 0.5) / width as f32, (y as f32 + 0.5) / height as f32)));
+        let local = areas.as_ref().and_then(|areas| {
+            let at = map.source((x as f32 + 0.5) / width as f32, (y as f32 + 0.5) / height as f32);
+            areas.at(at, pixel)
+        });
         let pixel = local.map_or(pixel, |local| local.light(pixel));
         let colour = [0, 1, 2].map(|c| tones[c].at(pixel[c]));
         let colour = look.as_ref().map_or(colour, |look| look.at(colour));

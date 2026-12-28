@@ -164,7 +164,7 @@ pub struct Edit {
     pub ai: Option<Suggestion>,
 }
 
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 
 /// File không ghi số phiên bản là của app đầu tiên.
 fn version() -> u32 {
@@ -195,6 +195,7 @@ pub fn load(photo: &Path) -> Result<Option<Edit>> {
 /// Số nhỏ nhất mà app biết số đó giữ được mọi thứ trong bản chỉnh.
 fn needed(edit: &Edit) -> u32 {
     let of = |params: &Params| match params {
+        _ if params.areas.iter().any(|area| area.only.is_some()) => 5,
         _ if !params.spots.is_empty() => 4,
         _ if !params.areas.is_empty() => 3,
         _ if *params != Params::default().with_suggested(params) => 2,

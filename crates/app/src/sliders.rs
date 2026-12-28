@@ -205,6 +205,7 @@ impl Workspace {
     pub fn flip_fold(&mut self, each: Fold, cx: &mut Context<Self>) {
         if self.is_unfolded(each) {
             self.unfolded.retain(|other| *other != each);
+            self.sampling = false;
         } else {
             // Hai nhóm này cùng dùng chuột trên ảnh, nên mỗi lúc chỉ mở một.
             let rival = match each {

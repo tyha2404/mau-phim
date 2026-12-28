@@ -96,7 +96,12 @@ impl Workspace {
     }
 
     pub fn stop_picking(&mut self, cx: &mut Context<Self>) {
-        self.picked = None;
+        // Esc thôi việc đang dở trước, rồi mới bỏ chọn ảnh.
+        if self.is_sampling() {
+            self.sampling = false;
+        } else {
+            self.picked = None;
+        }
         cx.notify();
     }
 

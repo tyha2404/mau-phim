@@ -26,6 +26,19 @@ pub struct Shown {
     pub zoomed: bool,
 }
 
+impl Shown {
+    /// Chỗ này nằm ở đâu trên ảnh, 0..1. `None` khi ở ngoài ảnh.
+    pub fn part_at(&self, at: Point<Pixels>) -> Option<[f32; 2]> {
+        let image = self.image;
+        image.contains(&at).then(|| {
+            [
+                f32::from(at.x - image.origin.x) / f32::from(image.size.width),
+                f32::from(at.y - image.origin.y) / f32::from(image.size.height),
+            ]
+        })
+    }
+}
+
 #[derive(Default)]
 pub struct Zoom {
     /// Điểm của ảnh nằm giữa khung, theo điểm ảnh của file; `None` là vừa khung.
@@ -183,6 +196,7 @@ impl Workspace {
         let area = self.area_overlay();
         let rings = self.heal_rings();
         let healing = rings.is_some();
+        let sampling = self.is_sampling();
         let draw = canvas(
             move |view, window, _| {
                 let image = place(view, photo, preview, window.scale_factor(), centre);
@@ -230,6 +244,9 @@ impl Workspace {
                 )
             })
             .on_click(cx.listener(|this, event: &gpui_kit::ClickEvent, _, cx| {
+                if this.is_sampling() {
+                    return this.sample_at(event.position(), cx);
+                }
                 if this.is_healing() {
                     // Lần bấm thứ hai của một cú bấm đúp không được bỏ vết vừa xoá.
                     if event.click_count() == 1 {
@@ -256,6 +273,7 @@ impl Workspace {
                         this.pan(by, window.scale_factor(), cx);
                     }))
             })
+            .when(sampling, |this| this.cursor(CursorStyle::Crosshair))
             .when(healing, |this| {
                 this.cursor(CursorStyle::Crosshair).on_mouse_down(
                     MouseButton::Left,

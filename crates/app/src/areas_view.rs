@@ -5,7 +5,7 @@ use gpui_kit::{
     MouseButton, PathBuilder, Pixels, Point, Window, base::TestSupportExt as _, div, fill, point, prelude::*, px, size,
 };
 use mau_phim_core::{
-    areas::{Area, MOST, Shape},
+    areas::{Area, MOST, Near, Shape},
     crop::Map,
     edits::Params,
     lang::tr,
@@ -14,10 +14,11 @@ use mau_phim_core::{
 
 use crate::{
     controls::{Look, button, link},
+    notices::Kind,
     params::Slider,
     sliders::{Fold, choice, fold},
     theme::*,
-    workspace::Workspace,
+    workspace::{Workspace, work},
 };
 
 /// Bấm cách chấm hoặc vòng chừng này vẫn là nắm nó.
@@ -201,7 +202,8 @@ impl Workspace {
 
     /// Hình trên ảnh, chỉ khi người dùng đang chỉnh vùng.
     pub fn area_overlay(&self) -> Option<Overlay> {
-        let busy = self.cropping.is_some() || self.versus.is_some() || self.is_zoomed() || self.comparing;
+        let busy =
+            self.sampling || self.cropping.is_some() || self.versus.is_some() || self.is_zoomed() || self.comparing;
         if busy || !self.is_unfolded(Fold::Areas) {
             return None;
         }
@@ -226,7 +228,8 @@ impl Workspace {
             Aim::Spot => (round(0.42, 0.32, false), 0.7, 0., 0.),
             Aim::Around => (round(0.5, 0.72, true), -0.9, 0., 0.),
         };
-        params.areas.push(Area { shape, exposure, temperature, saturation });
+        params.areas.push(Area { shape, exposure, temperature, saturation, only: None });
+        self.sampling = false;
         self.area = params.areas.len() - 1;
         self.moving = None;
         self.change(params, cx);
@@ -238,6 +241,117 @@ impl Workspace {
         change(&mut params.areas, at);
         self.moving = None;
         self.change(params, cx);
+    }
+
+    /// Bấm vào ảnh lúc này là chọn màu cho vùng.
+    pub fn is_sampling(&self) -> bool {
+        let busy = self.cropping.is_some() || self.versus.is_some() || self.comparing;
+        self.sampling
+            && !busy
+            && self.is_open()
+            && self.is_unfolded(Fold::Areas)
+            && self.area_at(&self.params()).is_some()
+    }
+
+    fn wait_for_colour(&mut self, on: bool, cx: &mut Context<Self>) {
+        self.sampling = on;
+        cx.notify();
+    }
+
+    /// Vùng đang chọn chỉ đổi màu ở chỗ vừa bấm.
+    pub fn sample_at(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let (Some(map), Some(shown), Some(path)) = (self.area_map(), self.zoom.shown.get(), self.current.clone())
+        else {
+            return;
+        };
+        let Some([x, y]) = shown.part_at(at) else { return };
+        let (service, file, spot) = (self.service.clone(), path.clone(), map.source(x, y));
+        self.sampling = false;
+        cx.spawn(async move |this, cx| {
+            let result = work(cx, move || service.colour_at(&file, spot)).await;
+            this.update(cx, |this, cx| {
+                if this.current.as_ref() != Some(&path) {
+                    return;
+                }
+                match result {
+                    Ok(colour) => this.change_area(cx, |areas, at| {
+                        let spread = areas[at].only.map_or(Near::SPREAD, |only| only.spread);
+                        areas[at].only = Some(Near { colour, spread });
+                    }),
+                    Err(error) => this.say("areas", Kind::Error, error.message, cx),
+                }
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Màu mà vùng đi theo: nút chọn, hoặc màu đã chọn cùng thanh và hai việc còn lại.
+    fn render_only(&self, now: usize, params: &Params, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if self.is_sampling() {
+            let help = tr(
+                "Bấm vào màu muốn đổi trên ảnh, ví dụ bầu trời.",
+                "Click the colour to change on the photo, such as the sky.",
+            );
+            return vec![
+                div().id("area-sampling").test_support().child(help).into_any_element(),
+                div()
+                    .flex()
+                    .child(link(
+                        "area-sample-stop",
+                        tr("Thôi", "Cancel"),
+                        cx.listener(|this, _, _, cx| this.wait_for_colour(false, cx)),
+                    ))
+                    .into_any_element(),
+            ];
+        }
+        let Some(only) = params.areas[now].only else {
+            let name = tr("Chỉ đổi màu tôi chọn", "Only a colour I pick");
+            return vec![
+                button(
+                    "area-sample",
+                    name,
+                    Look::Plain,
+                    !self.is_open(),
+                    None,
+                    cx.listener(|this, _, _, cx| this.wait_for_colour(true, cx)),
+                )
+                .into_any_element(),
+            ];
+        };
+        let hue = only.colour.map(|v| (mau_phim_core::develop::encode(v * v) * 255.) as u32);
+        let swatch = div()
+            .flex()
+            .items_center()
+            .gap_2()
+            .child(
+                div()
+                    .size(px(20.))
+                    .flex_none()
+                    .rounded(px(4.))
+                    .border_1()
+                    .border_color(colour(LINE))
+                    .bg(gpui_kit::rgb(hue[0] << 16 | hue[1] << 8 | hue[2])),
+            )
+            .child(div().min_w_0().truncate().child(tr("Chỉ đổi màu này trong vùng", "Only this colour in the area")));
+        let slider = Slider::Area(now as u8, 3);
+        let all = cx.listener(|this, _, _, cx| this.change_area(cx, |areas, at| areas[at].only = None));
+        vec![
+            swatch.into_any_element(),
+            self.render_slider(slider, slider.get(params), None, !self.is_open(), cx).into_any_element(),
+            div()
+                .flex()
+                .justify_between()
+                .gap_3()
+                .child(link(
+                    "area-sample",
+                    tr("Chọn màu khác", "Pick another colour"),
+                    cx.listener(|this, _, _, cx| this.wait_for_colour(true, cx)),
+                ))
+                .child(link("area-all", tr("Đổi mọi màu", "Change every colour"), all))
+                .into_any_element(),
+        ]
     }
 
     pub fn grab_area(&mut self, at: Point<Pixels>) {
@@ -348,6 +462,7 @@ impl Workspace {
                     let label = format!("{}. {}", i + 1, area_name(&area.shape));
                     let pick = cx.listener(move |this, _, _, cx| {
                         this.area = i;
+                        this.sampling = false;
                         this.moving = None;
                         cx.notify();
                     });
@@ -365,6 +480,7 @@ impl Workspace {
                 let slider = Slider::Area(now as u8, part);
                 self.render_slider(slider, slider.get(&params), None, !self.is_open(), cx).into_any_element()
             }));
+            parts.extend(self.render_only(now, &params, cx));
             let invert = cx.listener(|this, _, _, cx| {
                 this.change_area(cx, |areas, at| areas[at].shape = areas[at].shape.inverted())
             });

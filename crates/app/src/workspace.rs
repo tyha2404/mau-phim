@@ -130,6 +130,8 @@ pub struct Workspace {
     /// Đang tự chỉnh hoặc tự làm thẳng.
     pub(crate) fixing: bool,
     pub(crate) area_grip: Option<AreaGrip>,
+    /// Đang chờ bấm vào ảnh để chọn màu cho vùng.
+    pub(crate) sampling: bool,
     /// Tô dấu chỗ mất chi tiết lên ảnh.
     pub(crate) marking: bool,
     pub(crate) light: Option<Light>,
@@ -318,6 +320,7 @@ impl Workspace {
             heal: Heal::default(),
             fixing: false,
             area_grip: None,
+            sampling: false,
             marking: false,
             light: None,
             dragging: None,
@@ -509,6 +512,7 @@ impl Workspace {
         self.curve.forget();
         self.area = 0;
         self.area_grip = None;
+        self.sampling = false;
         self.stop_glide();
         self.leave_zoom(cx);
         self.save_now(cx);

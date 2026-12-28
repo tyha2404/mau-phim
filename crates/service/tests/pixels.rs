@@ -8,7 +8,7 @@ use std::{
 use image::RgbImage;
 use mau_phim_core::export::Output;
 use mau_phim_core::{
-    areas::{Area, Shape},
+    areas::{Area, Near, Shape},
     crop::{Crop, Map},
     curves::Curves,
     develop,
@@ -208,7 +208,7 @@ fn areas_match_the_export() {
     let service = Service::default();
     let round = Shape::Round { centre: [0.35, 0.45], radius: 0.1, outside: false };
     let fade = Shape::Fade { from: [0.0, 0.0], to: [0.1, 0.3] };
-    let area = |shape, exposure| Area { shape, exposure, temperature: 40.0, saturation: 30.0 };
+    let area = |shape, exposure| Area { shape, exposure, temperature: 40.0, saturation: 30.0, only: None };
     let crop = Crop { x: 0.2, y: 0.1, width: 0.6, height: 0.7, angle: 5.0, turns: 1, flip: true };
     let plain = Params { crop, film: "velvia".into(), clarity: 30.0, ..Params::default() };
     let params = Params { areas: vec![area(round, 1.0), area(fade, -1.0)], ..plain.clone() };
@@ -260,4 +260,30 @@ fn healed_spots_match_the_export() {
         }
         assert!(inside > 100_000 && outside * 1000 < inside, "{inside} {outside}");
     }
+}
+
+#[test]
+fn areas_by_colour_match_the_export() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = copy(&dir, "m3.jpg", "IMG_1.JPG");
+    let service = Service::default();
+    // Lấy riêng màu bình đỏ, trong một vùng phủ cả ảnh.
+    let colour = service.colour_at(&path, [0.73, 0.22]).unwrap();
+    assert!(colour[0] > 2.0 * colour[1], "{colour:?}");
+    let only = Some(Near { colour, spread: 40.0 });
+    let shape = Shape::Round { centre: [0.5, 0.33], radius: 2.0, outside: false };
+    let area = Area { shape, exposure: 1.0, temperature: 0.0, saturation: 0.0, only };
+    let params = Params { areas: vec![area], ..Params::default() };
+    let file = exported(&service, &path, &params, &dir.path().join("out"));
+    let exact = service.pixels(&path, &params, Detail::Preview).unwrap();
+    let draft = service.pixels(&path, &params, Detail::Draft).unwrap();
+    assert!(apart(&exact, &develop::shrink(&file, 1600)) < 1.5);
+    assert!(apart(&draft, &develop::shrink(&file, draft.width().max(draft.height()))) < 3.0);
+    let before = service.pixels(&path, &Params::default(), Detail::Preview).unwrap();
+    let changed = |x: f32, y: f32| {
+        let (x, y) = ((x * 1600.0) as u32, (y * 1600.0) as u32);
+        (0..3).map(|c| exact.get_pixel(x, y).0[c].abs_diff(before.get_pixel(x, y).0[c]) as u32).sum::<u32>()
+    };
+    assert!(changed(0.73, 0.22) > 30, "bình đỏ sáng lên");
+    assert!(changed(0.97, 0.48) == 0 && changed(0.05, 0.4) == 0, "vải xanh và tường giữ nguyên");
 }

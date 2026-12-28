@@ -5,7 +5,7 @@ use std::{fs, path::Path, thread, time::Duration};
 
 use mau_phim_core::export::Output;
 use mau_phim_core::{
-    areas::{Area, Shape},
+    areas::{Area, Near, Shape},
     crop::Crop,
     curves::Curves,
     edits::{self, Params},
@@ -93,7 +93,7 @@ fn new_settings_are_versioned() {
         assert_eq!(edits::load(&photo).unwrap().unwrap().params, params);
     }
     let shape = Shape::Round { centre: [0.5, 0.25], radius: 0.25, outside: false };
-    let area = Area { shape, exposure: 0.5, temperature: 0.0, saturation: 0.0 };
+    let area = Area { shape, exposure: 0.5, temperature: 0.0, saturation: 0.0, only: None };
     let params = Params { areas: vec![area], ..Params::default() };
     assert_eq!(save(&params)["version"], 3, "app biết khung cắt vẫn chưa biết vùng");
     assert_eq!(edits::load(&photo).unwrap().unwrap().params, params);
@@ -112,4 +112,18 @@ fn spots_need_a_new_version() {
     // Kiểu chỉnh không mang vết theo.
     assert!(Params::default().with_look(&params).spots.is_empty());
     assert_eq!(params.with_look(&Params::default()).spots, params.spots);
+}
+
+#[test]
+fn areas_by_colour_need_a_new_version() {
+    let dir = tempfile::tempdir().unwrap();
+    let photo = dir.path().join("IMG_1.JPG");
+    let shape = Shape::Fade { from: [0.0, 0.0], to: [0.0, 0.5] };
+    let only = Some(Near { colour: [0.25, 0.5, 0.75], spread: 40.0 });
+    let area = Area { shape, exposure: 0.5, temperature: 0.0, saturation: 0.0, only };
+    let params = Params { areas: vec![area], ..Params::default() };
+    Service::default().save_edit(&photo, &edits::Edit { version: 1, params: params.clone(), ai: None }).unwrap();
+    let file: serde_json::Value = serde_json::from_str(&fs::read_to_string(edits::file_for(&photo)).unwrap()).unwrap();
+    assert_eq!(file["version"], 5, "app biết vết vẫn chưa biết màu của vùng");
+    assert_eq!(edits::load(&photo).unwrap().unwrap().params, params);
 }

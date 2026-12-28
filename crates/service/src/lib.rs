@@ -15,7 +15,7 @@ use std::{
 use ai::Ai;
 use image::RgbImage;
 use mau_phim_core::{
-    Error,
+    Error, areas,
     auto::{self, Tone},
     crop::{self, Crop},
     detail,
@@ -376,6 +376,11 @@ impl Service {
             Detail::Sample(size) => (open.render_draft(&params), size.clamp(16, PREVIEW)),
         };
         Ok(develop::shrink(&source, size))
+    }
+
+    /// Màu của ảnh gốc ở `at`, theo cạnh dài của ảnh chưa cắt.
+    pub fn colour_at(&self, path: &Path, at: areas::At) -> Result<[f32; 3], Failure> {
+        Ok(areas::colour_at(&self.open(path)?.draft, at))
     }
 
     /// Chỗ để lấp một vết mới, đứng sau `skip` chỗ hợp hơn.

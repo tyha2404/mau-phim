@@ -4,7 +4,7 @@ use std::{fs, path::PathBuf, time::Instant};
 
 use mau_phim_core::export::{Output, Size};
 use mau_phim_core::{
-    areas::{Area, Shape},
+    areas::{Area, Near, Shape},
     crop::Crop,
     edits::Params,
     heal::Spot,
@@ -95,7 +95,7 @@ fn speed() {
     let parts = |at: u32| {
         let round = |outside| Shape::Round { centre: [0.4, 0.3], radius: 0.2 + at as f32 / 1000., outside };
         let fade = Shape::Fade { from: [0.5, 0.1], to: [0.5, 0.4] };
-        let area = |shape| Area { shape, exposure: 0.5, temperature: 20., saturation: 20. };
+        let area = |shape| Area { shape, exposure: 0.5, temperature: 20., saturation: 20., only: None };
         Params { areas: vec![area(round(false)), area(round(true)), area(fade)], ..all(1) }
     };
     timed("Kéo vùng, mọi thứ bật", 50, |at| service.pixels(path, &parts(at), Detail::Draft).unwrap());
@@ -144,4 +144,13 @@ fn speed() {
             service.pixels(path, &with(20 - at), Detail::Preview).unwrap()
         });
     }
+
+    // Spec 010: ba vùng, mỗi vùng theo một màu.
+    let only = Some(Near { colour: service.colour_at(path, [0.7, 0.2]).unwrap(), spread: 40. });
+    let fade = Shape::Fade { from: [0.0, 0.0], to: [0.0, 0.6] };
+    let area = Area { shape: fade, exposure: 0.5, temperature: 20., saturation: 20., only };
+    timed("Kéo thanh, ba vùng theo màu", 50, |at| {
+        let params = Params { exposure: at as f32 / 50., areas: vec![area; 3], ..Params::default() };
+        service.pixels(path, &params, Detail::Draft).unwrap()
+    });
 }

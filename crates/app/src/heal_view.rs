@@ -108,14 +108,8 @@ impl Workspace {
         else {
             return;
         };
-        let image = shown.image;
-        if !image.contains(&at) {
-            return;
-        }
-        let centre = map.source(
-            f32::from(at.x - image.origin.x) / f32::from(image.size.width),
-            f32::from(at.y - image.origin.y) / f32::from(image.size.height),
-        );
+        let Some([x, y]) = shown.part_at(at) else { return };
+        let (image, centre) = (shown.image, map.source(x, y));
         let mut params = self.params();
         // Vết nhỏ vẫn phải bấm trúng được, nên vòng nào cũng rộng ít nhất vài điểm trên màn hình.
         let least = 5. / f32::from(image.size.width) * map.width();
