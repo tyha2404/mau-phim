@@ -1,0 +1,38 @@
+name: Release
+
+# Push a tag like `v0.3.2` to build the Mac app and attach it to a DRAFT release.
+# Try the download, then press "Publish release" on GitHub.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  macos:
+    runs-on: macos-latest # Apple silicon
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag matches the version of the app
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/app/Cargo.toml | head -1)
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "::error::Tag $GITHUB_REF_NAME, but the app is $version"; exit 1; }
+      - uses: Swatinem/rust-cache@v2
+      - run: scripts/fetch-sample.sh
+      - name: Formatting, clippy and every test
+        run: scripts/tdd gate --no-feature
+      - run: scripts/package-macos.sh --zip
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          scripts/release-notes.sh "${GITHUB_REF_NAME#v}" > notes.md
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Màu Phim ${GITHUB_REF_NAME#v}" \
+            --notes-file notes.md dist/*.zip dist/*.sha256

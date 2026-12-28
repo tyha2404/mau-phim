@@ -2,11 +2,20 @@
 
 [English](README.md) · [Lịch sử thay đổi](CHANGELOG.md) · [Báo lỗi](https://github.com/tyha2404/mau-phim/issues)
 
-![Màu Phim với một ảnh, mười màu phim và các thanh AI đã kéo](docs/img/mau-phim.png)
+![Màu Phim với một ảnh, mười màu phim và các thanh AI đã kéo](docs/img/mau-phim-vi.png)
+*Ảnh thử theo giấy phép CC0, bản chỉnh là ví dụ.*
 
-App chỉnh ảnh mã nguồn mở cho macOS: mở ảnh RAW (`.CR2`) của Canon EOS M3 hoặc JPEG, chọn một trong 9 màu gợi theo phim Fujifilm, để AI kéo sẵn các thanh rồi sửa lại theo ý mình.
+**App chỉnh ảnh cho người mới trên macOS: ít nút, mỗi thanh có một câu giải thích, AI kéo thanh và cho xem nó đã kéo gì.**
+
+Màu Phim là mã nguồn mở. App mở ảnh RAW (`.CR2`) của Canon EOS M3 hoặc JPEG, chọn một trong 9 màu gợi theo phim Fujifilm, để AI kéo sẵn các thanh rồi sửa lại theo ý mình.
 
 App không bao giờ sửa ảnh gốc. Bản chỉnh nằm trong thư mục ẩn `.mauphim` cạnh ảnh, nên chép cả thư mục ảnh đi nơi khác thì bản chỉnh đi theo.
+
+## Cài
+
+Tải file zip mới nhất ở [Releases](https://github.com/tyha2404/mau-phim/releases), giải nén rồi chép app vào `/Applications`. Cần máy Mac chip Apple, macOS 12 trở lên.
+
+App chưa có chữ ký Apple Developer nên lần đầu macOS sẽ chặn. Mở app một lần, rồi vào **Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Vẫn mở**.
 
 ## Dùng
 

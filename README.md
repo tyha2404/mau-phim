@@ -2,12 +2,14 @@
 
 # Màu Phim
 
-**A native RAW photo editor for macOS with film-inspired colours, where AI moves the sliders and you keep control.**
+**A photo editor for beginners on macOS: few buttons, one plain sentence under every slider, and AI that shows you what it moved.**
 
 *Màu phim* is Vietnamese for "film colour". [Đọc bằng tiếng Việt](README.vi.md) · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/tyha2404/mau-phim/issues)
 
 ![Màu Phim with a photo, ten film looks below it and the sliders AI has moved](docs/img/mau-phim.png)
 *Shown with a CC0 test photo and example edits.*
+
+Most RAW editors ask you to learn them first. Màu Phim opens your folder, offers nine film-inspired looks on your own photo, and explains each slider in everyday words. Ask AI for a mood and it sets the sliders for you, so you can see how the look was made and change it. It is a native app written in Rust, and it never touches your originals.
 
 > **Early version.** It is built and tested for the Canon EOS M3 on one Mac. The interface is in English and Vietnamese.
 
@@ -16,6 +18,10 @@
 - **Opens** Canon RAW (`.CR2`) and JPEG photos, a folder at a time.
 - **Nine film-inspired looks**, each previewed on your own photo, with an adjustable strength and film grain.
 - **AI that does not repaint your photo.** It only suggests a look and slider values. Every slider it moved shows where it came from, and one step undoes it.
+
+  ![AI answers, then three sliders move and leave a yellow mark from their old position](docs/img/ai-sliders.gif)
+
+  *An example answer; a real one takes longer.*
 - **One-button fixes** that run on your Mac without AI: balance light and colour, or level a tilted horizon.
 - **Crop, rotate and straighten**, with common frame shapes. The cropped part is never thrown away.
 - **Sliders** for exposure, white balance, contrast, highlights, shadows, saturation and grain.
@@ -32,7 +38,11 @@
 
 ## Install
 
-There is no download yet. Build it with [Rust](https://rustup.rs) and the Xcode Command Line Tools:
+Download the latest zip from [Releases](https://github.com/tyha2404/mau-phim/releases), unzip it and move the app to `/Applications`. It needs a Mac with Apple silicon and macOS 12 or later.
+
+The app is not signed with an Apple Developer ID yet, so macOS blocks it the first time. Open it once, then choose **System Settings → Privacy & Security → Open Anyway**.
+
+Or build it with [Rust](https://rustup.rs) and the Xcode Command Line Tools:
 
 ```sh
 git clone https://github.com/tyha2404/mau-phim.git
@@ -40,7 +50,7 @@ cd mau-phim
 scripts/package-macos.sh     # makes "dist/Màu Phim.app"
 ```
 
-Move the app to `/Applications`, so that macOS can show its notifications.
+Keep the app in `/Applications`, so that macOS can show its notifications.
 
 ## Keyboard
 
