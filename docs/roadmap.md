@@ -42,6 +42,7 @@ Chụp ngước lên thì nhà bị chụm lại ở trên. Cần nắn phối c
 
 ## Chưa kiểm tra
 
+- Ảnh trong README (`docs/img/mau-phim.png`) còn là bố cục cũ, chụp lại trước khi công khai.
 - AI chỉnh ảnh với Claude thật từ trong app. Test dùng một chương trình giả.
 - `scripts/tdd mutate` cho các spec 004 đến 010.
 - Bộ nhớ khi đang phóng 100%.
