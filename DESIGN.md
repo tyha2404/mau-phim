@@ -131,6 +131,10 @@ Hệ này không phải một bảng xám với một màu nhấn rải khắp n
 - Việc AI làm hiện ngay trên từng thanh, kèm vị trí cũ.
 - Mỗi thanh kéo có một câu giải thích cho người mới.
 
+## Họ ứng dụng
+
+Màu Phim là bản gốc của họ đen vàng gồm Màu Phim, Rowlens và Redmine Logtime. Ba app dùng chung vàng `wax`, `wax-soft`, `on-wax`, các nền `film`, `well`, `panel`, đường `raised` và chữ `ink`. Đổi một màu trong số này thì đổi cả `crates/rowlens-app/assets/theme.json` của Rowlens và `src/styles.css` của Redmine Logtime.
+
 ## Colors
 
 Một thang xám không ám màu, một màu vàng có nghĩa, và một màu đỏ nhạt cho lỗi.
