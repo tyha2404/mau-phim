@@ -1,6 +1,6 @@
 # Việc để làm sau
 
-Bản 0.3.1 dừng ở spec 012 (bố cục mới). Danh sách này xếp theo mức có ích với người mới chỉnh ảnh. Mỗi tính năng làm theo quy trình spec trước, test trước (`docs/sdd-tdd.md`). Nhiều ý lấy từ [RapidRAW](https://github.com/CyberTimon/RapidRAW).
+Bản 0.3.2 dừng ở spec 012 (bố cục mới). Danh sách này xếp theo mức có ích với người mới chỉnh ảnh. Mỗi tính năng làm theo quy trình spec trước, test trước (`docs/sdd-tdd.md`). Nhiều ý lấy từ [RapidRAW](https://github.com/CyberTimon/RapidRAW).
 
 ## Tính năng
 
@@ -36,7 +36,6 @@ Chụp ngước lên thì nhà bị chụm lại ở trên. Cần nắn phối c
 
 ## Phát hành
 
-- Tạo repo công khai `mau-phim` trên GitHub rồi đẩy `main` và tag `v0.3.0`, `v0.3.1`. CI chưa chạy lần nào, nên xem kết quả lần đầu.
 - App mới ký tạm (ad-hoc). Muốn người khác tải về mở được ngay thì cần tài khoản Apple Developer để ký và notarize.
 - Gói hiện tại chỉ dành cho máy Mac chip Apple.
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.2 - 2026-12-28
 
 - A quieter window: no title at the top, and the columns reach the edge.
 

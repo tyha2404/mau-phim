@@ -8,6 +8,8 @@ notes=$(awk -v head="## $1 " 'index($0, head) == 1 { on = 1; next } /^## / { on 
 cat <<NOTES
 $notes
 
+What the app does: [README](https://github.com/tyha2404/mau-phim#readme). Earlier changes: [CHANGELOG](https://github.com/tyha2404/mau-phim/blob/main/CHANGELOG.md).
+
 ## Install
 
 For Macs with Apple silicon, macOS 12 or later. Unzip and move the app to \`/Applications\`.
