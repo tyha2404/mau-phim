@@ -58,6 +58,11 @@ gpui_kit::actions!(
 #[action(namespace = mau_phim, no_json)]
 pub struct PickFilm(pub usize);
 
+/// Mở mục thứ mấy của bảng, theo `Tool::ALL`.
+#[derive(Clone, PartialEq, Debug, Default, Action)]
+#[action(namespace = mau_phim, no_json)]
+pub struct PickTool(pub usize);
+
 #[derive(Clone, PartialEq, Debug, Default, Action)]
 #[action(namespace = mau_phim, no_json)]
 pub struct SetLanguage(pub Language);
@@ -127,6 +132,8 @@ pub fn all() -> Vec<Command> {
         |name, group, scope, shown, first, second| Command { name, group, scope, shown, keys: vec![first, second] };
     const DIGITS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
     let films = DIGITS.iter().enumerate().map(|(n, key)| (*key, Box::new(PickFilm(n)) as Box<dyn Action>)).collect();
+    const TOOLS: [&str; 5] = ["cmd-1", "cmd-2", "cmd-3", "cmd-4", "cmd-5"];
+    let tools = TOOLS.iter().enumerate().map(|(n, key)| (*key, Box::new(PickTool(n)) as Box<dyn Action>)).collect();
     vec![
         two(
             tr("Ảnh trước, ảnh sau", "Previous photo, next photo"),
@@ -177,6 +184,13 @@ pub fn all() -> Vec<Command> {
             scope: Photo,
             shown: "1 … 9, 0",
             keys: films,
+        },
+        Command {
+            name: tr("Mở mục: màu, chi tiết, vùng, xoá vết, cắt", "Open a tab: colour, detail, areas, spots, crop"),
+            group: Edit,
+            scope: Workspace,
+            shown: "⌘1 … ⌘5",
+            keys: tools,
         },
         two(
             tr("Tối đi, sáng lên", "Darker, brighter"),
@@ -278,6 +292,12 @@ pub fn menus(language: Language) -> Vec<Menu> {
     for group in [Group::App, Group::Photos, Group::Edit, Group::Ai] {
         let mut items = Vec::new();
         for command in all().into_iter().filter(|command| command.group == group) {
+            if command.keys.iter().any(|(_, action)| action.partial_eq(&PickTool(0))) {
+                let tools = command.keys.into_iter().zip(crate::tools::Tool::ALL);
+                let tools = tools.map(|((_, action), tool)| item(tool.name().into(), action));
+                items.push(MenuItem::submenu(Menu::new(tr("Mục chỉnh", "Tab")).items(tools)));
+                continue;
+            }
             if command.keys.len() > 2 {
                 let films = command.keys.into_iter().zip(films::all());
                 let films = films.map(|((_, action), (_, name, _))| item(name.into(), action));
@@ -363,6 +383,8 @@ mod tests {
             "cmd-o",
             "cmd-/",
             "z",
+            "cmd-1",
+            "cmd-5",
         ];
         for key in expected {
             assert!(keys.contains(key), "thiếu {key}");

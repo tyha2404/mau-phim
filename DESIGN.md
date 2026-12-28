@@ -183,8 +183,8 @@ Cửa sổ là lưới ba cột cao hết màn hình, không cuộn cả trang: 
 
 - **Từ 1280px:** cột 232px, phần còn lại, 330px. Dải ảnh hai cột, lề ảnh và lề bảng 24px.
 - **Dưới 1280px:** cột 132px, phần còn lại, 264px. Dải ảnh một cột, lề 16px.
-- **Khay màu phim:** 10 ô một hàng từ 1024px, 5 ô hai hàng khi hẹp hơn; rộng tối đa 1024px, khe 8px. Ô ảnh mẫu tỉ lệ 3:2, thành 2:1 dưới 1024px.
-- **Bảng thông số:** phần trên cuộn riêng, các khối cách nhau 20px. Nhóm nút đáy đứng yên nên "Xuất ảnh" luôn thấy được. Thông báo nổi ở đáy vùng ảnh, không nằm trong bảng.
+- **Khay màu phim:** chỉ có ở mục Màu, một hàng 10 ô tỉ lệ 3:2, rộng tối đa 1024px, khe 8px. Ô không bao giờ hẹp hơn 74px; thiếu chỗ thì hàng cuộn ngang và tự cuộn tới màu đang chọn.
+- **Bảng thông số:** hàng mục ở trên cùng đứng yên, phần giữa cuộn riêng, các khối cách nhau 20px. Nhóm nút đáy đứng yên nên "Xuất ảnh" luôn thấy được. Thông báo nổi ở đáy vùng ảnh, không nằm trong bảng.
 
 Khoảng cách trong một nhóm là 4 đến 12px, giữa các nhóm là 16 đến 24px. Tên file dài được cắt bằng dấu ba chấm hoặc xuống dòng, không đẩy nút ra ngoài.
 
@@ -203,7 +203,7 @@ Hệ này phẳng. Chiều sâu đến từ độ sáng của xám: dải phim t
 
 Điều khiển bo mềm: nút, ô chữ và ô lệnh 10px; hộp thoại và thông báo 12px; ô đánh dấu và nhãn "Ảnh gốc" 4px. Núm thanh kéo tròn 18px, rãnh cao 3px. Ảnh lớn, ảnh thu nhỏ và ảnh mẫu luôn góc vuông, không bo và không viền trang trí.
 
-Nét bút sáp là hình SVG vẽ tay, đầu nét tròn, hơi lệch: vòng quanh ảnh dày 4px và chưa khép kín, vệt trên thanh dày 5px, vạch chéo dày 2.5px. Các hình nhỏ khác (dấu tích, mũi tên "Nâng cao") cũng là SVG nét đầu tròn.
+Nét bút sáp là hình SVG vẽ tay, đầu nét tròn, hơi lệch: vòng quanh ảnh dày 4px và chưa khép kín, vệt trên thanh dày 5px, vạch chéo dày 2.5px. Các hình nhỏ khác (dấu tích, mũi tên) cũng là SVG nét đầu tròn.
 
 ## Components
 
@@ -213,10 +213,23 @@ Nhỏ, mềm và không viền; độ nặng của nút nói việc nào là vi�
 - **Main:** nền vàng bút sáp, chữ mực trên sáp. Rê chuột sang vàng nhạt. Khi khoá: nền trắng 5%, chữ xám phụ.
 - **AI:** nền vàng 17%, chữ vàng. Rê chuột thì đặc vàng. Khi khoá: nền trắng 5%, chữ xám phụ.
 - **Plain:** nền trắng 11%, chữ trắng mực. Rê chuột thì nền trắng 18%. Khi khoá: nền trắng 5%, chữ về xám đường kẻ.
-- **Focus:** vòng trắng mực 2px, cách 2px, giống nhau ở nút, ô màu phim, thanh kéo và "Nâng cao". Lệnh dạng chữ nằm trên nhiều nền nên tiêu điểm là đảo màu: nền trắng, chữ đen.
+- **Focus:** vòng trắng mực 2px, cách 2px, giống nhau ở nút, ô màu phim, thanh kéo và mục. Lệnh dạng chữ nằm trên nhiều nền nên tiêu điểm là đảo màu: nền trắng, chữ đen.
 - **Lệnh dạng chữ:** việc phụ như "Hoàn tác đề xuất" hay "Thêm ảnh mẫu có màu bạn thích" là chữ gạch chân, vùng bấm cao tối thiểu 32px.
 
 **The Một Việc Chính Rule.** Khi ảnh chưa chỉnh, "AI chỉnh ảnh" là nút đặc và "Xuất ảnh" là nút thường. Khi ảnh đã chỉnh, "Xuất ảnh" thành nút đặc và "AI chỉnh ảnh" lùi về nút vàng nhạt.
+
+### Mục của bảng
+Năm mục: Màu, Chi tiết, Vùng, Xoá vết, Cắt. Mỗi lúc chỉ hiện phần của một việc, nên mở app chỉ thấy những gì người mới cần trước.
+- **Hình:** ô cao 52px, hình 18px trên chữ 12px. Mục đang mở có nền trắng 11% và chữ trắng mực, không dùng vàng: vàng dành cho việc chính, AI và lựa chọn trên ảnh.
+- **Đã chỉnh:** chấm 6px cạnh hình; vàng khi có thanh AI đặt trong mục, xám khi chỉ có người dùng chỉnh.
+- Mở app, đổi ảnh khi đang cắt, hoặc cắt xong thì ở mục Màu. Đổi mục khi đang cắt là nhận khung. AI chỉnh xong không tự nhảy mục, chỉ báo.
+- Không có ảnh thì các mục khoá, và bảng có một câu chỉ cách bắt đầu.
+
+### Thanh trên ảnh
+Những gì dùng ở mọi mục: Giữ, Loại, So hai ảnh; vị trí ảnh; thu nhỏ, mức phóng, phóng to; Ảnh gốc, Hoàn tác, Làm lại. Cửa sổ hẹp thì So hai ảnh và Ảnh gốc chỉ còn hình. Nút chỉ có hình luôn có tên khi rê chuột. Thanh ẩn khi cắt và khi so hai ảnh.
+
+### Hình trên nút
+Vẽ trong `icons.rs` trên lưới 24, nét 1.8, đầu nét và màu theo chữ của nút. Không dùng ký tự hay emoji làm hình.
 
 ### Dải ảnh
 Ảnh thu nhỏ nằm trọn trong ô vuông trên nền đen dải phim, tên ở dưới.
@@ -226,7 +239,8 @@ Nhỏ, mềm và không viền; độ nặng của nút nói việc nào là vi�
 
 - **Giữ và loại:** ảnh giữ có ngôi sao vàng trên nền đen ở góc dưới trái; ảnh loại mờ còn 35% và có gạch chéo đỏ nhạt, như gạch trên tờ in phim. Bộ lọc là ba ô cạnh nhau, có hình và số; dải hẹp chỉ còn hình.
 
-- **Ngôn ngữ:** hai ô "Tiếng Việt" và "English" ở cuối dải; dải hẹp ghi VI và EN. Màn hình chọn thư mục có hai ô này ở góc trên phải. "Theo máy" nằm trong menu.
+- **Đầu và cuối dải:** trên là tên thư mục, bấm để mở thư mục khác. Dưới là "Chọn nhiều ảnh", rồi một hàng gồm phím tắt (⌘/), VI và EN.
+- **Ngôn ngữ:** Màn hình chọn thư mục có hai ô này ở góc trên phải. "Theo máy" nằm trong menu.
 
 ### So hai ảnh
 - Hai ảnh bằng nhau, chiếm cả chỗ của bảng và khay phim. Dưới mỗi ảnh là tên, thông tin chụp, rồi Giữ và Loại. Đáy cửa sổ có một câu chỉ cách dùng, "Thôi so" và nút đặc "Ảnh phải đẹp hơn".
@@ -238,7 +252,7 @@ Mỗi màu phim được xem thử trên chính ảnh đang mở, không dùng �
 
 ### Thanh kéo
 Một hàng gồm tên bên trái, giá trị bên phải, rãnh, rồi câu giúp. Vùng kéo cao 24px; bấm đúp để về mặc định. Khi khoá thì mờ còn 40%.
-- **Hiện sẵn:** cường độ, sáng, ấm / lạnh. Sáu thanh còn lại nằm trong "Nâng cao"; dòng này ghi "AI đã chỉnh N thanh" màu vàng, hoặc "đã chỉnh N" màu xám khi chỉ có người dùng chỉnh.
+- **Hiện sẵn:** cường độ, sáng, ấm / lạnh. Sáu thanh còn lại nằm ở mục Chi tiết.
 
 **The Một Câu Giúp Rule.** Dưới mỗi thanh có đúng một câu ngắn nói kéo thì ảnh đổi ra sao, bằng lời của người mới, không dùng thuật ngữ.
 
@@ -250,29 +264,29 @@ Dấu riêng của app: cho thấy AI đã làm gì và làm từ đâu.
 **The Dấu AI Rule.** Vệt sáp chỉ ở thanh còn đúng giá trị AI đặt. Người dùng kéo thanh đi chỗ khác thì dấu AI trên thanh đó biến mất.
 
 ### Nhóm gập
-Mỗi nhóm là một hàng cao 40 có mũi tên, tên, và bên phải là "đã chỉnh N" khi trong nhóm có gì khác mặc định. Trong "Nâng cao", các nhóm cách nhau bằng một đường kẻ 1px Raised. Người mới chỉ thấy tên nhóm; không nhóm nào tự mở.
+Mỗi nhóm là một hàng cao 40 có mũi tên, tên, và bên phải là "đã chỉnh N" khi trong nhóm có gì khác mặc định. Các nhóm chỉ có ở mục Chi tiết, cách nhau bằng một đường kẻ 1px Raised. Người mới chỉ thấy tên nhóm; không nhóm nào tự mở.
 
 ### Đường cong và biểu đồ
 Nền Well, bo 4px, lưới Raised. Đường của kênh nào mang màu kênh đó; điểm đang chọn màu Wax. Biểu đồ luôn đi kèm một câu nói thẳng điều cần biết, vì người mới chưa đọc được biểu đồ.
 
 ### Chế độ cắt
-Bảng bên phải đổi hẳn sang việc cắt, khay phim ẩn đi. Khung trắng 1px, lưới ba phần, bốn góc Wax dày 4px là chỗ nắm; phần sẽ bị cắt tối đi 72%. Hai lệnh cuối bảng: Bỏ và Xong.
+Là mục Cắt của bảng. Khung trắng 1px, lưới ba phần, bốn góc Wax dày 4px là chỗ nắm; phần sẽ bị cắt tối đi 72%. Hai lệnh cuối bảng: Bỏ và Xong.
 
 ### Tự chỉnh
 - Đứng cạnh nút AI, kiểu nút thường: màu vàng chỉ dành cho AI, lựa chọn và việc chính. Kết quả hiện trên chính các thanh kéo.
 - Ảnh đã cân, hoặc không có đường nào để làm thẳng theo, thì nói ra thay vì im lặng.
 
 ### Cách xuất
-- Nhóm gập ở cuối bảng, dòng tiêu đề ghi cỡ đang chọn. Cỡ gọi theo việc sẽ làm ("Đăng mạng"), câu dưới mới nói số điểm ảnh.
+- Một dòng ngay trên nút xuất nói ảnh sẽ ra sao; bấm vào thì các lựa chọn mở ra tại chỗ. Cỡ gọi theo việc sẽ làm ("Đăng mạng"), câu dưới mới nói số điểm ảnh.
 - Nút xuất ghi thêm việc đó khi không phải cỡ đầy đủ, để không ai vô ý xuất ảnh nhỏ.
 
-### Từng vùng
+### Vùng
 - Nút thêm gọi tên việc ("Trời đậm hơn"), không dùng từ kỹ thuật. Dưới đó là danh sách vùng, câu chỉ cách kéo, ba thanh, rồi "Đảo vùng" và "Xoá vùng này".
-- Trên ảnh, đường trắng mực có viền tối để thấy được trên mọi nền. Chấm vàng ở phía đổi nhiều nhất, chấm trắng ở phía kia. Hình chỉ hiện khi nhóm đang mở và ảnh vừa khung.
+- Trên ảnh, đường trắng mực có viền tối để thấy được trên mọi nền. Chấm vàng ở phía đổi nhiều nhất, chấm trắng ở phía kia. Hình chỉ hiện khi mục đang mở và ảnh vừa khung.
 - "Chỉ đổi màu tôi chọn" đứng trên các thanh. Bấm nút thì hình vùng ẩn, con trỏ thành dấu cộng và câu chỉ cách bấm thay chỗ nút. Chọn xong hiện ô màu 20px, thanh "Lấy màu gần giống", "Chọn màu khác" và "Đổi mọi màu". Esc là thôi.
 
 ### Xoá vết
-- Mở nhóm là vào việc: bấm vào ảnh để xoá, bấm vào vòng để lấy lại. Mở nhóm này thì "Từng vùng" gập, vì cả hai dùng chuột trên ảnh.
+- Mở mục là vào việc: bấm vào ảnh để xoá, bấm vào vòng để lấy lại.
 - Vết đã xoá có vòng xám, vòng theo con trỏ màu trắng mực cho biết cỡ. Vòng nào cũng có viền tối. Không dùng vàng, vì vòng không phải lựa chọn.
 - Cỡ là ba nút Nhỏ, Vừa, Lớn, không phải thanh kéo.
 

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-28
 
-**Status**: Draft, chờ người dùng duyệt
+**Status**: Approved 2026-12-28 (người dùng duyệt bố cục và bản vẽ)
 
 **Input**: "Hãy setup lại UI/UX của ứng dụng (sau khi đã thêm nhiều tính năng mới)"
 
@@ -87,7 +87,7 @@ Dải ảnh bên trái có tên thư mục với hình thư mục, bộ lọc, �
 
 - **FR-001**: Không bỏ tính năng hay phím tắt nào đang có
 - **FR-002**: Ảnh xuất và bản chỉnh đã lưu PHẢI giữ nguyên; đợt này chỉ đổi giao diện
-- **FR-003**: Hình trên nút là SVG cùng một kiểu nét; nút chỉ có hình PHẢI có tên cho trình đọc màn hình và lời nhắc khi rê chuột
+- **FR-003**: Hình trên nút vẽ cùng một kiểu nét, không dùng ký tự hay emoji; nút chỉ có hình PHẢI có tên cho trình đọc màn hình và lời nhắc khi rê chuột
 - **FR-004**: Mọi câu chữ có tiếng Việt và tiếng Anh, không bị cắt ở 960×640
 - **FR-005**: Mục đang mở dùng nền xám sáng, không dùng vàng; vàng vẫn chỉ cho lựa chọn trên ảnh, việc chính và AI
 

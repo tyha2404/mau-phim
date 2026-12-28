@@ -225,6 +225,7 @@ fn says_how_it_was_shot(cx: &mut TestAppContext) {
         let info = cx.read_entity(&bench.view, |view, _| view.info.as_ref().unwrap().shot);
         (crate::shot::facts(&info), bench.find(cx, "shot").is_some(), bench.find(cx, "shot-advice").is_some())
     };
+    bench.click(cx, "tool-detail");
     assert_eq!(shot(cx), (Some("1/30 giây · f/4 · ISO 6400 · 50 mm".into()), true, true));
     go(&bench, cx, "right", "IMG_2");
     assert_eq!(shot(cx), (Some("1/500 giây · f/8 · ISO 100 · 50 mm".into()), true, false));

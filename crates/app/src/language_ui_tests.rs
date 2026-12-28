@@ -107,8 +107,9 @@ fn switches_language(cx: &mut TestAppContext) {
     assert_eq!(said(&again, cx, "ai"), "AI has edited IMG_1.");
 
     // Theo máy.
+    // Ảnh này hỏng nên không có nút AI; nút xuất thì luôn có.
     choose(&again, cx, Language::System);
-    assert_eq!(label(&again, cx, "ask-ai"), "AI chỉnh ảnh");
+    assert_eq!(label(&again, cx, "export"), "Xuất ảnh");
     let system = Setup::new().open_with(cx, Settings { language: Language::System, ..saved });
     system.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
     assert_eq!(label(&system, cx, "ask-ai"), "AI chỉnh ảnh");

@@ -52,7 +52,6 @@ fn told(bench: &Bench, cx: &mut TestAppContext, part: &'static str) {
 fn keeps_my_looks(cx: &mut TestAppContext) {
     let bench = Setup::new().photo("IMG_1.JPG", 1).photo("IMG_2.JPG", 2).photo("IMG_3.JPG", 3).open(cx);
     bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
-    click(&bench, cx, "group-looks");
     assert!(names(&bench, cx).is_empty());
     assert_eq!(bench.find(cx, "save-look").unwrap().disabled(), Some(true), "ảnh chưa chỉnh thì chưa có gì để lưu");
 
@@ -142,7 +141,6 @@ fn keeps_my_looks(cx: &mut TestAppContext) {
     let settings = Settings { folder: Some(next.photos()), ..Settings::default() };
     let again = next.sharing(&bench).open_with(cx, settings);
     again.wait(cx, "mở lại", |view| view.is_ready());
-    click(&again, cx, "group-looks");
     assert_eq!(names(&again, cx), ["Chiều muộn", "Chiều muộn 2"]);
     click(&again, cx, "look-1");
     assert_eq!(params(&again, cx).film, other.film);

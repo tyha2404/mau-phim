@@ -41,6 +41,8 @@ impl Shown {
 
 /// 400%.
 const CLOSEST: f32 = 4.;
+/// Mỗi lần bấm + hoặc −.
+const STEP: f32 = 1.25;
 
 #[derive(Default)]
 pub struct Zoom {
@@ -166,7 +168,7 @@ impl Workspace {
         let level = (now * by).min(CLOSEST);
         let fit = f32::from(place(view, photo, preview, scale, None).size.width) * scale / photo.width;
         let full = self.wants_full();
-        if by < 1. && level <= fit {
+        if by < 1. && level <= fit * 1.001 {
             if self.zoom.centre.take().is_none() {
                 return;
             }
@@ -193,6 +195,17 @@ impl Workspace {
             centre.clamp(half, photo - half)
         };
         point(keep(centre.x, photo.width, view.size.width), keep(centre.y, photo.height, view.size.height))
+    }
+
+    /// Nút + và −: phóng quanh giữa khung.
+    pub fn zoom_step(&mut self, closer: bool, scale: f32, cx: &mut Context<Self>) {
+        let Some(shown) = self.zoom.shown.get() else { return };
+        let by = if closer { STEP } else { 1. / STEP };
+        self.zoom_by(by, shown.view.center(), scale, cx);
+    }
+
+    pub fn is_closest(&self) -> bool {
+        self.is_zoomed() && self.zoom.level >= CLOSEST
     }
 
     fn scroll_photo(&mut self, event: &gpui_kit::ScrollEvent, window: &Window, cx: &mut Context<Self>) {

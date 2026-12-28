@@ -30,9 +30,7 @@ fn label(bench: &Bench, cx: &mut TestAppContext) -> String {
 }
 
 fn show_output(bench: &Bench, cx: &mut TestAppContext) {
-    bench.scroll(cx, "panel", -3000.);
     bench.click(cx, "output");
-    bench.scroll(cx, "panel", -3000.);
 }
 
 #[gpui_kit::test]

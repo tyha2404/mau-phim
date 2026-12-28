@@ -21,7 +21,6 @@ use crate::{
     controls::{Look as Style, button, link},
     notices::{Act, Kind, Notice},
     params::is_edited,
-    sliders::{Fold, fold},
     theme::*,
     workspace::Workspace,
 };
@@ -386,12 +385,18 @@ impl Workspace {
     }
 
     pub fn render_looks(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let open = self.is_unfolded(Fold::Looks);
         let count = self.looks.list.len();
-        let note = (count > 0).then(|| (say!("{count} kiểu", "{count} saved").to_string(), QUIET));
-        let flip = cx.listener(|this, _, _, cx| this.flip_fold(Fold::Looks, cx));
+        let bring =
+            link("bring-look", tr("Nhập từ file", "Import a file"), cx.listener(|this, _, _, cx| this.bring_look(cx)));
+        let title = div()
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap_2()
+            .child(div().font_weight(FontWeight::SEMIBOLD).child(tr("Kiểu của tôi", "My looks")))
+            .child(bring);
         let mut parts: Vec<AnyElement> = Vec::new();
-        if open {
+        {
             if count == 0 {
                 let empty = tr(
                     "Chưa có kiểu nào. Chỉnh một ảnh cho ưng ý rồi lưu lại, để lần sau bấm một cái là xong.",
@@ -414,23 +419,9 @@ impl Workspace {
                     None,
                     cx.listener(|this, _, window, cx| this.start_naming(Naming::New, window, cx)),
                 );
-                let bring = tr("Nhập kiểu từ file", "Import a look from a file");
-                parts.push(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .child(save)
-                        .child(link("bring-look", bring, cx.listener(|this, _, _, cx| this.bring_look(cx))))
-                        .into_any_element(),
-                );
+                parts.push(div().flex().flex_col().child(save).into_any_element());
             }
         }
-        div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(fold("group-looks", tr("Kiểu của tôi", "My looks"), open, note, flip))
-            .children(parts)
+        div().flex().flex_col().gap_2().child(title).children(parts)
     }
 }

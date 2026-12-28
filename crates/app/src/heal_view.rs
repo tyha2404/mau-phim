@@ -14,8 +14,9 @@ use mau_phim_core::{
 use crate::{
     controls::link,
     notices::Kind,
-    sliders::{Fold, choice, fold},
+    sliders::choice,
     theme::*,
+    tools::Tool,
     workspace::{Workspace, work},
 };
 
@@ -77,7 +78,7 @@ impl Rings {
 impl Workspace {
     /// Bấm vào ảnh lúc này là xoá vết.
     pub fn is_healing(&self) -> bool {
-        self.is_unfolded(Fold::Spots)
+        self.tool() == Tool::Spots
             && self.is_open()
             && self.cropping.is_none()
             && self.versus.is_none()
@@ -179,15 +180,9 @@ impl Workspace {
     }
 
     pub fn render_heal(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let open = self.is_unfolded(Fold::Spots);
         let count = self.params().spots.len();
-        let note = (count > 0).then(|| {
-            let en = if count == 1 { "spot" } else { "spots" };
-            (say!("{count} vết", "{count} {en}").to_string(), QUIET)
-        });
-        let flip = cx.listener(|this, _, _, cx| this.flip_fold(Fold::Spots, cx));
         let mut parts: Vec<AnyElement> = Vec::new();
-        if open {
+        {
             let sizes = [
                 ("heal-small", tr("Nhỏ", "Small")),
                 ("heal-medium", tr("Vừa", "Medium")),
@@ -209,7 +204,7 @@ impl Workspace {
             parts.push(div().id("heal-help").test_support().text_color(colour(QUIET)).child(help).into_any_element());
             parts.push(div().flex().gap_2().children(sizes).into_any_element());
         }
-        if open && count > 0 {
+        if count > 0 {
             let clear = cx.listener(|this, _, _, cx| {
                 this.change(mau_phim_core::edits::Params { spots: Vec::new(), ..this.params() }, cx)
             });
@@ -227,11 +222,6 @@ impl Workspace {
                     .into_any_element(),
             );
         }
-        div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(fold("heal", tr("Xoá vết", "Remove spots"), open, note, flip))
-            .children(parts)
+        div().flex().flex_col().gap_4().children(parts)
     }
 }

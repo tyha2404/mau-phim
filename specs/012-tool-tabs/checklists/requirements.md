@@ -4,4 +4,4 @@
 - [x] Không có chi tiết cài đặt trong yêu cầu
 - [x] Có trường hợp trống, đang chờ, lỗi và cửa sổ nhỏ nhất
 - [x] Tiêu chí thành công đo được
-- [ ] Người dùng đã duyệt
+- [x] Người dùng đã duyệt

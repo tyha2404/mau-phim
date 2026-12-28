@@ -45,7 +45,6 @@ Chụp ngước lên thì nhà bị chụm lại ở trên. Cần nắn phối c
 - AI chỉnh ảnh với Claude thật từ trong app. Test dùng một chương trình giả.
 - `scripts/tdd mutate` cho các spec 004 đến 010.
 - Bộ nhớ khi đang phóng 100%.
-- Nhóm "Xoá vết" ở cửa sổ nhỏ nhất 960×640, và nhóm "Từng vùng" sau khi phần chọn màu được đưa lên trên các thanh: mới có test, chưa nhìn lại trong app thật.
 
 ## Giới hạn đã biết
 

@@ -12,12 +12,13 @@ App không bao giờ sửa ảnh gốc. Bản chỉnh nằm trong thư mục ẩ
 
 1. Bấm **Chọn thư mục ảnh**.
 2. Bấm một màu phim dưới ảnh, bấm **Tự chỉnh** để cân sáng và màu ngay trên máy, hoặc ghi ý muốn rồi bấm **AI chỉnh ảnh**.
-3. Kéo lại các thanh nếu cần, hoặc bấm **Cắt** (có nút **Tự làm thẳng**). **Từng vùng** chỉ đổi một phần ảnh, như bầu trời hay khuôn mặt; bấm thêm vào một màu thì chỉ màu đó đổi. **Xoá vết**: mở nhóm này rồi bấm vào mụn, đốm bụi hay vật nhỏ. Các phần sâu hơn nằm trong **Nâng cao**. App tự lưu.
-4. Bấm **Xuất ảnh**. **Cách xuất** cho chọn cỡ để đăng mạng hay gửi nhanh. Muốn làm cả bộ thì bấm **Chọn nhiều ảnh**.
+3. Kéo lại các thanh nếu cần, hoặc mở mục khác ở bên phải: **Cắt** (có nút **Tự làm thẳng**). **Vùng** chỉ đổi một phần ảnh, như bầu trời hay khuôn mặt; bấm thêm vào một màu thì chỉ màu đó đổi. **Xoá vết**: bấm vào mụn, đốm bụi hay vật nhỏ. **Chi tiết** có các thanh và công cụ sâu hơn. App tự lưu.
+4. Bấm **Xuất ảnh**. Dòng ngay trên nút cho chọn cỡ để đăng mạng hay gửi nhanh. Muốn làm cả bộ thì bấm **Chọn nhiều ảnh**.
 
 | Phím | Việc |
 |---|---|
 | ← → ↑ ↓ | Đổi ảnh |
+| ⌘1…⌘5 | Mở mục: màu, chi tiết, vùng, xoá vết, cắt |
 | 1…9, 0 | Chọn màu phim, bỏ màu phim |
 | [ ] và ; ' | Tối/sáng, lạnh/ấm |
 | Z hoặc bấm đúp vào ảnh | Phóng to 100%, rồi kéo để xem chỗ khác |

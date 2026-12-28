@@ -14,6 +14,7 @@ use crate::{
     controls::{Look, button},
     sliders::Fold,
     theme::*,
+    tools::Tool,
     workspace::{Workspace, drop_later},
 };
 
@@ -153,7 +154,7 @@ fn paint(bounds: Bounds<Pixels>, bars: &[[f32; BARS]; 3], window: &mut Window) {
 impl Workspace {
     /// Đọc lại sáng tối khi ảnh đang hiện đã đổi. Rẻ khi không có gì mới.
     pub fn refresh_light(&mut self, cx: &mut Context<Self>) {
-        let wanted = self.marking || (self.advanced && self.is_unfolded(Fold::Light));
+        let wanted = self.marking || (self.tool() == Tool::Detail && self.is_unfolded(Fold::Light));
         let picture = self.lit_picture().filter(|_| wanted && self.cropping.is_none());
         let marked = self.marking;
         if let (Some(light), Some(picture)) = (&self.light, &picture)

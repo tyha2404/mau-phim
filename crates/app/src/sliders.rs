@@ -1,4 +1,4 @@
-//! Các thanh kéo: ba thanh cơ bản, còn lại nằm trong "Nâng cao".
+//! Các thanh kéo: ba thanh cơ bản ở mục Màu, còn lại ở mục Chi tiết.
 
 use gpui_kit::{
     AnyElement, App, Bounds, ClickEvent, Context, CursorStyle, FontWeight, HighlightStyle, IntoElement, MouseButton,
@@ -18,18 +18,13 @@ use mau_phim_core::{lang::tr, say};
 /// Bán kính núm; núm không ra ngoài hai đầu rãnh.
 const KNOB: f32 = 9.;
 
-/// Các nhóm gập trong "Nâng cao".
+/// Các nhóm gập trong mục Chi tiết.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fold {
     Mixer,
     Curve,
     Detail,
     Light,
-    /// Các nhóm này nằm ngoài "Nâng cao".
-    Areas,
-    Spots,
-    Looks,
-    Output,
 }
 
 /// Hàng bấm để mở hoặc gập một nhóm; `note` nói trong nhóm có gì đã chỉnh.
@@ -86,7 +81,7 @@ pub fn face_choice(
     chosen: bool,
     tip: Option<SharedString>,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-) -> impl IntoElement + ParentElement {
+) -> impl IntoElement + ParentElement + StatefulInteractiveElement {
     let label = label.into();
     div()
         .id(id)
@@ -122,79 +117,63 @@ fn part_at(x: Pixels, bounds: Bounds<Pixels>) -> f32 {
 }
 
 impl Workspace {
-    pub fn render_sliders(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+    fn render_rows(&self, sliders: &[Slider], cx: &mut Context<Self>) -> Vec<AnyElement> {
         let params = self.params();
         let marks = self.marks();
         let ready = self.is_open();
-        let mut row = |slider: Slider| {
-            let was = marks.iter().find(|(each, _)| *each == slider).map(|(_, was)| *was);
-            let disabled = !ready || (slider == Slider::Strength && params.film == "none");
-            self.render_slider(slider, self.seen(slider), was, disabled, cx)
+        let row = |slider: &Slider| {
+            let was = marks.iter().find(|(each, _)| each == slider).map(|(_, was)| *was);
+            let disabled = !ready || (*slider == Slider::Strength && params.film == "none");
+            self.render_slider(*slider, self.seen(*slider), was, disabled, cx).into_any_element()
         };
-        let basic: Vec<_> = BASIC.into_iter().map(&mut row).collect();
-        let advanced: Vec<_> = if self.advanced { ADVANCED.into_iter().map(&mut row).collect() } else { Vec::new() };
-        let by_ai = ADVANCED.iter().filter(|slider| marks.iter().any(|(each, _)| each == *slider)).count();
+        sliders.iter().map(row).collect()
+    }
+
+    /// Ba thanh người mới cần trước.
+    pub fn render_basic(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        div().flex().flex_col().gap_4().children(self.render_rows(&BASIC, cx))
+    }
+
+    pub fn render_detail(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let params = self.params();
         let moved = |sliders: &[Slider]| sliders.iter().filter(|s| s.get(&params) != s.default()).count();
         let mixed: Vec<_> = (0..8).flat_map(|colour| (0..3).map(move |part| Slider::Mix(colour, part))).collect();
         let curves = &params.curves;
         let bent = [&curves.all, &curves.red, &curves.green, &curves.blue].iter().filter(|c| !c.is_empty()).count();
-        let (mixed, detail) = (moved(&mixed), moved(&DETAIL));
-        let changed = moved(&ADVANCED) + mixed + detail + bent;
         let edited =
             |count: usize| (count > 0).then(|| (say!("đã chỉnh {count}", "{count} changed").to_string(), QUIET));
-        let note = if by_ai > 0 {
-            Some((say!("AI đã chỉnh {by_ai} thanh", "AI changed {by_ai}").to_string(), WAX))
-        } else {
-            edited(changed)
-        };
-        let open = self.advanced;
-        let toggle = fold(
-            "advanced",
-            tr("Nâng cao", "More controls"),
-            open,
-            note,
-            cx.listener(|this, _, _, cx| {
-                this.advanced = !this.advanced;
-                cx.notify();
-            }),
-        );
-        let mut groups = Vec::new();
-        if open {
-            for (each, id, name, note) in [
-                (Fold::Mixer, "group-mixer", tr("Từng màu", "Single colours"), edited(mixed)),
-                (Fold::Curve, "group-curve", tr("Đường cong", "Curve"), edited(bent)),
-                (Fold::Detail, "group-detail", tr("Nét và nhiễu", "Detail and noise"), edited(detail)),
-                (Fold::Light, "group-light", tr("Biểu đồ", "Histogram"), None),
-            ] {
-                let unfolded = self.is_unfolded(each);
-                let flip = cx.listener(move |this, _, _, cx| this.flip_fold(each, cx));
-                let content = match each {
-                    _ if !unfolded => Vec::new(),
-                    Fold::Mixer => self.render_mixer(cx),
-                    Fold::Curve => self.render_curve(cx),
-                    Fold::Detail => DETAIL
-                        .into_iter()
-                        .map(|slider| {
-                            self.render_slider(slider, slider.get(&params), None, !ready, cx).into_any_element()
-                        })
-                        .collect(),
-                    Fold::Light => self.render_light(cx),
-                    Fold::Areas | Fold::Spots | Fold::Looks | Fold::Output => Vec::new(),
-                };
-                groups.push(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap_4()
-                        .border_t_1()
-                        .border_color(colour(RAISED))
-                        .pt_2()
-                        .child(fold(id, name, unfolded, note, flip))
-                        .children(content),
-                );
-            }
-        }
-        div().flex().flex_col().gap_4().children(basic).child(toggle).children(advanced).children(groups)
+        let groups = [
+            (Fold::Mixer, "group-mixer", tr("Từng màu", "Single colours"), edited(moved(&mixed))),
+            (Fold::Curve, "group-curve", tr("Đường cong", "Curve"), edited(bent)),
+            (Fold::Detail, "group-detail", tr("Nét và nhiễu", "Detail and noise"), edited(moved(&DETAIL))),
+            (Fold::Light, "group-light", tr("Biểu đồ", "Histogram"), None),
+        ];
+        let groups = groups.map(|(each, id, name, note)| {
+            let unfolded = self.is_unfolded(each);
+            let flip = cx.listener(move |this, _, _, cx| this.flip_fold(each, cx));
+            let content = match each {
+                _ if !unfolded => Vec::new(),
+                Fold::Mixer => self.render_mixer(cx),
+                Fold::Curve => self.render_curve(cx),
+                Fold::Detail => self.render_rows(&DETAIL, cx),
+                Fold::Light => self.render_light(cx),
+            };
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .border_t_1()
+                .border_color(colour(RAISED))
+                .pt_2()
+                .child(fold(id, name, unfolded, note, flip))
+                .children(content)
+        });
+        div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .children(self.render_rows(&ADVANCED, cx))
+            .child(div().flex().flex_col().gap_2().children(groups))
     }
 
     pub fn is_unfolded(&self, each: Fold) -> bool {
@@ -204,15 +183,7 @@ impl Workspace {
     pub fn flip_fold(&mut self, each: Fold, cx: &mut Context<Self>) {
         if self.is_unfolded(each) {
             self.unfolded.retain(|other| *other != each);
-            self.sampling = false;
         } else {
-            // Hai nhóm này cùng dùng chuột trên ảnh, nên mỗi lúc chỉ mở một.
-            let rival = match each {
-                Fold::Areas => Some(Fold::Spots),
-                Fold::Spots => Some(Fold::Areas),
-                _ => None,
-            };
-            self.unfolded.retain(|other| Some(*other) != rival);
             self.unfolded.push(each);
         }
         cx.notify();

@@ -20,7 +20,7 @@ fn spots(bench: &Bench, cx: &mut TestAppContext) -> Vec<Spot> {
     cx.read_entity(&bench.view, |view, _| view.params().spots)
 }
 
-/// Ảnh trời chuyển sắc có vài đốm đen, mở sẵn nhóm "Xoá vết".
+/// Ảnh trời chuyển sắc có vài đốm đen, mở sẵn mục "Xoá vết".
 fn open(cx: &mut TestAppContext) -> Bench {
     let setup = Setup::new();
     for (name, dots) in [("IMG_1.JPG", vec![(600, 400), (900, 500)]), ("IMG_2.JPG", vec![])] {
@@ -32,9 +32,7 @@ fn open(cx: &mut TestAppContext) -> Bench {
     }
     let bench = setup.open(cx);
     bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
-    bench.scroll(cx, "panel", -400.);
-    bench.click(cx, "heal");
-    bench.scroll(cx, "panel", -3000.);
+    bench.click(cx, "tool-spots");
     bench
 }
 
@@ -97,8 +95,8 @@ fn heals_with_a_click(cx: &mut TestAppContext) {
     bench.wait(cx, "xoá khi phóng", |view| view.params().spots.len() == 2);
     bench.press(cx, "z");
 
-    // Gập nhóm thì bấm đúp lại là phóng to.
-    bench.click(cx, "heal");
+    // Sang mục khác thì bấm đúp lại là phóng to.
+    bench.click(cx, "tool-colour");
     let at = place(&bench, cx, 300., 300.);
     click(&bench, cx, at, 1);
     assert_eq!(spots(&bench, cx).len(), 2);

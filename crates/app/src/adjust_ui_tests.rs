@@ -25,19 +25,17 @@ fn edits_are_still_there(cx: &mut TestAppContext) {
     bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
     let plain = cx.read_entity(&bench.view, |view, _| view.picture_id());
 
-    // Người mới chỉ thấy ba thanh; phần nâng cao đang gập và mỗi thanh có một câu giải thích.
-    bench.scroll(cx, "panel", -340.);
+    // Người mới chỉ thấy ba thanh; phần còn lại ở mục Chi tiết và mỗi thanh có một câu giải thích.
     for id in ["strength", "exposure", "temperature"] {
         assert!(bench.find(cx, format!("slider-{id}")).unwrap().visible(), "{id}");
     }
     assert!(bench.find(cx, "slider-contrast").is_none());
-    bench.click(cx, "advanced");
+    bench.click(cx, "tool-detail");
     for id in ["contrast", "highlights", "shadows", "tint", "saturation", "grain"] {
         let slider = bench.find(cx, format!("slider-{id}")).unwrap();
         assert!(slider.description().unwrap().split(' ').count() > 3);
     }
-    bench.click(cx, "advanced");
-    bench.scroll(cx, "panel", 100.);
+    bench.click(cx, "tool-colour");
 
     // Kéo qua nhiều chỗ vẫn là một bước.
     bench.drag(cx, "slider-exposure", &[0.5, 0.55, 0.6, 2. / 3.]);

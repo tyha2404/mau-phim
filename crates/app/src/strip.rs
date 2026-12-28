@@ -4,14 +4,17 @@ use std::{ops::Range, path::PathBuf, sync::Arc};
 
 use gpui_kit::{
     AnyElement, Bounds, Context, FontWeight, IntoElement, ObjectFit, PathBuilder, Pixels, RenderImage, Role,
-    ScrollStrategy, SharedString, Window, base::TestSupportExt as _, canvas, div, img, point, prelude::*, px,
-    uniform_list,
+    ScrollStrategy, SharedString, Window, base::TestSupportExt as _, canvas, component::tooltip::Tooltip, div, img,
+    point, prelude::*, px, uniform_list,
 };
 
 use crate::{
-    controls::link,
+    commands::{OpenFolder, ShowShortcuts, tip},
+    controls::{Look, button},
+    icons::{Icon, icon},
     marks_bar::{cross, mark_name, star},
     photo_view::to_render,
+    sliders::face_choice,
     theme::*,
     wax::{pulse, wax_circle},
     workspace::{Workspace, drop_later, file_name, stem, work},
@@ -47,22 +50,30 @@ impl Workspace {
             .h_full()
             .bg(colour(FILM))
             .child(
-                div()
-                    .px_4()
-                    .pt_4()
-                    .pb_2()
-                    .child(div().headline(wide).whitespace_nowrap().child("Màu Phim"))
-                    .child(link("folder", shown, cx.listener(|this, _, _, cx| this.choose_folder(cx)))),
+                div().px_4().pt_4().pb_2().child(
+                    div()
+                        .id("folder")
+                        .test_support()
+                        .key_context("Button")
+                        .role(Role::Button)
+                        .aria_label(shown.clone())
+                        .aria_description(tr("Mở thư mục khác", "Open another folder"))
+                        .focusable()
+                        .tab_index(0)
+                        .min_h(px(32.))
+                        .flex()
+                        .items_center()
+                        .gap_2()
+                        .rounded(px(4.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .hover(|s| s.text_color(colour(QUIET)))
+                        .focus_visible(|s| ring(s, FILM))
+                        .child(icon(Icon::Folder, 18., INK))
+                        .child(div().min_w_0().truncate().child(shown))
+                        .tooltip(|window, cx| Tooltip::new(tip(&OpenFolder)).build(window, cx))
+                        .on_click(cx.listener(|this, _, _, cx| this.choose_folder(cx))),
+                ),
             )
-            .when(self.photos.as_ref().is_some_and(|photos| photos.len() > 1), |this| {
-                let label = if self.picked.is_some() {
-                    tr("Thôi chọn", "Stop selecting")
-                } else {
-                    tr("Chọn nhiều ảnh", "Select photos")
-                };
-                let toggle = link("picking", label, cx.listener(|this, _, _, cx| this.toggle_picking(cx)));
-                this.child(div().px_4().pb_2().child(toggle))
-            })
             .when(self.all_photos.as_ref().is_some_and(|all| all.len() > 1), |this| {
                 this.child(self.render_filter(wide, cx))
             })
@@ -85,16 +96,33 @@ impl Workspace {
                     .mt_auto()
                     .flex_shrink_0()
                     .px_4()
-                    .py_2()
+                    .py_3()
                     .flex()
                     .flex_col()
-                    .gap_1()
-                    .child(link(
-                        "show-shortcuts",
-                        tr("Phím tắt ⌘/", "Shortcuts ⌘/"),
-                        cx.listener(|this, _, window, cx| this.show_shortcuts(window, cx)),
-                    ))
-                    .child(self.render_language(!wide, cx)),
+                    .gap_2()
+                    .when(self.photos.as_ref().is_some_and(|photos| photos.len() > 1), |this| {
+                        let label = match (self.picked.is_some(), wide) {
+                            (true, _) => tr("Thôi chọn", "Cancel"),
+                            (false, true) => tr("Chọn nhiều ảnh", "Select photos"),
+                            (false, false) => tr("Chọn nhiều", "Select"),
+                        };
+                        let toggle = cx.listener(|this, _, _, cx| this.toggle_picking(cx));
+                        this.child(button("picking", label, Look::Plain, false, None, toggle))
+                    })
+                    .child(
+                        div()
+                            .flex()
+                            .gap(px(if wide { 8. } else { 4. }))
+                            .child(div().w(px(if wide { 44. } else { 32. })).flex().child(face_choice(
+                                "show-shortcuts",
+                                tr("Phím tắt", "Shortcuts"),
+                                div().caption().child("⌘/"),
+                                false,
+                                Some(tip(&ShowShortcuts)),
+                                cx.listener(|this, _, window, cx| this.show_shortcuts(window, cx)),
+                            )))
+                            .child(div().flex_1().min_w_0().child(self.render_language(true, cx))),
+                    ),
             )
     }
 

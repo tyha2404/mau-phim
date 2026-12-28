@@ -92,29 +92,30 @@ impl Workspace {
                 div().body_large().text_color(colour(QUIET)).child(tr("Đang đọc ảnh…", "Reading the photo…")),
             ));
         };
-        area.child(self.render_picture(picture, cx)).when(self.comparing || self.is_zoomed(), |this| {
-            let percent = self.percent();
-            let label = match (self.comparing, self.is_zoomed()) {
-                (true, true) => say!("Ảnh gốc, {percent}%", "Original, {percent}%").to_string(),
-                (true, false) => tr("Ảnh gốc", "Original").into(),
-                _ if self.wants_full() && self.zoom.full.is_none() => {
-                    say!("{percent}%, đang làm nét…", "{percent}%, sharpening…").to_string()
-                }
-                _ => format!("{percent}%"),
-            };
-            this.child(
-                div().absolute().top_6().left_0().right_0().flex().justify_center().child(
-                    div()
-                        .rounded(px(4.))
-                        .bg(colour(FILM))
-                        .px_3()
-                        .py_1()
-                        .caption()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(label),
-                ),
-            )
-        })
+        area.child(self.render_picture(picture, cx)).when(
+            self.comparing || (self.wants_full() && self.zoom.full.is_none()),
+            |this| {
+                let percent = self.percent();
+                let label = match (self.comparing, self.is_zoomed()) {
+                    (true, true) => say!("Ảnh gốc, {percent}%", "Original, {percent}%").to_string(),
+                    (true, false) => tr("Ảnh gốc", "Original").into(),
+                    // Mức phóng đã có trên thanh ở trên.
+                    _ => tr("Đang làm nét…", "Sharpening…").into(),
+                };
+                this.child(
+                    div().absolute().top_6().left_0().right_0().flex().justify_center().child(
+                        div()
+                            .rounded(px(4.))
+                            .bg(colour(FILM))
+                            .px_3()
+                            .py_1()
+                            .caption()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(label),
+                    ),
+                )
+            },
+        )
     }
 }
 

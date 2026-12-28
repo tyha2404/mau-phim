@@ -19,7 +19,7 @@
 - **One-button fixes** that run on your Mac without AI: balance light and colour, or level a tilted horizon.
 - **Crop, rotate and straighten**, with common frame shapes. The cropped part is never thrown away.
 - **Sliders** for exposure, white balance, contrast, highlights, shadows, saturation and grain.
-- **More when you want it**, folded away until then: eight single colours, tone curves, noise reduction, sharpness, clarity, vignette and a histogram that explains itself.
+- **More when you want it**, in its own tab: eight single colours, tone curves, noise reduction, sharpness, clarity, vignette and a histogram that explains itself.
 - **Remove spots**: click a blemish, dust or a small object and it is gone. Click its ring to bring it back.
 - **Parts of a photo**: a richer sky, a brighter face or darker surroundings, then drag the area where you want it. Click a colour to change only that colour, so a darker sky leaves the trees alone.
 - **Picking the good ones**: keep, reject, filter, and compare two photos side by side.
@@ -47,6 +47,7 @@ Move the app to `/Applications`, so that macOS can show its notifications.
 | Key | Action |
 |---|---|
 | ← → ↑ ↓ | Change photo |
+| ⌘1…⌘5 | Open a tab: colour, detail, areas, spots, crop |
 | 1…9, 0 | Pick a look, remove it |
 | [ ] and ; ' | Darker/brighter, cooler/warmer |
 | Z or double-click | Zoom to 100% |

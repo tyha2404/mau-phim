@@ -47,7 +47,7 @@ fn crops_a_photo(cx: &mut TestAppContext) {
     bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
 
     // Vào bằng nút: thấy cả ảnh, các tỉ lệ, và khung bằng cả ảnh.
-    bench.click(cx, "start-crop");
+    bench.click(cx, "tool-crop");
     settled(&bench, cx);
     for id in ["ratio-free", "ratio-original", "ratio-1-1", "ratio-5-4", "ratio-3-2", "ratio-16-9", "slider-angle"] {
         assert!(bench.find(cx, id).is_some_and(|e| e.visible()), "thiếu {id}");

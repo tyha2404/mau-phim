@@ -75,7 +75,7 @@ fn smallest_window_works(cx: &mut TestAppContext) {
     let bench = setup.open(cx);
     bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
     assert!(f32::from(bench.find(cx, "picture").unwrap().bounds().size.width) > 400.);
-    let ids = ["export", "compare", "film-none", "film-provia", "film-nostalgic-neg", "film-acros"];
+    let ids = ["export", "compare", "film-none", "film-provia"];
     for id in ids {
         let found = bench.find(cx, id).unwrap();
         let (corner, size) = (found.bounds().bottom_right(), found.bounds().size);
@@ -177,6 +177,6 @@ fn beginners_see_there_is_more(cx: &mut TestAppContext) {
     bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
     bench.click(cx, "ask-ai");
     bench.wait(cx, "AI chỉnh xong", |view| !view.is_asking() && view.reason().is_some());
-    let (panel, more) = (bench.find(cx, "panel").unwrap().bounds(), bench.find(cx, "advanced").unwrap().bounds());
-    assert!(more.bottom() <= panel.bottom(), "\"Nâng cao\" {more:?} nằm ngoài bảng {panel:?}");
+    let (panel, more) = (bench.find(cx, "panel").unwrap().bounds(), bench.find(cx, "tool-crop").unwrap().bounds());
+    assert!(more.bottom() <= panel.top(), "các mục {more:?} phải nằm ngoài phần cuộn {panel:?}");
 }

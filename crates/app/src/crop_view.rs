@@ -17,6 +17,7 @@ use crate::{
     params::Slider,
     sliders::choice,
     theme::*,
+    tools::Tool,
     workspace::{Workspace, drop_later},
 };
 
@@ -189,6 +190,9 @@ impl Workspace {
         }
         self.compare(false, cx);
         self.leave_zoom(cx);
+        self.leave_tool();
+        // Cắt xong thì về lại mục đầu.
+        self.tool = Tool::Colour;
         let crop = self.params().crop;
         let (width, height) = self.file_size();
         let (w, h) = crop.size(width, height);
@@ -387,17 +391,6 @@ impl Workspace {
         true
     }
 
-    pub fn render_crop_button(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        button(
-            "start-crop",
-            tr("Cắt", "Crop"),
-            Look::Plain,
-            !self.is_open(),
-            Some(crate::commands::tip(&crate::commands::StartCrop)),
-            cx.listener(|this, _, window, cx| this.start_crop(window, cx)),
-        )
-    }
-
     pub fn render_crop_panel(&self, wide: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
         let cropping = self.cropping.as_ref()?;
         let pad = px(if wide { 24. } else { 16. });
@@ -439,16 +432,15 @@ impl Workspace {
             .flex_1()
             .min_h_0()
             .overflow_y_scroll()
+            .track_scroll(&self.panel_scroll)
             .p(pad)
             .flex()
             .flex_col()
             .gap_5()
-            .child(div().child(div().headline(wide).child(tr("Cắt và xoay", "Crop and rotate"))).child(
-                div().mt_1().text_color(colour(QUIET)).child(tr(
-                    "Kéo góc, cạnh hoặc cả khung trên ảnh. Phần bị cắt vẫn còn, lúc nào cũng lấy lại được.",
-                    "Drag a corner, an edge or the whole frame. What you crop is kept, so you can bring it back.",
-                )),
-            ))
+            .child(div().text_color(colour(QUIET)).child(tr(
+                "Kéo góc, cạnh hoặc cả khung trên ảnh. Phần bị cắt vẫn còn, lúc nào cũng lấy lại được.",
+                "Drag a corner, an edge or the whole frame. What you crop is kept, so you can bring it back.",
+            )))
             .child(
                 div()
                     .flex()
@@ -480,28 +472,27 @@ impl Workspace {
         let bar = div()
             .flex_shrink_0()
             .flex()
-            .flex_col()
             .gap_2()
             .border_t_1()
             .border_color(colour(RAISED))
             .px(pad)
             .py_4()
-            .child(button(
+            .child(div().flex_1().flex().flex_col().child(button(
                 "cancel-crop",
                 tr("Bỏ", "Cancel"),
                 Look::Plain,
                 false,
                 Some(tr("Bỏ Esc", "Cancel Esc").into()),
                 cx.listener(|this, _, _, cx| this.cancel_crop(cx)),
-            ))
-            .child(button(
+            )))
+            .child(div().flex_1().flex().flex_col().child(button(
                 "finish-crop",
                 tr("Xong", "Done"),
                 Look::Main,
                 false,
                 Some(tr("Xong ↩", "Done ↩").into()),
                 cx.listener(|this, _, _, cx| this.finish_crop(cx)),
-            ));
+            )));
         Some(
             div()
                 .flex()
@@ -510,6 +501,7 @@ impl Workspace {
                 .h_full()
                 .w(px(if wide { 330. } else { 264. }))
                 .bg(colour(PANEL))
+                .child(self.render_tools(cx))
                 .child(body)
                 .child(bar)
                 .into_any_element(),

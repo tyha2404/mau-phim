@@ -16,8 +16,9 @@ use crate::{
     controls::{Look, button, link},
     notices::Kind,
     params::Slider,
-    sliders::{Fold, choice, fold},
+    sliders::choice,
     theme::*,
+    tools::Tool,
     workspace::{Workspace, work},
 };
 
@@ -204,7 +205,7 @@ impl Workspace {
     pub fn area_overlay(&self) -> Option<Overlay> {
         let busy =
             self.sampling || self.cropping.is_some() || self.versus.is_some() || self.is_zoomed() || self.comparing;
-        if busy || !self.is_unfolded(Fold::Areas) {
+        if busy || self.tool() != Tool::Areas {
             return None;
         }
         let params = self.params();
@@ -246,11 +247,7 @@ impl Workspace {
     /// Bấm vào ảnh lúc này là chọn màu cho vùng.
     pub fn is_sampling(&self) -> bool {
         let busy = self.cropping.is_some() || self.versus.is_some() || self.comparing;
-        self.sampling
-            && !busy
-            && self.is_open()
-            && self.is_unfolded(Fold::Areas)
-            && self.area_at(&self.params()).is_some()
+        self.sampling && !busy && self.is_open() && self.tool() == Tool::Areas && self.area_at(&self.params()).is_some()
     }
 
     fn wait_for_colour(&mut self, on: bool, cx: &mut Context<Self>) {
@@ -422,15 +419,9 @@ impl Workspace {
 
     pub fn render_areas(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let params = self.params();
-        let open = self.is_unfolded(Fold::Areas);
         let count = params.areas.len();
-        let note = (count > 0).then(|| {
-            let en = if count == 1 { "area" } else { "areas" };
-            (say!("{count} vùng", "{count} {en}").to_string(), QUIET)
-        });
-        let flip = cx.listener(|this, _, _, cx| this.flip_fold(Fold::Areas, cx));
         let mut parts: Vec<AnyElement> = Vec::new();
-        if open {
+        {
             let full = count >= MOST;
             let adds = [
                 ("area-sky", tr("Trời đậm hơn", "Richer sky"), Aim::Sky),
@@ -454,7 +445,7 @@ impl Workspace {
             parts.push(div().id("areas-help").test_support().text_color(colour(QUIET)).child(text).into_any_element());
             parts.push(div().flex().flex_col().gap_2().children(adds).into_any_element());
         }
-        if open && let Some(now) = self.area_at(&params) {
+        if let Some(now) = self.area_at(&params) {
             const IDS: [&str; MOST] = ["area-1", "area-2", "area-3", "area-4", "area-5", "area-6"];
             let shape = params.areas[now].shape;
             if count > 1 {
@@ -500,12 +491,7 @@ impl Workspace {
                     .into_any_element(),
             );
         }
-        div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(fold("areas", tr("Từng vùng", "Parts of the photo"), open, note, flip))
-            .children(parts)
+        div().flex().flex_col().gap_4().children(parts)
     }
 }
 

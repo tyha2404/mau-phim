@@ -6,10 +6,7 @@ use mau_phim_core::{
     edits::Params,
 };
 
-use crate::{
-    sliders::Fold,
-    test_support::{Bench, Setup},
-};
+use crate::test_support::{Bench, Setup};
 
 fn open(setup: Setup, cx: &mut TestAppContext) -> Bench {
     let bench = setup.open(cx);
@@ -18,10 +15,8 @@ fn open(setup: Setup, cx: &mut TestAppContext) -> Bench {
     bench
 }
 
-/// Nhóm này nằm dưới các thanh cơ bản, nên cuộn tới nó trước.
 fn show_areas(bench: &Bench, cx: &mut TestAppContext) {
-    bench.click(cx, "areas");
-    bench.scroll(cx, "panel", -400.);
+    bench.click(cx, "tool-areas");
 }
 
 fn params(bench: &Bench, cx: &mut TestAppContext) -> Params {
@@ -78,7 +73,7 @@ fn changes_one_part(cx: &mut TestAppContext) {
     // Hai việc kia.
     for (id, inside) in [("area-spot", true), ("area-around", false)] {
         bench.scroll(cx, "panel", -2000.);
-        bench.scroll(cx, "panel", 420.);
+        bench.scroll(cx, "panel", 3000.);
         cx.update_entity(&bench.view, |view, cx| view.reset(cx));
         bench.frame(cx);
         bench.click(cx, id);
@@ -115,7 +110,7 @@ fn drags_an_area(cx: &mut TestAppContext) {
     drag(&bench, cx, image.origin + point(px(20.), px(20.)), (50., 50.));
     assert_eq!(round(areas(&bench, cx)[0]).0, start);
 
-    // Đang phóng, đang cắt, đang gập nhóm: không hiện hình, kéo ảnh không dời vùng.
+    // Đang phóng, đang cắt, đang ở mục khác: không hiện hình, kéo ảnh không dời vùng.
     bench.press(cx, "z");
     assert!(knobs(&bench, cx).is_none());
     drag(&bench, cx, dots[0], (50., 50.));
@@ -123,17 +118,15 @@ fn drags_an_area(cx: &mut TestAppContext) {
     bench.press(cx, "c");
     assert!(knobs(&bench, cx).is_none());
     bench.press(cx, "escape");
-    cx.update_entity(&bench.view, |view, cx| view.flip_fold(Fold::Areas, cx));
     assert!(knobs(&bench, cx).is_none());
     drag(&bench, cx, dots[0], (50., 50.));
-    cx.update_entity(&bench.view, |view, cx| view.flip_fold(Fold::Areas, cx));
+    bench.click(cx, "tool-areas");
     assert_eq!(round(areas(&bench, cx)[0]).0, start);
 
     // Dải chuyển: từng đầu, rồi cả dải. Đảo thì hai phía đổi chỗ.
     cx.update_entity(&bench.view, |view, cx| view.reset(cx));
     bench.frame(cx);
     bench.scroll(cx, "panel", 3000.);
-    bench.scroll(cx, "panel", -400.);
     bench.click(cx, "area-sky");
     let ends = |cx: &mut TestAppContext| match areas(&bench, cx)[0].shape {
         Shape::Fade { from, to } => (from, to),
@@ -161,7 +154,6 @@ fn keeps_several_areas(cx: &mut TestAppContext) {
     let bench = open(setup, cx);
     bench.click(cx, "area-sky");
     bench.click(cx, "area-spot");
-    bench.scroll(cx, "panel", -100.);
     let two = areas(&bench, cx);
 
     // Chọn vùng nào thì hình và thanh là của vùng đó.
@@ -197,7 +189,6 @@ fn keeps_several_areas(cx: &mut TestAppContext) {
     });
     bench.frame(cx);
     bench.scroll(cx, "panel", 3000.);
-    bench.scroll(cx, "panel", -500.);
     bench.click(cx, "area-sky");
     assert_eq!(areas(&bench, cx).len(), mau_phim_core::areas::MOST);
 }
@@ -253,7 +244,7 @@ fn an_area_follows_the_clicked_colour(cx: &mut TestAppContext) {
     bench.click(cx, "area-all");
     assert_eq!(areas(&bench, cx)[0], Area { only: None, ..first });
 
-    // Đổi ý: nút Thôi, Esc, gập nhóm, sang ảnh khác.
+    // Đổi ý: nút Thôi, Esc, sang mục khác, sang ảnh khác.
     for way in ["area-sample-stop", "escape", "areas", "right"] {
         bench.scroll(cx, "panel", -3000.);
         bench.click(cx, "area-sample");
@@ -261,10 +252,8 @@ fn an_area_follows_the_clicked_colour(cx: &mut TestAppContext) {
         match way {
             "escape" | "right" => bench.press(cx, way),
             "areas" => {
-                cx.update_entity(&bench.view, |view, cx| view.flip_fold(Fold::Areas, cx));
-                bench.frame(cx);
-                cx.update_entity(&bench.view, |view, cx| view.flip_fold(Fold::Areas, cx));
-                bench.frame(cx);
+                bench.click(cx, "tool-detail");
+                bench.click(cx, "tool-areas");
             }
             _ => bench.click(cx, way),
         }

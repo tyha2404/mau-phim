@@ -1,7 +1,7 @@
 //! View gốc: giữ thư mục, ảnh đang mở và các bản chỉnh; các file khác chỉ vẽ.
 
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::{BTreeMap, HashMap, HashSet},
     panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
@@ -12,7 +12,8 @@ use std::{
 
 use gpui_kit::{
     App, AsyncApp, Bounds, Context, FocusHandle, Focusable, FontWeight, IntoElement, MouseButton, PathPromptOptions,
-    Pixels, Render, RenderImage, Task, UniformListScrollHandle, Window, base::TestSupportExt as _, div, prelude::*, px,
+    Pixels, Render, RenderImage, ScrollHandle, Task, UniformListScrollHandle, Window, base::TestSupportExt as _, div,
+    prelude::*, px,
 };
 use mau_phim_core::{
     crop::Crop,
@@ -48,6 +49,7 @@ use crate::{
     sliders::Fold,
     strip::{Thumb, columns},
     theme::*,
+    tools::Tool,
     versus::Versus,
     zoom::Zoom,
 };
@@ -119,7 +121,14 @@ pub struct Workspace {
     pub(crate) zoom: Zoom,
 
     pub(crate) looks: Looks,
-    pub(crate) advanced: bool,
+    /// Mục đang mở của bảng; đang cắt thì xem `tool()`.
+    pub(crate) tool: Tool,
+    pub(crate) panel_scroll: ScrollHandle,
+    /// Khay phim, và màu nó đã cuộn tới.
+    pub(crate) films: ScrollHandle,
+    pub(crate) film_at: Cell<usize>,
+    /// Đang mở các lựa chọn xuất ảnh.
+    pub(crate) output_open: bool,
     pub(crate) unfolded: Vec<Fold>,
     /// Màu đang chọn trong nhóm "Từng màu".
     pub(crate) mixing: u8,
@@ -312,7 +321,11 @@ impl Workspace {
             settle: None,
             zoom: Zoom::default(),
             looks,
-            advanced: false,
+            tool: Tool::default(),
+            panel_scroll: ScrollHandle::new(),
+            films: ScrollHandle::new(),
+            film_at: Cell::new(0),
+            output_open: false,
             unfolded: Vec::new(),
             mixing: 0,
             curve: CurveState::default(),
@@ -1052,16 +1065,6 @@ impl Workspace {
                         .map(|text| div().id("shot-advice").test_support().mt_1().text_color(colour(INK)).child(text)),
                 )
         });
-        let history = self.current.as_ref().and_then(|path| self.edits.get(path));
-        let can_undo = ready && (self.group.is_some() || history.is_some_and(History::can_undo));
-        let undo = button(
-            "undo",
-            tr("Hoàn tác", "Undo"),
-            Look::Plain,
-            !can_undo,
-            Some(tip(&Undo)),
-            cx.listener(|this, _, _, cx| this.undo(cx)),
-        );
         let reset = button(
             "reset",
             tr("Đặt lại", "Reset"),
@@ -1070,19 +1073,6 @@ impl Workspace {
             Some(tip(&Reset)),
             cx.listener(|this, _, _, cx| this.reset(cx)),
         );
-        let steps = div().flex().gap_2().child(div().flex_1().child(undo)).child(div().flex_1().child(reset));
-        let compare = div()
-            .id("compare")
-            .test_support()
-            .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.compare(true, cx)))
-            .child(button(
-                "compare-button",
-                tr("Giữ xem ảnh gốc", "Hold to see original"),
-                Look::Plain,
-                !ready || !self.has_look(),
-                Some(tr("Giữ để xem ảnh gốc \\", "Hold to see the original \\").into()),
-                |_, _, _| {},
-            ));
         let export = self.render_export(edited || self.picked.is_some(), cx);
         let above = match &self.picked {
             Some(picked) => {
@@ -1102,11 +1092,31 @@ impl Workspace {
                     button("apply", label, Look::Plain, off, None, apply).into_any_element(),
                 ]
             }
-            None => {
-                let compare = div().flex_1().min_w_0().child(compare);
-                let row = div().flex().gap_2().child(self.render_crop_button(cx)).child(compare);
-                vec![steps.into_any_element(), row.into_any_element()]
+            None => Vec::new(),
+        };
+        let body = match self.tool() {
+            _ if !self.has_tools() => {
+                let text = tr("Mở được ảnh thì các phần chỉnh hiện ở đây.", "Open a photo to edit it here.");
+                vec![div().id("no-tools").test_support().text_color(colour(QUIET)).child(text).into_any_element()]
             }
+            Tool::Colour => vec![
+                self.render_ai(cx).into_any_element(),
+                div()
+                    .child(div().title().child(name))
+                    .child(div().text_color(colour(QUIET)).child(description))
+                    .into_any_element(),
+                self.render_basic(cx).into_any_element(),
+                self.render_looks(cx).into_any_element(),
+            ],
+            Tool::Detail => {
+                let mut parts = vec![self.render_detail(cx).into_any_element()];
+                parts.extend(details.map(IntoElement::into_any_element));
+                parts
+            }
+            Tool::Areas => vec![self.render_areas(cx).into_any_element()],
+            Tool::Spots => vec![self.render_heal(cx).into_any_element()],
+            // Mục này có bảng riêng, xem `render_crop_panel`.
+            Tool::Crop => Vec::new(),
         };
         div()
             .flex()
@@ -1115,6 +1125,7 @@ impl Workspace {
             .h_full()
             .w(px(if wide { 330. } else { 264. }))
             .bg(colour(PANEL))
+            .child(self.render_tools(cx))
             .child(
                 div()
                     .id("panel")
@@ -1122,22 +1133,12 @@ impl Workspace {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
+                    .track_scroll(&self.panel_scroll)
                     .p(pad)
                     .flex()
                     .flex_col()
                     .gap_5()
-                    .child(self.render_ai(cx))
-                    .child(
-                        div()
-                            .child(div().headline(wide).child(name))
-                            .child(div().mt_1().text_color(colour(QUIET)).child(description)),
-                    )
-                    .child(self.render_sliders(cx))
-                    .child(self.render_areas(cx))
-                    .child(self.render_heal(cx))
-                    .child(self.render_looks(cx))
-                    .child(self.render_output(cx))
-                    .children(details),
+                    .children(body),
             )
             .child(
                 div()
@@ -1148,9 +1149,16 @@ impl Workspace {
                     .border_t_1()
                     .border_color(colour(RAISED))
                     .px(pad)
-                    .py_4()
+                    .py_3()
                     .children(above)
-                    .child(export),
+                    .child(self.render_output(cx))
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .when(self.picked.is_none(), |this| this.child(reset))
+                            .child(div().flex_1().min_w_0().flex().flex_col().child(export)),
+                    ),
             )
     }
 }
@@ -1200,8 +1208,13 @@ impl Render for Workspace {
                     .on_action(cx.listener(|this, _: &ShowShortcuts, window, cx| this.show_shortcuts(window, cx)))
             })
             .when(!blocked && !versus, |this| {
-                this.on_action(cx.listener(|this, _: &TurnLeft, _, cx| this.turn(false, cx)))
-                    .on_action(cx.listener(|this, _: &TurnRight, _, cx| this.turn(true, cx)))
+                this.on_action(cx.listener(|this, tool: &PickTool, window, cx| {
+                    if let Some(tool) = Tool::ALL.get(tool.0) {
+                        this.pick_tool(*tool, window, cx);
+                    }
+                }))
+                .on_action(cx.listener(|this, _: &TurnLeft, _, cx| this.turn(false, cx)))
+                .on_action(cx.listener(|this, _: &TurnRight, _, cx| this.turn(true, cx)))
             })
             .when(!blocked && versus, |this| {
                 this.on_action(cx.listener(|this, _: &PreferRight, _, cx| this.prefer_right(cx)))
@@ -1301,7 +1314,9 @@ impl Render for Workspace {
                             })
                             .child(self.render_notices(cx)),
                     )
-                    .when(self.info.is_some() && !cropping && !versus, |this| this.child(self.render_films(width, cx))),
+                    .when(self.info.is_some() && self.tool() == Tool::Colour && !versus, |this| {
+                        this.child(self.render_films(width, cx))
+                    }),
             )
             .children(match self.render_crop_panel(wide, cx) {
                 Some(panel) => Some(panel),

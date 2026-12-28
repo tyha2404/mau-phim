@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A simpler layout: five tabs (Colour, Detail, Areas, Spots, Crop; ⌘1 to ⌘5) show one kind of edit at a time, and a dot marks the ones you changed.
+- Zoom, original, undo and redo are buttons above the photo, and the export settings sit next to the Export button.
 - Zoom smoothly up to 400% at the pointer: pinch on a trackpad, turn the mouse wheel, or hold ⌘ and scroll.
 - Smaller, softer buttons without hard outlines.
 - Switch between Vietnamese and English with one click, below the photo strip or on the first screen.

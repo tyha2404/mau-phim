@@ -3,7 +3,8 @@
 use std::path::{Path, PathBuf};
 
 use gpui_kit::{
-    Bounds, Context, IntoElement, PathBuilder, Pixels, base::TestSupportExt as _, canvas, div, point, prelude::*, px,
+    Bounds, Context, IntoElement, MouseButton, PathBuilder, Pixels, Window, base::TestSupportExt as _, canvas, div,
+    point, prelude::*, px,
 };
 use mau_phim_core::{
     Error,
@@ -14,8 +15,10 @@ use mau_phim_core::{
 use mau_phim_service::Failure;
 
 use crate::{
-    commands::{Compare, Keep, Reject, tip},
-    controls::{Look, button, link},
+    commands::{Compare, Keep, Redo, Reject, ToggleZoom, Undo, tip},
+    controls::{icon_button, link},
+    history::History,
+    icons::Icon,
     notices::Kind,
     sliders::face_choice,
     theme::*,
@@ -307,27 +310,94 @@ impl Workspace {
         let current = self.current.as_ref()?;
         let place = self.position().zip(self.photos.as_ref()).map(|(at, all)| format!("{} / {}", at + 1, all.len()));
         let several = self.all_photos.as_ref().is_some_and(|all| all.len() > 1);
+        let wide = self.is_wide();
+        let word = |text: &'static str| wide.then_some(text);
+        let ready = self.is_open();
+        let history = self.edits.get(current);
+        let can_undo = ready && (self.group.is_some() || history.is_some_and(History::can_undo));
+        let can_redo = ready && (self.undone.is_some() || history.is_some_and(History::can_redo));
+        let pair = icon_button(
+            "compare-photos",
+            Icon::Pair,
+            tr("So hai ảnh", "Compare two"),
+            word(tr("So hai ảnh", "Compare two")),
+            !ready,
+            tip(&Compare),
+            cx.listener(|this, _, window, cx| this.start_versus(window, cx)),
+        );
+        let step = |id, sign, label, closer: bool, off: bool| {
+            let press =
+                cx.listener(move |this, _, window: &mut Window, cx| this.zoom_step(closer, window.scale_factor(), cx));
+            icon_button(id, sign, label, None, !ready || off, label.into(), press).into_any_element()
+        };
+        let level = if self.is_zoomed() { format!("{}%", self.percent()) } else { tr("Vừa", "Fit").into() };
+        let toggle = face_choice(
+            "zoom-level",
+            tr("Mức phóng", "Zoom level"),
+            div().steady_digits().child(level.clone()),
+            false,
+            Some(tip(&ToggleZoom)),
+            cx.listener(|this, _, _, cx| this.toggle_zoom(None, cx)),
+        );
+        let zoom = div()
+            .flex()
+            .gap_1()
+            .child(step("zoom-out", Icon::Minus, tr("Thu nhỏ", "Zoom out"), false, !self.is_zoomed()))
+            .child(div().w(px(52.)).flex().child(toggle.aria_value(level)))
+            .child(step("zoom-in", Icon::Plus, tr("Phóng to", "Zoom in"), true, self.is_closest()));
+        // Nhấn xuống là xem, thả ra là thôi; thả ở đâu cửa sổ cũng nghe được.
+        let original = div()
+            .id("compare")
+            .test_support()
+            .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| this.compare(true, cx)))
+            .child(icon_button(
+                "compare-button",
+                Icon::Eye,
+                tr("Giữ xem ảnh gốc", "Hold to see original"),
+                word(tr("Ảnh gốc", "Original")),
+                !ready || !self.has_look(),
+                tr("Giữ để xem ảnh gốc \\", "Hold to see the original \\").into(),
+                |_, _, _| {},
+            ));
+        let steps = div()
+            .flex()
+            .gap_1()
+            .child(icon_button(
+                "undo",
+                Icon::Undo,
+                tr("Hoàn tác", "Undo"),
+                None,
+                !can_undo,
+                tip(&Undo),
+                cx.listener(|this, _, _, cx| this.undo(cx)),
+            ))
+            .child(icon_button(
+                "redo",
+                Icon::Redo,
+                tr("Làm lại", "Redo"),
+                None,
+                !can_redo,
+                tip(&Redo),
+                cx.listener(|this, _, _, cx| this.redo(cx)),
+            ));
         Some(
             div()
                 .flex_shrink_0()
                 .flex()
                 .items_center()
                 .justify_between()
-                .gap_3()
+                .gap_2()
                 .px(px(margin))
                 .pt_3()
-                .child(self.render_mark_buttons(["keep", "reject"], current, cx))
-                .child(div().steady_digits().text_color(colour(QUIET)).children(place))
-                .when(several, |this| {
-                    this.child(button(
-                        "compare-photos",
-                        tr("So sánh", "Compare"),
-                        Look::Plain,
-                        !self.is_open(),
-                        Some(tip(&Compare)),
-                        cx.listener(|this, _, window, cx| this.start_versus(window, cx)),
-                    ))
-                }),
+                .child(
+                    div()
+                        .flex()
+                        .gap_2()
+                        .child(self.render_mark_buttons(["keep", "reject"], current, cx))
+                        .when(several, |this| this.child(pair)),
+                )
+                .child(div().steady_digits().text_color(colour(QUIET)).whitespace_nowrap().children(place))
+                .child(div().flex().gap(px(if wide { 12. } else { 8. })).child(zoom).child(original).child(steps)),
         )
     }
 }

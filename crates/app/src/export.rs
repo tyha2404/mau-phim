@@ -2,7 +2,7 @@
 
 use std::{path::PathBuf, time::Duration};
 
-use gpui_kit::{AnyElement, Context, IntoElement, div, prelude::*};
+use gpui_kit::{AnyElement, Context, IntoElement, Role, base::TestSupportExt as _, div, prelude::*, px};
 use mau_phim_core::{
     export::{Output, Size},
     lang::{Say, both, photos, tr},
@@ -14,8 +14,9 @@ use crate::{
     batch::list_of,
     commands::{self, tip},
     controls::{Look, button},
+    icons::{Icon, icon},
     notices::{Act, Ended, Kind, Notice},
-    sliders::{Fold, choice, fold},
+    sliders::{choice, face_choice},
     theme::*,
     workspace::{Workspace, short_file},
 };
@@ -176,8 +177,10 @@ impl Workspace {
         cx.notify();
     }
 
+    /// Dòng nói ảnh sẽ được xuất ra sao; bấm vào thì đổi được.
     pub fn render_output(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let open = self.is_unfolded(Fold::Output);
+        let open = self.output_open;
+        let wide = self.is_wide();
         let now = self.settings.output;
         let sizes = [
             (
@@ -206,13 +209,24 @@ impl Workspace {
             ),
         ];
         let (_, _, name, help) = sizes[sizes.iter().position(|size| size.1 == now.size).unwrap_or(0)];
-        let flip = cx.listener(|this, _, _, cx| this.flip_fold(Fold::Output, cx));
+        let flip = cx.listener(|this, _, _, cx| {
+            this.output_open = !this.output_open;
+            cx.notify();
+        });
+        let summary = if now.info {
+            say!("{name}, kèm thông tin chụp", "{name}, with shooting information")
+        } else {
+            say!("{name}, không kèm thông tin chụp", "{name}, without shooting information")
+        }
+        .to_string();
         let body = open.then(|| {
             let sizes = sizes.map(|(id, size, name, _)| {
                 let pick = cx.listener(move |this, _, _, cx| {
                     this.change_output(Output { size, ..this.settings.output }, cx);
                 });
-                choice(id, name, size == now.size, None, pick)
+                // Cửa sổ hẹp thì chữ nhỏ hơn, để "Đăng mạng" nằm gọn trong nút.
+                let face = div().whitespace_nowrap().when(!wide, |this| this.caption()).child(name);
+                face_choice(id, name, face, size == now.size, None, pick)
             });
             let infos = [("info-keep", tr("Giữ", "Keep"), true), ("info-drop", tr("Bỏ", "Remove"), false)].map(
                 |(id, name, info)| {
@@ -248,7 +262,31 @@ impl Workspace {
             .flex()
             .flex_col()
             .gap_2()
-            .child(fold("output", tr("Cách xuất", "Export settings"), open, Some((name.into(), QUIET)), flip))
+            .child(
+                div()
+                    .id("output")
+                    .test_support()
+                    .key_context("Button")
+                    .role(Role::Button)
+                    .aria_label(tr("Cách xuất", "Export settings"))
+                    .aria_description(summary.clone())
+                    .aria_expanded(open)
+                    .focusable()
+                    .tab_index(0)
+                    .min_h(px(24.))
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .rounded(px(4.))
+                    .caption()
+                    .text_color(colour(QUIET))
+                    .hover(|s| s.text_color(colour(INK)))
+                    .focus_visible(|s| ring(s, PANEL))
+                    .child(div().min_w_0().truncate().child(summary))
+                    .child(icon(if open { Icon::Down } else { Icon::Up }, 16., QUIET))
+                    .on_click(flip),
+            )
             .children(body)
     }
 }

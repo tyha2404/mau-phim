@@ -6,8 +6,8 @@ use std::{
 };
 
 use gpui_kit::{
-    App, ClipboardItem, Context, Entity, EntityInputHandler as _, FocusHandle, Focusable as _, FontWeight, IntoElement,
-    Role, SharedString, Window,
+    App, ClipboardItem, Context, Entity, EntityInputHandler as _, FocusHandle, Focusable as _, IntoElement, Role,
+    SharedString, Window,
     base::TestSupportExt as _,
     component::input::{InputEvent, Textarea, TextareaState},
     div,
@@ -16,7 +16,7 @@ use gpui_kit::{
 };
 use mau_phim_core::{
     edits::{Params, Suggestion},
-    lang::{self, tr},
+    lang::{self, both, tr},
     say,
 };
 use mau_phim_service::Failure;
@@ -28,6 +28,7 @@ use crate::{
     params::{Slider, is_edited},
     shortcuts::dialog,
     theme::*,
+    tools::Tool,
     wax::pulse,
     workspace::{Workspace, file_name, short, stem, work_apart},
 };
@@ -53,7 +54,7 @@ pub struct AiPanel {
 }
 
 fn hint() -> &'static str {
-    tr("Ví dụ: ấm, hoài cổ. Để trống thì AI tự chọn.", "For example: warm, nostalgic")
+    tr("Bạn muốn ảnh trông thế nào?", "How should the photo look?")
 }
 
 impl AiPanel {
@@ -173,6 +174,11 @@ impl Workspace {
         let suggestion = Suggestion { params: params.clone(), ..suggestion };
         self.asked.insert(path.clone(), Suggestion { before: Some(before.clone()), ..suggestion });
         if self.current.as_ref() == Some(&path) {
+            // Ở mục khác thì không thấy các thanh chạy, nên nói ra.
+            if self.tool() != Tool::Colour {
+                let text = both("AI đã chỉnh xong. Xem ở mục Màu.", "AI is done. See the Colour tab.");
+                self.tell(Notice::new("ai", Kind::Done, text), cx);
+            }
             self.start_glide(before, cx);
         } else {
             let name = short(&path);
@@ -328,11 +334,6 @@ impl Workspace {
             .flex()
             .flex_col()
             .gap_2()
-            .child(
-                div()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(tr("Bạn muốn ảnh trông thế nào?", "How should the photo look?")),
-            )
             .child(
                 div().id("wish").test_support().w_full().rounded(px(10.)).bg(colour(WELL)).child(
                     Textarea::new(&self.ai.wish)

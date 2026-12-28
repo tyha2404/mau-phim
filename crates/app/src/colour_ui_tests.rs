@@ -46,10 +46,10 @@ fn slide(bench: &Bench, cx: &mut TestAppContext, id: &'static str, places: &[f32
     bench.drag(cx, id, places);
 }
 
-/// Mở "Nâng cao" rồi mở một nhóm trong đó.
+/// Mở mục Chi tiết rồi mở một nhóm trong đó.
 fn open_group(bench: &Bench, cx: &mut TestAppContext, group: &'static str) {
     if bench.find(cx, group).is_none() {
-        click(bench, cx, "advanced");
+        bench.click(cx, "tool-detail");
     }
     click(bench, cx, group);
 }
@@ -73,9 +73,9 @@ fn mixes_colours_and_bends_the_curve(cx: &mut TestAppContext) {
     bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
     // Người mới mở app thì chưa thấy các phần này.
     for id in ["group-mixer", "group-curve", "group-detail", "group-light"] {
-        assert!(bench.find(cx, id).is_none(), "{id} phải nằm trong Nâng cao");
+        assert!(bench.find(cx, id).is_none(), "{id} phải nằm trong Chi tiết");
     }
-    click(&bench, cx, "advanced");
+    bench.click(cx, "tool-detail");
     assert!(bench.find(cx, "mix-blue").is_none() && bench.find(cx, "curve").is_none(), "các nhóm đang gập");
 
     // Chọn màu lam rồi kéo ba thanh của nó.
@@ -184,8 +184,9 @@ fn shows_lost_light(cx: &mut TestAppContext) {
     assert!(!plain.has_marks());
 
     // Sáng hết cỡ thì có vùng cháy trắng, và biểu đồ dồn sang phải.
-    click(&bench, cx, "slider-exposure");
+    bench.click(cx, "tool-colour");
     slide(&bench, cx, "slider-exposure", &[0.5, 1.]);
+    bench.click(cx, "tool-detail");
     settled(&bench, cx);
     let bright = light(cx);
     assert!(bright.white > plain.white + 0.2, "{} {}", bright.white, plain.white);
@@ -218,7 +219,9 @@ fn shows_lost_light(cx: &mut TestAppContext) {
     assert!((share - bright.white).abs() < 0.05, "{share} {}", bright.white);
 
     // Tối hết cỡ thì tới lượt vùng đen.
+    bench.click(cx, "tool-colour");
     slide(&bench, cx, "slider-exposure", &[0.5, 0.]);
+    bench.click(cx, "tool-detail");
     settled(&bench, cx);
     assert!(light(cx).black > 0.05, "{}", light(cx).black);
     assert!(bench.find(cx, "light-advice").unwrap().label().unwrap().contains("đen"));

@@ -9,7 +9,10 @@ use gpui_kit::{
     px, rgba,
 };
 
-use crate::theme::*;
+use crate::{
+    icons::{Icon, icon},
+    theme::*,
+};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Look {
@@ -18,6 +21,8 @@ pub enum Look {
     /// Nhờ AI, khi việc chính đã là việc khác.
     Ai,
     Plain,
+    /// Như `Plain`, lề hẹp hơn cho nút có hình.
+    Icon,
 }
 
 pub fn button(
@@ -29,11 +34,41 @@ pub fn button(
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> impl IntoElement {
     let label = label.into();
+    let face = div().min_w_0().truncate().child(label.clone());
+    face_button(id, label, face, look, disabled, tip, on_click)
+}
+
+/// Nút có hình; `text` là chữ cạnh hình khi đủ chỗ.
+pub fn icon_button(
+    id: &'static str,
+    sign: Icon,
+    label: &'static str,
+    text: Option<&'static str>,
+    disabled: bool,
+    tip: SharedString,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    let hue = if disabled { LINE } else { INK };
+    let face = div().flex().items_center().gap(px(6.)).child(icon(sign, 18., hue)).children(text);
+    face_button(id, label, face, Look::Icon, disabled, Some(tip), on_click)
+}
+
+/// Như `button`, nhưng mặt nút là hình bất kỳ.
+pub fn face_button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    face: impl IntoElement,
+    look: Look,
+    disabled: bool,
+    tip: Option<SharedString>,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    let label = label.into();
     let (back, text) = match (look, disabled) {
         (Look::Main, false) => (colour(WAX), ON_WAX),
         (Look::Ai, false) => (rgba(WAX_FACE), WAX),
-        (Look::Plain, false) => (rgba(FACE), INK),
-        (Look::Plain, true) => (rgba(FACE_OFF), LINE),
+        (Look::Plain | Look::Icon, false) => (rgba(FACE), INK),
+        (Look::Plain | Look::Icon, true) => (rgba(FACE_OFF), LINE),
         (_, true) => (rgba(FACE_OFF), QUIET),
     };
     div()
@@ -41,18 +76,18 @@ pub fn button(
         .test_support()
         .key_context("Button")
         .role(Role::Button)
-        .aria_label(label.clone())
+        .aria_label(label)
         .flex()
         .flex_shrink_0()
         .items_center()
         .justify_center()
         .min_h(px(32.))
-        .px_3()
+        .px(px(if look == Look::Icon { 8. } else { 12. }))
         .rounded(px(10.))
         .bg(back)
         .text_color(colour(text))
         .font_weight(FontWeight::SEMIBOLD)
-        .child(div().min_w_0().truncate().child(label))
+        .child(face)
         .when_some(tip, |this, tip| this.tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx)))
         .when(!disabled, |this| {
             this.focusable()
@@ -61,7 +96,7 @@ pub fn button(
                 .hover(|s| match look {
                     Look::Main => s.bg(colour(WAX_SOFT)),
                     Look::Ai => s.bg(colour(WAX)).text_color(colour(ON_WAX)),
-                    Look::Plain => s.bg(rgba(FACE_OVER)),
+                    Look::Plain | Look::Icon => s.bg(rgba(FACE_OVER)),
                 })
                 .on_click(on_click)
         })

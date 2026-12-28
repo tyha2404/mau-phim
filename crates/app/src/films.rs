@@ -15,16 +15,25 @@ pub fn all() -> impl Iterator<Item = (&'static str, &'static str, &'static str)>
     std::iter::once(plain).chain(FILMS.iter().map(|film| (film.id, film.name, film.description.text())))
 }
 
+/// Bề rộng nhỏ nhất của một ô.
+const CELL: f32 = 74.;
+
 impl Workspace {
     /// `width`: bề rộng cửa sổ.
     pub fn render_films(&self, width: f32, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let per_row = if width >= 1024. { 10 } else { 5 };
         // Khay nằm giữa dải ảnh và bảng thông số, lề hai bên 16, khe giữa các ô 8.
         let sides = if self.is_wide() { 232. + 330. } else { 132. + 264. };
         let room = (width - sides - 32.).min(1024.);
-        let cell = (room - 8. * (per_row - 1) as f32) / per_row as f32;
-        let height = (cell / if per_row == 10 { 1.5 } else { 2. }).floor();
+        let fitting = (room - 8. * 9.) / 10.;
+        // Hẹp quá thì ô giữ cỡ dễ nhìn, và cả hàng cuộn ngang.
+        let scrolls = fitting < CELL;
+        let cell = fitting.max(CELL);
+        let height = (cell / 1.5).floor();
         let now = self.params().film;
+        let at = all().position(|(id, _, _)| id == now).unwrap_or(0);
+        if self.film_at.replace(at) != at {
+            self.films.scroll_to_item(at);
+        }
         let cells: Vec<_> = all()
             .enumerate()
             .map(|(key, (id, name, description))| {
@@ -41,8 +50,7 @@ impl Workspace {
                     .aria_toggled(if chosen { Toggled::True } else { Toggled::False })
                     .focusable()
                     .tab_index(0)
-                    .flex_1()
-                    .min_w_0()
+                    .map(|this| if scrolls { this.w(px(cell)).flex_shrink_0() } else { this.flex_1().min_w_0() })
                     .group("film")
                     .child(
                         div()
@@ -91,18 +99,15 @@ impl Workspace {
                     .into_any_element()
             })
             .collect();
-        let mut rows = Vec::new();
-        let mut cells = cells.into_iter().peekable();
-        while cells.peek().is_some() {
-            rows.push(div().flex().gap_2().children(cells.by_ref().take(per_row).collect::<Vec<_>>()));
-        }
-        div()
-            .flex_shrink_0()
-            .bg(colour(TRAY))
-            .px_4()
-            .py_3()
+        let row = div()
+            .id("films")
+            .w_full()
+            .max_w(px(1024.))
             .flex()
-            .justify_center()
-            .child(div().w_full().max_w(px(1024.)).flex().flex_col().gap_1().children(rows))
+            .gap_2()
+            .overflow_x_scroll()
+            .track_scroll(&self.films)
+            .children(cells);
+        div().flex_shrink_0().bg(colour(TRAY)).px_4().py_3().flex().justify_center().child(row)
     }
 }

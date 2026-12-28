@@ -24,7 +24,7 @@ impl Workspace {
             .role(Role::RadioGroup)
             .aria_label(tr("Ngôn ngữ", "Language"))
             .flex()
-            .gap_2()
+            .gap_1()
             .children(choices)
     }
 }

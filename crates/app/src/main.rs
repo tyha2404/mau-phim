@@ -34,11 +34,14 @@ mod films;
 mod heal_ui_tests;
 mod heal_view;
 mod history;
+mod icons;
 #[cfg(test)]
 mod keys_ui_tests;
 #[cfg(test)]
 mod language_ui_tests;
 mod language_view;
+#[cfg(test)]
+mod layout_ui_tests;
 mod light;
 mod looks_panel;
 #[cfg(test)]
@@ -65,6 +68,7 @@ mod test_support;
 #[cfg(test)]
 mod texts;
 mod theme;
+mod tools;
 mod versus;
 mod wax;
 mod workspace;
