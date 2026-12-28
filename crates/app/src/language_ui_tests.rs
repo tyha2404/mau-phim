@@ -136,3 +136,35 @@ fn english_fits_the_smallest_window(cx: &mut TestAppContext) {
     bench.press(cx, "cmd-/");
     inside(&bench, cx, "shortcuts");
 }
+
+#[gpui_kit::test]
+fn language_is_one_click_away(cx: &mut TestAppContext) {
+    // Lần đầu mở app, chưa có thư mục nào.
+    let first = Setup::new().open_with(cx, Settings::default());
+    first.frame(cx);
+    first.click(cx, "language-en");
+    assert_eq!(label(&first, cx, "choose-folder"), "Choose photo folder");
+    first.click(cx, "language-vi");
+    assert_eq!(label(&first, cx, "choose-folder"), "Chọn thư mục ảnh");
+
+    for (width, height) in [(1440., 900.), (960., 640.)] {
+        let bench = Setup::new().window(width, height).photo("IMG_1.JPG", 1).photo("IMG_2.JPG", 2).open(cx);
+        bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
+        let mut right = 0.;
+        // Tên của mỗi ngôn ngữ luôn viết bằng chính nó, để ai cũng tìm được đường về.
+        for (id, name) in [("language-vi", "Tiếng Việt"), ("language-en", "English")] {
+            assert_eq!(label(&bench, cx, id), name);
+            let bounds = bench.find(cx, id).unwrap().bounds();
+            assert!(f32::from(bounds.left()) >= right && f32::from(bounds.bottom()) <= height, "{id}: {bounds:?}");
+            right = f32::from(bounds.right());
+        }
+        assert!(right <= crate::strip::widths(width >= 1280.).0);
+        bench.click(cx, "language-en");
+        assert_eq!(label(&bench, cx, "ask-ai"), "Edit with AI");
+        assert_eq!(menus(cx)[1], "Photo");
+        let file = bench.settings_file();
+        bench.wait(cx, "ghi cài đặt", |_| Settings::load(&file).language == Language::En);
+        bench.click(cx, "language-vi");
+        assert_eq!(label(&bench, cx, "ask-ai"), "AI chỉnh ảnh");
+    }
+}

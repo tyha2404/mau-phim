@@ -20,3 +20,5 @@ Written by `scripts/tdd`; do not edit by hand.
 | T008 | GREEN | 2026-12-27 14:46 | `@rust -p mau-phim-service reason_follows_the_language` | 1 passed, 0 failed |
 | T012 | GREEN | 2026-12-27 14:46 | `@app switches_language` | 1 passed, 0 failed |
 | T014 | GREEN | 2026-12-27 14:46 | `@app english_fits_the_smallest_window` | 1 passed, 0 failed |
+| T017 | RED | 2026-12-28 15:06 | `@app language_is_one_click_away` | 0 passed, 1 failed |
+| T017 | GREEN | 2026-12-28 15:07 | `@app language_is_one_click_away` | 1 passed, 0 failed |

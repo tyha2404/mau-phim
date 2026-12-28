@@ -80,11 +80,22 @@ impl Workspace {
                     div().px_4().caption().text_color(colour(QUIET)).child(tr("Đang tìm ảnh…", "Looking for photos…")),
                 )
             })
-            .child(div().mt_auto().flex_shrink_0().px_4().py_2().child(link(
-                "show-shortcuts",
-                tr("Phím tắt ⌘/", "Shortcuts ⌘/"),
-                cx.listener(|this, _, window, cx| this.show_shortcuts(window, cx)),
-            )))
+            .child(
+                div()
+                    .mt_auto()
+                    .flex_shrink_0()
+                    .px_4()
+                    .py_2()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(link(
+                        "show-shortcuts",
+                        tr("Phím tắt ⌘/", "Shortcuts ⌘/"),
+                        cx.listener(|this, _, window, cx| this.show_shortcuts(window, cx)),
+                    ))
+                    .child(self.render_language(!wide, cx)),
+            )
     }
 
     fn render_row(&mut self, row: usize, columns: usize, cx: &mut Context<Self>) -> AnyElement {

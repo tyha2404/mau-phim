@@ -38,6 +38,7 @@ mod history;
 mod keys_ui_tests;
 #[cfg(test)]
 mod language_ui_tests;
+mod language_view;
 mod light;
 mod looks_panel;
 #[cfg(test)]

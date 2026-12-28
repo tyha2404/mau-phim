@@ -61,7 +61,7 @@ crates/app/src/language_ui_tests.rs
 | US1 main path, US1/AC3 | e2e | @app | crates/app/src/language_ui_tests.rs | claude giả |
 | US1/AC1, US1/AC2 | unit | @rust | crates/core/src/lang.rs | – |
 | US1/AC4 | integration | @rust | crates/service/tests/ai.rs | claude giả |
-| US2 main path, US2/AC1, US2/AC2, US2/AC3 | e2e | @app | crates/app/src/language_ui_tests.rs | – |
+| US2 main path, US2/AC1, US2/AC2, US2/AC3, US2/AC4 | e2e | @app | crates/app/src/language_ui_tests.rs | – |
 | EC1 | e2e | @app | crates/app/src/language_ui_tests.rs | – |
 | EC2 | e2e | @app | crates/app/src/language_ui_tests.rs | – |
 | EC3 | unit | @rust | crates/app/src/settings.rs | – |

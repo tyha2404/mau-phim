@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Switch between Vietnamese and English with one click, below the photo strip or on the first screen.
+
 ## 0.3.0 - 2026-12-28
 
 - Let an area change only one colour: click the sky, and clouds, trees and roofs in the same area stay as they are.

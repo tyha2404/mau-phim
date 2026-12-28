@@ -226,6 +226,8 @@ Chắc và quen thuộc; độ nặng của nút nói việc nào là việc ch�
 
 - **Giữ và loại:** ảnh giữ có ngôi sao vàng trên nền đen ở góc dưới trái; ảnh loại mờ còn 35% và có gạch chéo đỏ nhạt, như gạch trên tờ in phim. Bộ lọc là ba ô cạnh nhau, có hình và số; dải hẹp chỉ còn hình.
 
+- **Ngôn ngữ:** hai ô "Tiếng Việt" và "English" ở cuối dải; dải hẹp ghi VI và EN. Màn hình chọn thư mục có hai ô này ở góc trên phải. "Theo máy" nằm trong menu.
+
 ### So hai ảnh
 - Hai ảnh bằng nhau, chiếm cả chỗ của bảng và khay phim. Dưới mỗi ảnh là tên, thông tin chụp, rồi Giữ và Loại. Đáy cửa sổ có một câu chỉ cách dùng, "Thôi so" và nút đặc "Ảnh phải đẹp hơn".
 

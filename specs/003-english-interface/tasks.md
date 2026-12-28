@@ -35,6 +35,9 @@ description: "Test-driven task list for a feature"
 - [X] T013 [US2] Menu ngôn ngữ trong crates/app/src/commands.rs, workspace.rs (makes T012 pass)
 - [X] T014 [US2] Test (e2e): EC1 cửa sổ nhỏ nhất bằng tiếng Anh, `english_fits_the_smallest_window` in crates/app/src/language_ui_tests.rs
 
+- [X] T017 [US2] Test (e2e): US2/AC4 đổi bằng nút trong cửa sổ, ở cả hai cỡ và ở màn hình chọn thư mục, `language_is_one_click_away` in crates/app/src/language_ui_tests.rs
+- [X] T018 [US2] Hai nút ngôn ngữ trong crates/app/src/language_view.rs, strip.rs, workspace.rs (makes T017 pass)
+
 ---
 
 ## Phase 4: Finish

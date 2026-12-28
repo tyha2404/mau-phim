@@ -40,6 +40,7 @@ Tôi dùng máy tiếng Anh nhưng muốn app bằng tiếng Việt.
 1. **US2/AC1** **Given** app đang mở, **When** tôi chọn ngôn ngữ khác trong menu của app, **Then** mọi chữ đổi ngay, ảnh đang mở và bản chỉnh không đổi
 2. **US2/AC2** **Given** tôi đã chọn một ngôn ngữ, **When** tôi mở lại app, **Then** app giữ lựa chọn đó, kể cả khi ngôn ngữ của máy khác
 3. **US2/AC3** **Given** tôi chọn "Theo máy", **When** tôi mở lại app, **Then** app theo ngôn ngữ của máy như lần đầu
+4. **US2/AC4** **Given** tôi không để ý thanh menu, **When** tôi nhìn cuối dải ảnh hoặc màn hình chọn thư mục, **Then** có hai nút Tiếng Việt và English, bấm một lần là đổi (thêm 2026-12-28 theo yêu cầu của người dùng)
 
 ### Edge Cases
 

@@ -1275,6 +1275,7 @@ impl Render for Workspace {
         if self.settings.folder.is_none() {
             return root
                 .child(self.render_photo(margin, cx))
+                .child(div().absolute().top_4().right_4().w(px(220.)).child(self.render_language(false, cx)))
                 .child(self.render_notices(cx))
                 .children(self.render_shortcuts(cx));
         }
