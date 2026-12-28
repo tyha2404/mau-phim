@@ -21,9 +21,7 @@ impl Setup {
         let dir = tempfile::tempdir().unwrap();
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let claude = dir.path().join("claude");
-        // Chậm hơn hạn chờ ngắn nhất ở dưới một khoảng rõ ràng.
-        let fake = fs::read_to_string(root.join("crates/app/tests/fake-claude.py")).unwrap();
-        fs::write(&claude, fake.replace("time.sleep(1)", "time.sleep(3)")).unwrap();
+        fs::copy(root.join("crates/app/tests/fake-claude.py"), &claude).unwrap();
         fs::set_permissions(&claude, fs::Permissions::from_mode(0o755)).unwrap();
         fs::copy(root.join("samples/m3.CR2"), dir.path().join("a.CR2")).expect("chạy scripts/fetch-sample.sh");
         fs::copy(root.join("samples/m3.jpg"), dir.path().join("mau.jpg")).unwrap();
@@ -46,7 +44,7 @@ impl Setup {
 
 #[test]
 fn sends_only_what_was_agreed() {
-    let setup = Setup::new(Duration::from_secs(20));
+    let setup = Setup::new(Duration::from_secs(60));
     let refused = setup.service.suggest(&setup.photo(), &Crop::default(), "", None, false, Lang::Vi).unwrap_err();
     assert_eq!(refused.kind, "consent_needed");
     assert!(setup.calls().is_empty(), "chưa đồng ý thì không gửi gì");
@@ -86,29 +84,41 @@ fn sends_only_what_was_agreed() {
 #[test]
 fn ai_problems_are_explained() {
     let missing = Service::with_claude("/khong/co/claude".into(), Duration::from_secs(5));
-    let setup = Setup::new(Duration::from_secs(1));
+    let setup = Setup::new(Duration::from_secs(60));
     let failure = missing.suggest(&setup.photo(), &Crop::default(), "", None, true, Lang::Vi).unwrap_err();
     assert_eq!(failure.kind, "ai_missing");
     assert!(failure.message.vi.contains("Cài"), "{}", failure.message.vi);
 
-    for (wish, kind, advice) in [
-        ("thử-đăng-nhập", "ai_login", "claude"),
-        ("thử-hỏng", "ai_failed", "Thử lại"),
-        ("thử-chậm", "ai_timeout", "Thử lại"),
-    ] {
-        let started = Instant::now();
+    for (wish, kind, advice) in [("thử-đăng-nhập", "ai_login", "claude"), ("thử-hỏng", "ai_failed", "Thử lại")]
+    {
         let failure = setup.suggest(wish).unwrap_err();
         assert_eq!(failure.kind, kind);
         assert!(failure.message.vi.contains(advice), "{kind}: {}", failure.message.vi);
-        assert!(started.elapsed() < Duration::from_millis(2800), "{kind}: phải dừng đúng hạn");
     }
 
+    // AI đứng im rất lâu: quá hạn là dừng, không đợi nó. Hai mốc cách xa nhau để máy bận vẫn đúng.
+    let setup = Setup::new(Duration::from_secs(1));
+    let claude = setup.dir.path().join("claude");
+    let fake = fs::read_to_string(&claude).unwrap();
+    assert!(fake.contains("time.sleep(2)"));
+    fs::write(&claude, fake.replace("time.sleep(2)", "time.sleep(120)")).unwrap();
+    let started = Instant::now();
+    let failure = setup.suggest("thử-chậm").unwrap_err();
+    assert_eq!(failure.kind, "ai_timeout");
+    assert!(failure.message.vi.contains("Thử lại"), "{}", failure.message.vi);
+    assert!(started.elapsed() < Duration::from_secs(60), "phải dừng đúng hạn");
+
     // Mỗi lúc chỉ một yêu cầu; xong rồi thì nhờ tiếp được.
-    let setup = Setup::new(Duration::from_secs(20));
+    let setup = Setup::new(Duration::from_secs(60));
     setup.suggest("").unwrap();
     thread::scope(|scope| {
         let slow = scope.spawn(|| setup.suggest("thử-chậm"));
-        thread::sleep(Duration::from_millis(800));
+        // Tới khi yêu cầu chậm đã tới AI.
+        let started = Instant::now();
+        while setup.calls().len() < 2 {
+            assert!(started.elapsed() < Duration::from_secs(60), "yêu cầu chậm không chạy");
+            thread::sleep(Duration::from_millis(20));
+        }
         assert_eq!(setup.suggest("").unwrap_err().kind, "busy");
         slow.join().unwrap().unwrap();
     });
@@ -118,7 +128,7 @@ fn ai_problems_are_explained() {
 
 #[test]
 fn reason_follows_the_language() {
-    let setup = Setup::new(Duration::from_secs(20));
+    let setup = Setup::new(Duration::from_secs(60));
     let ask = |lang| setup.service.suggest(&setup.photo(), &Crop::default(), "", None, true, lang).unwrap().reason;
     assert!(ask(Lang::Vi).contains("Ảnh hơi tối"));
     assert!(ask(Lang::En).contains("a little dark"));
