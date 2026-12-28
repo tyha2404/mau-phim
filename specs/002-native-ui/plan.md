@@ -144,7 +144,7 @@ Bộ test: `@rust` cho core, service và module logic của app; `@app` là bộ
 | US3/AC5 khi nào thì gửi | unit | @rust | crates/app/src/notices.rs | – |
 | US3/AC5 hiện trên máy | manual | – | quickstart.md | app trong /Applications |
 | US3/AC6 | e2e | @app | crates/app/src/notices_ui_tests.rs | ảnh tạm |
-| US4 main path | e2e | @app | crates/app/src/zoom_ui_tests.rs | ảnh tạm |
+| US4 main path, US4/AC6, US4/AC7 | e2e | @app | crates/app/src/zoom_ui_tests.rs | ảnh tạm |
 | US4/AC1 | e2e | @app | crates/app/src/zoom_ui_tests.rs | ảnh tạm |
 | US4/AC2 | e2e | @app | crates/app/src/zoom_ui_tests.rs | ảnh tạm |
 | US4/AC3 | e2e | @app | crates/app/src/zoom_ui_tests.rs | ảnh tạm |

@@ -48,8 +48,8 @@ typography:
     lineHeight: "16px"
 rounded:
   sm: "4px"
-  md: "6px"
-  lg: "8px"
+  md: "10px"
+  lg: "12px"
 spacing:
   xs: "4px"
   sm: "8px"
@@ -63,8 +63,8 @@ components:
     textColor: "{colors.on-wax}"
     typography: "{typography.label}"
     rounded: "{rounded.md}"
-    padding: "0 16px"
-    height: "40px"
+    padding: "0 12px"
+    height: "32px"
   button-main-hover:
     backgroundColor: "{colors.wax-soft}"
   button-main-disabled:
@@ -74,8 +74,8 @@ components:
     textColor: "{colors.wax}"
     typography: "{typography.label}"
     rounded: "{rounded.md}"
-    padding: "0 16px"
-    height: "40px"
+    padding: "0 12px"
+    height: "32px"
   button-ai-hover:
     backgroundColor: "{colors.wax}"
     textColor: "{colors.on-wax}"
@@ -83,8 +83,8 @@ components:
     textColor: "{colors.ink}"
     typography: "{typography.label}"
     rounded: "{rounded.md}"
-    padding: "0 16px"
-    height: "40px"
+    padding: "0 12px"
+    height: "32px"
   button-plain-hover:
     backgroundColor: "{colors.raised}"
   wish-input:
@@ -137,7 +137,7 @@ Một thang xám không ám màu, một màu vàng có nghĩa, và một màu đ
 
 ### Primary
 - **Vàng bút sáp** (`wax`, #ffd21f): vòng quanh ảnh đang mở, tên ảnh và màu phim đang chọn, ô đã đánh dấu, nút của việc chính, và mọi dấu AI.
-- **Vàng sáp nhạt** (`wax-soft`, #ffe173): chỉ là trạng thái rê chuột của nút chính và các lệnh dạng chữ; cũng là lúc nhấn nút AI viền.
+- **Vàng sáp nhạt** (`wax-soft`, #ffe173): chỉ là trạng thái rê chuột của nút chính và các lệnh dạng chữ; cũng là lúc nhấn nút AI.
 - **Mực trên sáp** (`on-wax`, #161300): chữ và dấu tích nằm trên nền vàng.
 
 ### Neutral
@@ -146,8 +146,8 @@ Một thang xám không ám màu, một màu vàng có nghĩa, và một màu đ
 - **Xám bảng** (`panel`, #2a2a2a): bảng thông số bên phải và hộp thoại.
 - **Xám khay** (`tray`, #303030): khay màu phim dưới ảnh.
 - **Xám mặt bàn** (`table`, #3a3a3a): vùng ngay quanh ảnh lớn và nền cửa sổ.
-- **Xám nổi** (`raised`, #3d3d3d): nút thường khi rê chuột, nút chính bị khoá, vạch chia trên nhóm nút đáy.
-- **Xám đường kẻ** (`line`, #767676): viền nút thường, viền ô chữ, gạch chân lệnh phụ.
+- **Xám nổi** (`raised`, #3d3d3d): vạch chia trên nhóm nút đáy.
+- **Xám đường kẻ** (`line`, #767676): viền ô chữ, gạch chân lệnh phụ.
 - **Xám chữ phụ** (`quiet`, #c4c4c4): câu giải thích, mô tả, tên ảnh chưa chọn.
 - **Trắng mực** (`ink`, #f2f2f2): chữ chính, núm thanh kéo, viền focus.
 
@@ -201,22 +201,22 @@ Hệ này phẳng. Chiều sâu đến từ độ sáng của xám: dải phim t
 
 ## Shapes
 
-Điều khiển bo nhẹ: nút, ô chữ và ô lệnh 6px; hộp thoại 8px; ô đánh dấu và nhãn "Ảnh gốc" 4px. Núm thanh kéo tròn 18px, rãnh cao 3px. Ảnh lớn, ảnh thu nhỏ và ảnh mẫu luôn góc vuông, không bo và không viền trang trí.
+Điều khiển bo mềm: nút, ô chữ và ô lệnh 10px; hộp thoại và thông báo 12px; ô đánh dấu và nhãn "Ảnh gốc" 4px. Núm thanh kéo tròn 18px, rãnh cao 3px. Ảnh lớn, ảnh thu nhỏ và ảnh mẫu luôn góc vuông, không bo và không viền trang trí.
 
 Nét bút sáp là hình SVG vẽ tay, đầu nét tròn, hơi lệch: vòng quanh ảnh dày 4px và chưa khép kín, vệt trên thanh dày 5px, vạch chéo dày 2.5px. Các hình nhỏ khác (dấu tích, mũi tên "Nâng cao") cũng là SVG nét đầu tròn.
 
 ## Components
 
 ### Buttons
-Chắc và quen thuộc; độ nặng của nút nói việc nào là việc chính.
-- **Shape:** bo nhẹ (6px), cao tối thiểu 40px, lề ngang 16px, chữ 600.
-- **Main:** nền vàng bút sáp, chữ mực trên sáp. Rê chuột sang vàng nhạt. Khi khoá: nền xám nổi, chữ xám phụ.
-- **AI:** viền vàng 2px, chữ vàng, nền trong. Rê chuột thì đặc vàng. Khi khoá: viền xám đường kẻ, chữ xám phụ.
-- **Plain:** viền xám 1px, chữ trắng mực. Rê chuột thì viền trắng và nền xám nổi. Khi khoá: chữ về xám đường kẻ.
+Nhỏ, mềm và không viền; độ nặng của nút nói việc nào là việc chính.
+- **Shape:** bo mềm (10px), cao tối thiểu 32px, lề ngang 12px, chữ 600. Mặt nút là màu trong suốt (`FACE`, `WAX_FACE` trong `theme.rs`) nên nổi vừa đủ trên mọi nền xám.
+- **Main:** nền vàng bút sáp, chữ mực trên sáp. Rê chuột sang vàng nhạt. Khi khoá: nền trắng 5%, chữ xám phụ.
+- **AI:** nền vàng 17%, chữ vàng. Rê chuột thì đặc vàng. Khi khoá: nền trắng 5%, chữ xám phụ.
+- **Plain:** nền trắng 11%, chữ trắng mực. Rê chuột thì nền trắng 18%. Khi khoá: nền trắng 5%, chữ về xám đường kẻ.
 - **Focus:** vòng trắng mực 2px, cách 2px, giống nhau ở nút, ô màu phim, thanh kéo và "Nâng cao". Lệnh dạng chữ nằm trên nhiều nền nên tiêu điểm là đảo màu: nền trắng, chữ đen.
 - **Lệnh dạng chữ:** việc phụ như "Hoàn tác đề xuất" hay "Thêm ảnh mẫu có màu bạn thích" là chữ gạch chân, vùng bấm cao tối thiểu 32px.
 
-**The Một Việc Chính Rule.** Khi ảnh chưa chỉnh, "AI chỉnh ảnh" là nút đặc và "Xuất ảnh" là nút thường. Khi ảnh đã chỉnh, "Xuất ảnh" thành nút đặc và "AI chỉnh ảnh" lùi về nút viền vàng.
+**The Một Việc Chính Rule.** Khi ảnh chưa chỉnh, "AI chỉnh ảnh" là nút đặc và "Xuất ảnh" là nút thường. Khi ảnh đã chỉnh, "Xuất ảnh" thành nút đặc và "AI chỉnh ảnh" lùi về nút vàng nhạt.
 
 ### Dải ảnh
 Ảnh thu nhỏ nằm trọn trong ô vuông trên nền đen dải phim, tên ở dưới.
@@ -277,10 +277,11 @@ Bảng bên phải đổi hẳn sang việc cắt, khay phim ẩn đi. Khung tr�
 - Cỡ là ba nút Nhỏ, Vừa, Lớn, không phải thanh kéo.
 
 ### Lựa chọn cạnh nhau
-Tỉ lệ khung và kênh màu: ô cao 36, viền Line; ô đang chọn có viền và chữ Wax. Chấm 5px ở góc nghĩa là phần đó đã được chỉnh.
+Tỉ lệ khung và kênh màu: ô cao 30, không viền, nền như nút thường; ô đang chọn có nền vàng 17% và chữ Wax. Chấm 5px ở góc nghĩa là phần đó đã được chỉnh.
 
 ### Ảnh lớn
 - **Vừa khung:** có lề mặt bàn quanh ảnh. Bấm đúp hoặc `Z` để phóng.
+- **Phóng dần:** chụm hai ngón, lăn bánh xe, hoặc ⌘ và cuộn; ảnh to nhỏ tại chỗ con trỏ, từ vừa khung tới 400%. Nhãn luôn ghi đúng phần trăm. Cuộn hai ngón là dời ảnh. Thu hết cỡ là về vừa khung.
 - **100%:** một điểm ảnh trên một điểm vật lý của màn hình. Ảnh lấp hết vùng giữa, có nhãn "100%", và "đang làm nét…" tới khi bản đủ điểm ảnh sẵn sàng; con trỏ hình bàn tay, kéo hoặc cuộn để đi và dừng ở mép ảnh.
 
 ### Phím tắt
@@ -296,7 +297,7 @@ Phím hiện ở ba chỗ, đều lấy từ một bảng trong `commands.rs`: t
   - Việc xong tự tắt sau 5 giây, trừ khi con trỏ đang ở trên. Lỗi ở lại tới khi được đóng hoặc xử lý xong.
   - Việc đang chạy có số ảnh, thanh trắng mực cao 4px và lệnh "Dừng". Không dùng vàng, vì nó không phải lựa chọn hay dấu AI.
 - **Đang chờ:** chữ mờ tỏ nhẹ (1,4 giây một nhịp) với câu nói rõ đang làm gì.
-- **Hộp thoại:** Tab chỉ đi trong hộp thoại, Esc để đóng. Chỉ có hai: hỏi trước khi gửi ảnh cho AI lần đầu, và bảng phím tắt. Nền xám bảng, viền 1px, bo 8px, nút chính ở bên phải.
+- **Hộp thoại:** Tab chỉ đi trong hộp thoại, Esc để đóng. Chỉ có hai: hỏi trước khi gửi ảnh cho AI lần đầu, và bảng phím tắt. Nền xám bảng, viền 1px, bo 12px, nút chính ở bên phải.
 
 ## Do's and Don'ts
 

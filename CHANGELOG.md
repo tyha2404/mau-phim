@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Zoom smoothly up to 400% at the pointer: pinch on a trackpad, turn the mouse wheel, or hold ⌘ and scroll.
+- Smaller, softer buttons without hard outlines.
 - Switch between Vietnamese and English with one click, below the photo strip or on the first screen.
 
 ## 0.3.0 - 2026-12-28

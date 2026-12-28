@@ -11,7 +11,7 @@ use crate::{
     wax::pulse,
     workspace::Workspace,
 };
-use mau_phim_core::lang::tr;
+use mau_phim_core::{lang::tr, say};
 
 /// GPUI nhận điểm ảnh theo thứ tự xanh dương, xanh lá, đỏ.
 pub fn to_render(rgb: RgbImage) -> Arc<RenderImage> {
@@ -93,11 +93,14 @@ impl Workspace {
             ));
         };
         area.child(self.render_picture(picture, cx)).when(self.comparing || self.is_zoomed(), |this| {
+            let percent = self.percent();
             let label = match (self.comparing, self.is_zoomed()) {
-                (true, true) => tr("Ảnh gốc, 100%", "Original, 100%"),
-                (true, false) => tr("Ảnh gốc", "Original"),
-                _ if self.zoom.full.is_none() => tr("100%, đang làm nét…", "100%, sharpening…"),
-                _ => "100%",
+                (true, true) => say!("Ảnh gốc, {percent}%", "Original, {percent}%").to_string(),
+                (true, false) => tr("Ảnh gốc", "Original").into(),
+                _ if self.wants_full() && self.zoom.full.is_none() => {
+                    say!("{percent}%, đang làm nét…", "{percent}%, sharpening…").to_string()
+                }
+                _ => format!("{percent}%"),
             };
             this.child(
                 div().absolute().top_6().left_0().right_0().flex().justify_center().child(

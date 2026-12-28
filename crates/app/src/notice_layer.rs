@@ -140,7 +140,7 @@ impl Workspace {
             .aria_label(text.clone())
             .occlude()
             .on_hover(cx.listener(move |this, on: &bool, _, _| this.notices.hover(hovered.clone(), *on)))
-            .rounded(px(8.))
+            .rounded(px(12.))
             .border_1()
             .border_color(colour(if bad { ALARM } else { LINE }))
             .bg(colour(FILM))

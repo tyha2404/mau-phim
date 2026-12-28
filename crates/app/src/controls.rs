@@ -6,7 +6,7 @@ use gpui_kit::{
     component::tooltip::Tooltip,
     div,
     prelude::*,
-    px,
+    px, rgba,
 };
 
 use crate::theme::*;
@@ -29,13 +29,12 @@ pub fn button(
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> impl IntoElement {
     let label = label.into();
-    let (back, text, border) = match (look, disabled) {
-        (Look::Main, false) => (WAX, ON_WAX, WAX),
-        (Look::Main, true) => (RAISED, QUIET, RAISED),
-        (Look::Ai, false) => (PANEL, WAX, WAX),
-        (Look::Ai, true) => (PANEL, QUIET, LINE),
-        (Look::Plain, false) => (PANEL, INK, LINE),
-        (Look::Plain, true) => (PANEL, LINE, RAISED),
+    let (back, text) = match (look, disabled) {
+        (Look::Main, false) => (colour(WAX), ON_WAX),
+        (Look::Ai, false) => (rgba(WAX_FACE), WAX),
+        (Look::Plain, false) => (rgba(FACE), INK),
+        (Look::Plain, true) => (rgba(FACE_OFF), LINE),
+        (_, true) => (rgba(FACE_OFF), QUIET),
     };
     div()
         .id(id)
@@ -47,12 +46,10 @@ pub fn button(
         .flex_shrink_0()
         .items_center()
         .justify_center()
-        .min_h(px(40.))
-        .px_4()
-        .rounded(px(6.))
-        .map(|this| if look == Look::Ai { this.border_2() } else { this.border_1() })
-        .border_color(colour(border))
-        .bg(colour(back))
+        .min_h(px(32.))
+        .px_3()
+        .rounded(px(10.))
+        .bg(back)
         .text_color(colour(text))
         .font_weight(FontWeight::SEMIBOLD)
         .child(div().min_w_0().truncate().child(label))
@@ -64,7 +61,7 @@ pub fn button(
                 .hover(|s| match look {
                     Look::Main => s.bg(colour(WAX_SOFT)),
                     Look::Ai => s.bg(colour(WAX)).text_color(colour(ON_WAX)),
-                    Look::Plain => s.bg(colour(RAISED)).border_color(colour(INK)),
+                    Look::Plain => s.bg(rgba(FACE_OVER)),
                 })
                 .on_click(on_click)
         })

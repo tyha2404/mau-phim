@@ -72,3 +72,5 @@ Written by `scripts/tdd`; do not edit by hand.
 | T076 | GREEN | 2026-12-27 13:52 | `@app panning_stops_at_the_edge` | 1 passed, 0 failed |
 | T078 | GREEN | 2026-12-27 13:52 | `@app zoom_keeps_its_place` | 1 passed, 0 failed |
 | T074 | GREEN | 2026-12-27 13:52 | `@rust -p mau-phim-service full_size_matches_export` | 1 passed, 0 failed |
+| T086 | RED | 2026-12-28 15:21 | `@app zooms_smoothly_at_the_pointer` | 0 passed, 1 failed |
+| T086 | GREEN | 2026-12-28 15:23 | `@app zooms_smoothly_at_the_pointer` | 1 passed, 0 failed |

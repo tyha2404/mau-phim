@@ -714,7 +714,7 @@ impl Workspace {
         }
         let exact = Draw { params: params.clone(), detail: self.exact() };
         // Lúc phóng thì bản nháp quá mờ để soi, nên dựng thẳng cỡ đầy đủ.
-        if !dragging || self.is_zoomed() {
+        if !dragging || self.wants_full() {
             self.settle = None;
             return self.draw(exact, cx);
         }
@@ -962,11 +962,11 @@ impl Workspace {
         self.want_original(crop, cx);
         if detail == Detail::Full {
             // Thu về rồi thì bản cỡ đầy đủ tới trễ không còn cần nữa.
-            let unused = if self.is_zoomed() { self.zoom.full.replace(image) } else { Some(image) };
+            let unused = if self.wants_full() { self.zoom.full.replace(image) } else { Some(image) };
             unused.into_iter().for_each(|image| drop_later(image, cx));
             return cx.notify();
         }
-        if !self.is_zoomed() {
+        if !self.wants_full() {
             self.drop_full(cx);
         }
         let old = self.edited.replace(image);

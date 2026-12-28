@@ -21,6 +21,7 @@ App không bao giờ sửa ảnh gốc. Bản chỉnh nằm trong thư mục ẩ
 | 1…9, 0 | Chọn màu phim, bỏ màu phim |
 | [ ] và ; ' | Tối/sáng, lạnh/ấm |
 | Z hoặc bấm đúp vào ảnh | Phóng to 100%, rồi kéo để xem chỗ khác |
+| Chụm hai ngón, bánh xe chuột, hoặc ⌘ và cuộn | Phóng to, thu nhỏ tại chỗ con trỏ, tới 400% |
 | P, X | Giữ, loại ảnh |
 | D | So hai ảnh cạnh nhau |
 | C, ⌘[ ⌘] | Cắt, xoay |

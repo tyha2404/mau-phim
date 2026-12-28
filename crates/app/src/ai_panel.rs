@@ -254,7 +254,7 @@ impl Workspace {
             .flex()
             .items_center()
             .gap_2()
-            .rounded(px(6.))
+            .rounded(px(10.))
             .bg(colour(PANEL))
             .pl_3()
             .pr_2()
@@ -334,7 +334,7 @@ impl Workspace {
                     .child(tr("Bạn muốn ảnh trông thế nào?", "How should the photo look?")),
             )
             .child(
-                div().id("wish").test_support().w_full().rounded(px(6.)).bg(colour(WELL)).child(
+                div().id("wish").test_support().w_full().rounded(px(10.)).bg(colour(WELL)).child(
                     Textarea::new(&self.ai.wish)
                         .bg(colour(WELL))
                         .aria_label(tr("Bạn muốn ảnh trông thế nào?", "How should the photo look?")),
@@ -378,7 +378,7 @@ impl Workspace {
             .role(Role::AlertDialog)
             .aria_label(tr("Gửi ảnh cho AI?", "Send the photo to AI?"))
             .w(px(448.))
-            .rounded(px(8.))
+            .rounded(px(12.))
             .border_1()
             .border_color(colour(LINE))
             .bg(colour(PANEL))

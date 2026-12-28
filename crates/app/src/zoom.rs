@@ -1,12 +1,12 @@
-//! Đặt ảnh lên màn hình: vừa khung, hoặc 100% để soi nét.
+//! Đặt ảnh lên màn hình: vừa khung, hoặc phóng tới 400% để soi nét.
 //!
 //! 100% là một điểm ảnh của file trên một điểm vật lý của màn hình, kể cả Retina.
 
 use std::{cell::Cell, rc::Rc, sync::Arc};
 
 use gpui_kit::{
-    Bounds, Context, CursorStyle, IntoElement, MouseButton, Pixels, Point, RenderImage, Role, Size,
-    base::TestSupportExt as _, canvas, div, point, prelude::*, px, size,
+    Bounds, Context, CursorStyle, IntoElement, MouseButton, Pixels, Point, RenderImage, Role, ScrollDelta, Size,
+    Window, base::TestSupportExt as _, canvas, div, point, prelude::*, px, size,
 };
 use mau_phim_core::edits::Params;
 use mau_phim_service::{Detail, PREVIEW};
@@ -39,10 +39,15 @@ impl Shown {
     }
 }
 
+/// 400%.
+const CLOSEST: f32 = 4.;
+
 #[derive(Default)]
 pub struct Zoom {
     /// Điểm của ảnh nằm giữa khung, theo điểm ảnh của file; `None` là vừa khung.
     centre: Option<Point<f32>>,
+    /// Số điểm vật lý trên một điểm ảnh của file khi đang phóng; 1 là 100%.
+    level: f32,
     /// Bản đủ mọi điểm ảnh, chỉ giữ khi đang phóng.
     pub full: Option<Arc<RenderImage>>,
     pub full_original: Option<Arc<RenderImage>>,
@@ -59,20 +64,21 @@ fn edge(image: f32, view: f32, centre: f32) -> f32 {
 }
 
 /// `photo` tính bằng điểm ảnh của file; `preview` là bề rộng bản thu nhỏ; `scale` là số điểm vật lý trên một điểm.
+/// `at` là điểm ở giữa khung và mức phóng; `None` là vừa khung.
 fn place(
     view: Bounds<Pixels>,
     photo: Size<f32>,
     preview: f32,
     scale: f32,
-    centre: Option<Point<f32>>,
+    at: Option<(Point<f32>, f32)>,
 ) -> Bounds<Pixels> {
     let (width, height) = (f32::from(view.size.width), f32::from(view.size.height));
-    let zoom = match centre {
-        Some(_) => 1. / scale,
+    let zoom = match at {
+        Some((_, level)) => level / scale,
         // Không phóng quá kích thước thật, và không kéo giãn bản thu nhỏ.
         None => (width / photo.width).min(height / photo.height).min(1. / scale).min(preview / photo.width),
     };
-    let centre = centre.unwrap_or_default();
+    let centre = at.map(|(centre, _)| centre).unwrap_or_default();
     let (w, h) = (photo.width * zoom, photo.height * zoom);
     // Khớp vào điểm vật lý, để điểm ảnh không nằm vắt qua hai điểm của màn hình.
     let snap = |v: f32| px((v * scale).round() / scale);
@@ -97,9 +103,30 @@ impl Workspace {
         self.zoom.centre.is_some()
     }
 
+    /// Bề rộng bản thu nhỏ của ảnh. Bản nháp có thể nhỏ hơn một chút; ảnh không được co giãn theo nó.
+    fn preview_width(photo: Size<f32>) -> f32 {
+        photo.width * (PREVIEW as f32 / photo.width.max(photo.height)).min(1.)
+    }
+
+    fn zoom_at(&self) -> Option<(Point<f32>, f32)> {
+        self.zoom.centre.map(|centre| (centre, self.zoom.level))
+    }
+
+    /// Phần trăm đang phóng, để ghi trên nhãn.
+    pub fn percent(&self) -> u32 {
+        (self.zoom.level * 100.).round() as u32
+    }
+
+    /// Bản thu nhỏ bị kéo giãn quá nhiều ở mức này, nên phải có đủ mọi điểm ảnh.
+    /// Phóng nhẹ thì chưa cần: bản đầy đủ thu lại nhiều lần trên màn hình sẽ bị gai.
+    pub fn wants_full(&self) -> bool {
+        let Some(photo) = self.photo_size().filter(|_| self.is_zoomed()) else { return false };
+        self.zoom.level >= 1. || self.zoom.level * photo.width > 1.5 * Self::preview_width(photo)
+    }
+
     /// Bản chính xác cần dựng lúc này.
     pub fn exact(&self) -> Detail {
-        if self.is_zoomed() { Detail::Full } else { Detail::Preview }
+        if self.wants_full() { Detail::Full } else { Detail::Preview }
     }
 
     /// Phóng tới `at` trên màn hình, hoặc giữa ảnh; đang phóng thì thu về.
@@ -115,11 +142,71 @@ impl Workspace {
                     part(at.y, shown.image.origin.y, shown.image.size.height) * photo.height,
                 )
             });
+            self.zoom.level = 1.;
             self.zoom.centre = Some(spot.unwrap_or(point(photo.width / 2., photo.height / 2.)));
         }
         // Bản đang có được kéo giãn hoặc thu lại, tới khi bản đúng cỡ dựng xong.
         self.redraw(cx);
         cx.notify();
+    }
+
+    /// Phóng thêm `by` lần, giữ nguyên chỗ của ảnh nằm dưới `at`.
+    pub fn zoom_by(&mut self, by: f32, at: Point<Pixels>, scale: f32, cx: &mut Context<Self>) {
+        let (Some(photo), Some(shown)) = (self.photo_size(), self.zoom.shown.get()) else { return };
+        if self.cropping.is_some() || !by.is_finite() || by <= 0. {
+            return;
+        }
+        let (view, preview) = (shown.view, Self::preview_width(photo));
+        // Tính từ mức đang giữ chứ không từ lần vẽ trước: một khung hình có thể nhận nhiều sự kiện.
+        let image = match self.zoom_at() {
+            Some(at) => place(view, photo, preview, scale, Some(at)),
+            None => shown.image,
+        };
+        let now = self.zoom_at().map_or(f32::from(image.size.width) * scale / photo.width, |(_, level)| level);
+        let level = (now * by).min(CLOSEST);
+        let fit = f32::from(place(view, photo, preview, scale, None).size.width) * scale / photo.width;
+        let full = self.wants_full();
+        if by < 1. && level <= fit {
+            if self.zoom.centre.take().is_none() {
+                return;
+            }
+            self.zoom.grip = None;
+        } else {
+            let middle = view.center();
+            let along = |at: Pixels, from: Pixels, middle: Pixels| {
+                f32::from(at - from) * scale / now - f32::from(at - middle) * scale / level
+            };
+            let centre = point(along(at.x, image.origin.x, middle.x), along(at.y, image.origin.y, middle.y));
+            self.zoom.level = level;
+            self.zoom.centre = Some(self.kept(centre, photo, view, scale));
+        }
+        if full != self.wants_full() || self.zoom.centre.is_none() {
+            self.redraw(cx);
+        }
+        cx.notify();
+    }
+
+    /// Giữ điểm giữa trong phần đi tới được, để kéo quá mép rồi kéo ngược lại là ảnh đi ngay.
+    fn kept(&self, centre: Point<f32>, photo: Size<f32>, view: Bounds<Pixels>, scale: f32) -> Point<f32> {
+        let keep = |centre: f32, photo: f32, view: Pixels| {
+            let half = (f32::from(view) * scale / self.zoom.level / 2.).min(photo / 2.);
+            centre.clamp(half, photo - half)
+        };
+        point(keep(centre.x, photo.width, view.size.width), keep(centre.y, photo.height, view.size.height))
+    }
+
+    fn scroll_photo(&mut self, event: &gpui_kit::ScrollEvent, window: &Window, cx: &mut Context<Self>) {
+        let scale = window.scale_factor();
+        let zoom = match event.delta {
+            // Nấc bánh xe: hệ thống báo số dòng lớn dần khi lăn nhanh.
+            ScrollDelta::Lines(by) if by.y != 0. => Some(by.y.signum() * by.y.abs().clamp(1., 3.) * 0.12),
+            ScrollDelta::Pixels(by) if event.modifiers.platform => Some(f32::from(by.y) * 0.005),
+            _ => None,
+        };
+        match zoom {
+            Some(by) => self.zoom_by(by.exp(), event.position, scale, cx),
+            None => self.pan(event.delta.pixel_delta(window.line_height()), scale, cx),
+        }
     }
 
     pub fn leave_zoom(&mut self, cx: &mut Context<Self>) {
@@ -141,24 +228,17 @@ impl Workspace {
         else {
             return;
         };
-        // Giữ điểm giữa trong phần đi tới được, để kéo quá mép rồi kéo ngược lại là ảnh đi ngay.
-        let keep = |centre: f32, photo: f32, view: Pixels| {
-            let half = (f32::from(view) * scale / 2.).min(photo / 2.);
-            centre.clamp(half, photo - half)
-        };
-        let (width, height) = (shown.view.size.width, shown.view.size.height);
-        let from = point(keep(centre.x, photo.width, width), keep(centre.y, photo.height, height));
-        self.zoom.centre = Some(point(
-            keep(from.x - f32::from(by.x) * scale, photo.width, width),
-            keep(from.y - f32::from(by.y) * scale, photo.height, height),
-        ));
+        let from = self.kept(centre, photo, shown.view, scale);
+        let step = scale / self.zoom.level;
+        let to = point(from.x - f32::from(by.x) * step, from.y - f32::from(by.y) * step);
+        self.zoom.centre = Some(self.kept(to, photo, shown.view, scale));
         cx.notify();
     }
 
     /// Ảnh gốc cỡ đầy đủ chỉ được dựng khi người dùng so sánh lúc đang phóng.
     pub fn want_full_original(&mut self, cx: &mut Context<Self>) {
         let Some(path) = self.current.clone() else { return };
-        if !self.is_zoomed() || self.zoom.fetching || self.zoom.full_original.is_some() {
+        if !self.wants_full() || self.zoom.fetching || self.zoom.full_original.is_some() {
             return;
         }
         self.zoom.fetching = true;
@@ -173,7 +253,7 @@ impl Workspace {
                 this.zoom.fetching = false;
                 // Lỗi thì vẫn còn bản thu nhỏ để so sánh.
                 if let Ok(image) = drawn
-                    && this.is_zoomed()
+                    && this.wants_full()
                     && this.params().crop == crop
                 {
                     this.zoom.full_original = Some(image);
@@ -187,10 +267,9 @@ impl Workspace {
 
     pub fn render_picture(&self, picture: Arc<RenderImage>, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let photo = self.photo_size().unwrap_or_default();
-        // Bản nháp có thể nhỏ hơn bản xem trước một chút; ảnh không được co giãn theo nó.
-        let preview = photo.width * (PREVIEW as f32 / photo.width.max(photo.height)).min(1.);
+        let preview = Self::preview_width(photo);
         let cropping = self.cropping.as_ref().map(|cropping| cropping.crop);
-        let (centre, shown) = (self.zoom.centre, self.zoom.shown.clone());
+        let (centre, shown) = (self.zoom_at(), self.zoom.shown.clone());
         let zoomed = centre.is_some();
         let marks = self.marks_over();
         let area = self.area_overlay();
@@ -260,18 +339,20 @@ impl Workspace {
             }))
             .when(zoomed, |this| {
                 let gripping = self.zoom.grip.is_some();
-                this.cursor(if gripping { CursorStyle::ClosedHand } else { CursorStyle::OpenHand })
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(|this, event: &gpui_kit::MouseDownEvent, _, cx| {
-                            this.zoom.grip = Some(event.position);
-                            cx.notify();
-                        }),
-                    )
-                    .on_scroll(cx.listener(|this, event: &gpui_kit::ScrollEvent, window, cx| {
-                        let by = event.delta.pixel_delta(window.line_height());
-                        this.pan(by, window.scale_factor(), cx);
-                    }))
+                this.cursor(if gripping { CursorStyle::ClosedHand } else { CursorStyle::OpenHand }).on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, event: &gpui_kit::MouseDownEvent, _, cx| {
+                        this.zoom.grip = Some(event.position);
+                        cx.notify();
+                    }),
+                )
+            })
+            .when(self.cropping.is_none(), |this| {
+                this.on_scroll(cx.listener(|this, event, window, cx| this.scroll_photo(event, window, cx))).on_pinch(
+                    cx.listener(|this, event: &gpui_kit::PinchEvent, window, cx| {
+                        this.zoom_by((1. + event.delta).max(0.1), event.position, window.scale_factor(), cx)
+                    }),
+                )
             })
             .when(sampling, |this| this.cursor(CursorStyle::Crosshair))
             .when(healing, |this| {

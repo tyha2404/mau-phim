@@ -50,6 +50,7 @@ Move the app to `/Applications`, so that macOS can show its notifications.
 | 1…9, 0 | Pick a look, remove it |
 | [ ] and ; ' | Darker/brighter, cooler/warmer |
 | Z or double-click | Zoom to 100% |
+| Pinch, mouse wheel, or ⌘ and scroll | Zoom in or out at the pointer, up to 400% |
 | P, X | Keep, reject |
 | D | Compare two photos |
 | C, ⌘[ ⌘] | Crop, rotate |

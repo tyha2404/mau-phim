@@ -154,6 +154,9 @@ description: "Test-driven task list for a feature"
 - [X] T084 Chạy `scripts/tdd gate` và `scripts/tdd mutate` trên phần logic; sửa những gì chúng báo
 - [X] T085 Đóng gói bản cuối; người dùng thử các mục tay trong quickstart.md: EC2 bộ gõ thật, US3/AC5, EC7, SC-005
 
+- [X] T086 [US4] Test (e2e): US4/AC6, US4/AC7 chụm, bánh xe, ⌘ cuộn, về vừa khung, `zooms_smoothly_at_the_pointer` in crates/app/src/zoom_ui_tests.rs (stays red until T087)
+- [X] T087 [US4] Mức phóng bất kỳ trong crates/app/src/zoom.rs, photo_view.rs, workspace.rs (makes T086 pass)
+
 ---
 
 ## Dependencies & Execution Order

@@ -74,7 +74,7 @@ impl Workspace {
             .role(Role::Dialog)
             .aria_label(tr("Phím tắt", "Keyboard shortcuts"))
             .w(px(800.))
-            .rounded(px(8.))
+            .rounded(px(12.))
             .border_1()
             .border_color(colour(LINE))
             .bg(colour(PANEL))

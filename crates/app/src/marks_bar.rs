@@ -292,7 +292,7 @@ impl Workspace {
                     this.focus_photo(window, cx);
                 }
             });
-            div().w(px(84.)).h(px(40.)).flex().child(face_choice(id, label, label, now == Some(mark), Some(tip), press))
+            div().w(px(72.)).h(px(32.)).flex().child(face_choice(id, label, label, now == Some(mark), Some(tip), press))
         };
         div().flex().gap_2().child(one(ids[0], tr("Giữ", "Keep"), Mark::Keep, tip(&Keep))).child(one(
             ids[1],

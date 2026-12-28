@@ -1,7 +1,8 @@
 //! US4: phóng to 100% để soi nét.
 
 use gpui_kit::{
-    AppContext as _, Bounds, Pixels, Point, ScrollDelta, TestAppContext, point, px,
+    AppContext as _, Bounds, InputEvent as _, Modifiers, PinchEvent, Pixels, PlatformInput, Point, ScrollDelta,
+    ScrollEvent, TestAppContext, point, px,
     test::{ClickOptions, TestEventExt as _, TestWindowExt as _},
 };
 
@@ -157,4 +158,76 @@ fn zoom_keeps_its_place(cx: &mut TestAppContext) {
     bench.wait(cx, "ảnh thứ hai", |view| view.is_ready());
     assert!(!shown(&bench, cx).zoomed, "ảnh mới hiện vừa khung");
     assert!(!cx.read_entity(&bench.view, |view, _| view.has_full()));
+}
+
+#[gpui_kit::test]
+fn zooms_smoothly_at_the_pointer(cx: &mut TestAppContext) {
+    let bench = open_large(cx);
+    let fit = shown(&bench, cx);
+    let level = |shown: &Shown| f32::from(shown.image.size.width) * SCALE / 3000.;
+    let send = |cx: &mut TestAppContext, event: PlatformInput| {
+        bench.act(cx, |window, cx| {
+            window.dispatch_event(event, cx);
+        });
+    };
+    let pinch = |cx: &mut TestAppContext, position: Point<Pixels>, delta: f32| {
+        send(cx, PinchEvent { position, delta, ..PinchEvent::default() }.to_platform_input());
+    };
+    let scroll = |cx: &mut TestAppContext, position: Point<Pixels>, delta: ScrollDelta, platform: bool| {
+        let modifiers = Modifiers { platform, ..Modifiers::default() };
+        send(cx, ScrollEvent { position, delta, modifiers, ..ScrollEvent::default() }.to_platform_input());
+    };
+
+    // Chụm: to dần, chỗ dưới con trỏ đứng yên. Nhiều sự kiện trong một khung hình vẫn cộng đủ.
+    // Ở giữa chiều dọc: khi ảnh còn thấp hơn khung thì nó luôn được canh giữa.
+    let part = (0.6, 0.5);
+    let at = spot(fit.image, part.0, part.1);
+    for _ in 0..4 {
+        pinch(cx, at, 0.15);
+    }
+    let near = shown(&bench, cx);
+    assert!(near.zoomed && (level(&near) / level(&fit) - 1.15f32.powi(4)).abs() < 0.02, "{near:?}");
+    assert!(close_to(spot(near.image, part.0, part.1), at), "{near:?}");
+
+    // Bánh xe chuột cũng vậy, và dừng ở 400%.
+    scroll(cx, at, ScrollDelta::Lines(point(0., 1.)), false);
+    let wheel = shown(&bench, cx);
+    assert!(level(&wheel) > level(&near) && close_to(spot(wheel.image, part.0, part.1), at));
+    for _ in 0..40 {
+        scroll(cx, at, ScrollDelta::Lines(point(0., 3.)), false);
+    }
+    let most = shown(&bench, cx);
+    assert!((level(&most) - 4.).abs() < 0.01, "{}", level(&most));
+    bench.wait(cx, "bản đủ nét", |view| view.is_sharp());
+
+    // Hai ngón trên trackpad là dời ảnh; thêm ⌘ mới là phóng.
+    scroll(cx, at, ScrollDelta::Pixels(point(px(0.), px(-30.))), false);
+    let moved = shown(&bench, cx);
+    assert_eq!(moved.image.size, most.image.size);
+    assert!(close_to(moved.image.origin, most.image.origin - point(px(0.), px(30.))));
+    scroll(cx, at, ScrollDelta::Pixels(point(px(0.), px(-30.))), true);
+    assert!(level(&shown(&bench, cx)) < 4.);
+
+    // Thu hết cỡ là vừa khung, và thôi giữ bản cỡ đầy đủ.
+    for _ in 0..40 {
+        scroll(cx, at, ScrollDelta::Lines(point(0., -3.)), false);
+    }
+    assert_eq!(shown(&bench, cx), fit);
+    bench.wait(cx, "bỏ bản cỡ đầy đủ", |view| !view.has_full());
+    // Đang vừa khung thì cuộn hay thu nhỏ thêm không làm gì.
+    scroll(cx, at, ScrollDelta::Pixels(point(px(0.), px(-30.))), false);
+    pinch(cx, at, -0.2);
+    assert_eq!(shown(&bench, cx), fit);
+
+    // Bấm Z ở mức bất kỳ là về vừa khung.
+    pinch(cx, at, 0.3);
+    assert!(shown(&bench, cx).zoomed);
+    bench.press(cx, "z");
+    assert_eq!(shown(&bench, cx), fit);
+
+    // Đang cắt thì không phóng.
+    bench.press(cx, "c");
+    let cropping = shown(&bench, cx);
+    pinch(cx, at, 0.5);
+    assert_eq!(shown(&bench, cx), cropping);
 }

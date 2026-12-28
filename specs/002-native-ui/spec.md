@@ -101,6 +101,8 @@ Tôi phóng ảnh lên đúng kích thước thật để xem chỗ lấy nét, 
 3. **US4/AC3** **Given** ảnh ở 100%, **When** tôi kéo chuột hoặc cuộn bằng hai ngón tay, **Then** ảnh di chuyển theo và không đi quá mép ảnh
 4. **US4/AC4** **Given** ảnh ở 100%, **When** tôi đổi màu phim, kéo thanh hoặc giữ xem ảnh gốc, **Then** vùng đang xem đổi theo và giữ nguyên chỗ
 5. **US4/AC5** **Given** ảnh ở 100%, **When** tôi xuất với cùng thông số, **Then** vùng đang xem có cùng điểm ảnh với file xuất, chỉ khác phần nén JPEG
+6. **US4/AC6** **Given** ảnh đang mở, **When** tôi chụm hoặc xoè hai ngón trên trackpad, lăn bánh xe chuột, hoặc giữ ⌘ và cuộn, **Then** ảnh to nhỏ dần tại chỗ con trỏ, từ vừa khung tới 400%, và nhãn ghi đang ở bao nhiêu phần trăm (thêm 2026-12-28 theo yêu cầu của người dùng)
+7. **US4/AC7** **Given** ảnh đang phóng ở mức bất kỳ, **When** tôi thu nhỏ hết cỡ, bấm đúp hoặc bấm Z, **Then** ảnh về vừa khung
 
 ### Edge Cases
 
@@ -152,7 +154,7 @@ Tôi phóng ảnh lên đúng kích thước thật để xem chỗ lấy nét, 
 - Phần lõi đọc ảnh, màu phim, xuất file và gọi AI giữ nguyên; chỉ giao diện được viết lại
 - Bố cục và màu giữ như bản hiện tại, vì người dùng đã chọn hướng này
 - App chạy trên macOS của người dùng; chưa hỗ trợ hệ khác
-- **Chưa làm ở bản này**: mức phóng khác 100%, tự đổi phím tắt, bảng tìm lệnh, giao diện sáng, và những phần `001` đã để lại
+- **Chưa làm ở bản này**: tự đổi phím tắt, bảng tìm lệnh, giao diện sáng, và những phần `001` đã để lại
 
 ## Checks *(mandatory)*
 
