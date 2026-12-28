@@ -10,6 +10,7 @@ use std::{
     time::Duration,
 };
 
+use gpui_kit::component::TitleBar;
 use gpui_kit::{
     App, AsyncApp, Bounds, Context, FocusHandle, Focusable, FontWeight, IntoElement, MouseButton, PathPromptOptions,
     Pixels, Render, RenderImage, ScrollHandle, Task, UniformListScrollHandle, Window, base::TestSupportExt as _, div,
@@ -1288,7 +1289,8 @@ impl Render for Workspace {
         if self.settings.folder.is_none() {
             return root
                 .child(self.render_photo(margin, cx))
-                .child(div().absolute().top_4().right_4().w(px(220.)).child(self.render_language(false, cx)))
+                .child(title_bar())
+                .child(div().absolute().top(px(TITLE_BAR)).right_4().w(px(220.)).child(self.render_language(false, cx)))
                 .child(self.render_notices(cx))
                 .children(self.render_shortcuts(cx));
         }
@@ -1305,6 +1307,7 @@ impl Render for Workspace {
                             .relative()
                             .flex_1()
                             .min_h_0()
+                            .pt(px(TITLE_BAR))
                             .flex()
                             .flex_col()
                             .when(!cropping && !versus, |this| this.children(self.render_marks_bar(margin, cx)))
@@ -1322,9 +1325,16 @@ impl Render for Workspace {
                 Some(panel) => Some(panel),
                 None => (!versus).then(|| self.render_panel(wide, cx).into_any_element()),
             })
+            .child(title_bar())
             .children(self.render_consent(cx))
             .children(self.render_shortcuts(cx))
     }
+}
+
+/// Dải trong suốt trên cùng để kéo cửa sổ; mỗi cột tự chừa chỗ cho nó, nên nền cột chạy tới đỉnh.
+fn title_bar() -> impl IntoElement {
+    let clear = gpui_kit::transparent_black();
+    div().absolute().top_0().left_0().w_full().child(TitleBar::new().bg(clear).border_color(clear))
 }
 
 #[cfg(test)]

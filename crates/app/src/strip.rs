@@ -49,8 +49,9 @@ impl Workspace {
             .flex_shrink_0()
             .h_full()
             .bg(colour(FILM))
+            .pt(px(TITLE_BAR))
             .child(
-                div().px_4().pt_4().pb_2().child(
+                div().px_4().pb_2().child(
                     div()
                         .id("folder")
                         .test_support()

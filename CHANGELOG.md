@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- A quieter window: no title at the top, and the columns reach the edge.
+
 ## 0.3.1 - 2026-12-28
 
 - A simpler layout: five tabs (Colour, Detail, Areas, Spots, Crop; ⌘1 to ⌘5) show one kind of edit at a time, and a dot marks the ones you changed.

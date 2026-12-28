@@ -8,6 +8,8 @@ use gpui_kit::{
     point, px, rgb,
 };
 
+/// Chỗ trên cùng của cửa sổ dành cho ba nút của macOS; bằng `TitleBar` của gpui-kit.
+pub const TITLE_BAR: f32 = 34.;
 pub const FONT: &str = "Archivo";
 
 // Xám trung tính tuyệt đối: nền có màu làm mắt nhìn sai màu ảnh.

@@ -176,7 +176,7 @@ impl Workspace {
             .flex()
             .gap(px(2.))
             .px(px(if self.is_wide() { 12. } else { 6. }))
-            .pt(px(10.))
+            .pt(px(TITLE_BAR))
             .children(tabs)
     }
 }

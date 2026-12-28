@@ -181,6 +181,8 @@ Một thang xám không ám màu, một màu vàng có nghĩa, và một màu đ
 
 Cửa sổ là lưới ba cột cao hết màn hình, không cuộn cả trang: dải ảnh, ảnh lớn, bảng thông số. Cửa sổ mở ra ở 1440×900 và nhỏ nhất là 960×640.
 
+Thanh tiêu đề trong suốt, cao 34px, không có chữ: nền mỗi cột chạy tới đỉnh cửa sổ và ba nút của macOS nằm trên dải ảnh. Mỗi cột chừa 34px trên cùng để kéo cửa sổ.
+
 - **Từ 1280px:** cột 232px, phần còn lại, 330px. Dải ảnh hai cột, lề ảnh và lề bảng 24px.
 - **Dưới 1280px:** cột 132px, phần còn lại, 264px. Dải ảnh một cột, lề 16px.
 - **Khay màu phim:** chỉ có ở mục Màu, một hàng 10 ô tỉ lệ 3:2, rộng tối đa 1024px, khe 8px. Ô không bao giờ hẹp hơn 74px; thiếu chỗ thì hàng cuộn ngang và tự cuộn tới màu đang chọn.

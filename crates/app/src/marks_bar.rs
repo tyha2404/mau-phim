@@ -388,7 +388,6 @@ impl Workspace {
                 .justify_between()
                 .gap_2()
                 .px(px(margin))
-                .pt_3()
                 .child(
                     div()
                         .flex()

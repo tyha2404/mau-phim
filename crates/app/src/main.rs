@@ -76,7 +76,9 @@ mod zoom;
 #[cfg(test)]
 mod zoom_ui_tests;
 
-use gpui_kit::{App, AppContext as _, Bounds, TitlebarOptions, WindowBounds, WindowOptions, px, size};
+use gpui_kit::{
+    App, AppContext as _, Bounds, Pixels, TitlebarOptions, WindowBounds, WindowOptions, component::TitleBar, px, size,
+};
 use mau_phim_core::lang::{self, Lang};
 use mau_phim_service::Service;
 
@@ -90,18 +92,23 @@ fn start(cx: &mut App) {
     commands::bind(cx);
 }
 
+fn window_options(bounds: Bounds<Pixels>) -> WindowOptions {
+    WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        window_min_size: Some(size(px(960.), px(640.))),
+        // Tên này cho menu Cửa sổ và Mission Control; trên thanh thì không hiện.
+        titlebar: Some(TitlebarOptions { title: Some("Màu Phim".into()), ..TitleBar::title_bar_options() }),
+        ..TitleBar::window_options()
+    }
+}
+
 fn main() {
     gpui_kit::application().run(|cx| {
         start(cx);
         lang::set_system(Lang::of_locale(sys_locale::get_locale().as_deref()));
         screen::use_dark_frame();
         let bounds = Bounds::centered(None, size(px(1440.), px(900.)), cx);
-        let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
-            window_min_size: Some(size(px(960.), px(640.))),
-            titlebar: Some(TitlebarOptions { title: Some("Màu Phim".into()), ..Default::default() }),
-            ..Default::default()
-        };
+        let options = window_options(bounds);
         let opened = gpui_kit::open_window(options, cx, |window, cx| {
             screen::use_srgb(window);
             cx.new(|cx| Workspace::new(Service::default(), settings::default_file(), window, cx))

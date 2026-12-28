@@ -274,3 +274,19 @@ fn everything_fits(cx: &mut TestAppContext) {
     let (panel, save) = (bench.find(cx, "panel").unwrap().bounds(), bench.find(cx, "save-look").unwrap().bounds());
     assert!(has(&bench, cx, "look-1") && save.bottom() <= panel.bottom(), "{save:?} ngoài {panel:?}");
 }
+
+#[gpui_kit::test]
+fn title_bar_has_no_words(cx: &mut TestAppContext) {
+    assert!(crate::window_options(Default::default()).titlebar.unwrap().appears_transparent);
+    let first = Setup::new().open_with(cx, crate::settings::Settings::default());
+    first.frame(cx);
+    for (bench, below) in [(first, "language-vi"), (two_photos(cx, 960., 640.), "folder")] {
+        let bar = bench.find(cx, "title-bar").expect("thiếu thanh tiêu đề").bounds();
+        assert_eq!(f32::from(bar.top()), 0.);
+        // Thanh cao đủ cho ba nút của macOS, không có chữ, và không đè lên nút nào.
+        let texts = cx.update_window(bench.window, |_, window, _| gpui_kit::base::test_support::texts(window)).unwrap();
+        let words: Vec<_> = texts.iter().filter(|text| text.bounds().top() < bar.bottom()).map(|t| t.text()).collect();
+        assert!(words.is_empty(), "{words:?}");
+        assert!(bench.find(cx, below).unwrap().bounds().top() >= bar.bottom());
+    }
+}
