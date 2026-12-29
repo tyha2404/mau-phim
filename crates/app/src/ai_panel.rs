@@ -263,7 +263,7 @@ impl Workspace {
             .flex()
             .items_center()
             .gap_2()
-            .rounded(px(10.))
+            .rounded(px(8.))
             .bg(colour(PANEL))
             .pl_3()
             .pr_2()
@@ -338,7 +338,7 @@ impl Workspace {
             .flex_col()
             .gap_2()
             .child(
-                div().id("wish").test_support().w_full().rounded(px(10.)).bg(colour(WELL)).child(
+                div().id("wish").test_support().w_full().rounded(px(8.)).bg(colour(WELL)).child(
                     Textarea::new(&self.ai.wish)
                         .bg(colour(WELL))
                         .aria_label(tr("Bạn muốn ảnh trông thế nào?", "How should the photo look?")),

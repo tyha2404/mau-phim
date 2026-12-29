@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 - 2026-12-29
+
+- Synced `den-vang` Black & Gold design system standard, skills, and unified control corner radius (`8px`) and overlay tokens.
+
 ## 0.4.0 - 2026-12-29
 
 - 34 film-inspired looks across six camera makers (Fujifilm, Ricoh GR, Leica, Nikon, Sony and Canon), grouped by maker in the film tray, the macOS menu and AI suggestions.

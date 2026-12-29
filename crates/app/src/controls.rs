@@ -83,7 +83,7 @@ pub fn face_button(
         .justify_center()
         .min_h(px(32.))
         .px(px(if look == Look::Icon { 8. } else { 12. }))
-        .rounded(px(10.))
+        .rounded(px(8.))
         .bg(back)
         .text_color(colour(text))
         .font_weight(FontWeight::SEMIBOLD)

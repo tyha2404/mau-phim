@@ -288,7 +288,7 @@ impl Workspace {
                     .id("look-name")
                     .test_support()
                     .w_full()
-                    .rounded(px(10.))
+                    .rounded(px(8.))
                     .bg(colour(WELL))
                     .child(Input::new(&self.looks.name).aria_label(tr("Tên của kiểu", "Name of the look"))),
             )
@@ -344,7 +344,7 @@ impl Workspace {
                     .px_3()
                     .flex()
                     .items_center()
-                    .rounded(px(10.))
+                    .rounded(px(8.))
                     .bg(gpui_kit::rgba(if used { WAX_FACE } else { FACE }))
                     .text_color(colour(if used { WAX } else { INK }))
                     .font_weight(FontWeight::SEMIBOLD)

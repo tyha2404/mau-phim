@@ -28,6 +28,7 @@ pub const WAX: u32 = 0xffd21f;
 pub const WAX_SOFT: u32 = 0xffe173;
 pub const ON_WAX: u32 = 0x161300;
 pub const ALARM: u32 = 0xff9a8a;
+pub const OVERLAY: u32 = 0x0e0e0eb3;
 
 // Mặt nút: trắng trong suốt, nên nổi vừa đủ trên mọi nền xám mà không cần viền.
 pub const FACE: u32 = 0xffffff1c;
@@ -80,7 +81,7 @@ pub fn apply(cx: &mut App) {
         theme.font_family = FONT.into();
         // Gốc để tính khoảng cách; cỡ chữ 14 được đặt ở `workspace`.
         theme.font_size = px(16.);
-        theme.radius = px(10.);
+        theme.radius = px(8.);
         theme.colors.background = hsla(TABLE);
         theme.colors.foreground = hsla(INK);
         theme.colors.muted_foreground = hsla(QUIET);

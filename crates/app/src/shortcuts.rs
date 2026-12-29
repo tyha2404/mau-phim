@@ -120,7 +120,7 @@ pub fn dialog(
         .flex()
         .items_center()
         .justify_center()
-        .bg(gpui_kit::rgba(0x0e0e0eb3))
+        .bg(colour(OVERLAY))
         .child(trap)
         .into_any_element()
 }

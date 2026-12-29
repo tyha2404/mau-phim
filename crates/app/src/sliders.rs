@@ -100,7 +100,7 @@ pub fn face_choice(
         .flex()
         .items_center()
         .justify_center()
-        .rounded(px(10.))
+        .rounded(px(8.))
         .bg(gpui_kit::rgba(if chosen { WAX_FACE } else { FACE }))
         .text_color(colour(if chosen { WAX } else { INK }))
         .font_weight(FontWeight::SEMIBOLD)

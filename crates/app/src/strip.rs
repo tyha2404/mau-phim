@@ -281,6 +281,6 @@ fn check(picked: bool) -> impl IntoElement {
         .rounded(px(4.))
         .border_2()
         .border_color(colour(if picked { WAX } else { INK }))
-        .bg(if picked { colour(WAX) } else { gpui_kit::rgba(0x0e0e0eb3) })
+        .bg(colour(if picked { WAX } else { OVERLAY }))
         .when(picked, |this| this.child(tick))
 }

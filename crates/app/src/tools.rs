@@ -137,7 +137,7 @@ impl Workspace {
                 .items_center()
                 .justify_center()
                 .gap(px(3.))
-                .rounded(px(10.))
+                .rounded(px(8.))
                 .caption()
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(colour(hue))
