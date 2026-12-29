@@ -39,7 +39,7 @@ impl Workspace {
             Some(_) => self.picked_paths(),
             None => self.current.iter().filter(|_| self.is_open()).cloned().collect(),
         };
-        if self.exporting.is_some() || self.applying || paths.is_empty() {
+        if self.exporting.is_some() || self.applying || self.binning || paths.is_empty() {
             return;
         }
         self.ask_path(tr("Chọn nơi lưu ảnh", "Choose where to save"), true, cx, |this, folder, cx| {
@@ -48,8 +48,8 @@ impl Workspace {
     }
 
     pub fn export_to(&mut self, paths: Vec<PathBuf>, folder: PathBuf, cx: &mut Context<Self>) {
-        // Hai hộp thoại mở liên tiếp cũng chỉ xuất một lần.
-        if self.exporting.is_some() {
+        // Hai hộp thoại mở liên tiếp cũng chỉ xuất một lần. Đang dọn thì ảnh cần xuất có thể vừa đi mất.
+        if self.exporting.is_some() || self.binning {
             return;
         }
         // Ảnh chưa mở trong phiên này thì phần lõi tự đọc bản chỉnh đã lưu.
@@ -164,7 +164,7 @@ impl Workspace {
             "export",
             label,
             if main { Look::Main } else { Look::Plain },
-            self.is_exporting() || self.applying || count.map_or(!self.is_open(), |count| count == 0),
+            self.is_exporting() || self.applying || self.binning || count.map_or(!self.is_open(), |count| count == 0),
             Some(tip(&commands::Export)),
             cx.listener(|this, _, _, cx| this.export(cx)),
         )

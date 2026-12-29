@@ -154,3 +154,23 @@ fn speed() {
         service.pixels(path, &params, Detail::Draft).unwrap()
     });
 }
+
+/// Dùng Thùng rác thật, rồi dọn đúng các file của nó. File là bản sao của ảnh RAW mẫu.
+#[test]
+#[ignore = "đo tốc độ, chạy tay bằng --release"]
+fn bin_speed() {
+    let sample = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../samples/m3.CR2"));
+    let dir = tempfile::tempdir().unwrap();
+    let names: Vec<_> = (0..100).map(|n| format!("mau-phim-speed-{}-{n}.CR2", std::process::id())).collect();
+    let copy = |name: &String| {
+        let path = dir.path().join(name);
+        fs::copy(&sample, &path).expect("chạy scripts/fetch-sample.sh");
+        path
+    };
+    let paths: Vec<_> = names.iter().map(copy).collect();
+    timed("Dọn 100 ảnh RAW", 1, |_| {
+        assert!(Service::default().bin(&paths).iter().all(|one| one.error.is_none()));
+    });
+    let system = PathBuf::from(std::env::var_os("HOME").unwrap()).join(".Trash");
+    names.iter().for_each(|name| fs::remove_file(system.join(name)).unwrap());
+}

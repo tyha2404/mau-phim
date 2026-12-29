@@ -24,6 +24,6 @@ pub fn list(folder: &Path) -> Result<Vec<PathBuf>> {
 
 /// JPEG nhỏ, đúng chiều, lấy từ ảnh có sẵn trong RAW nên nhanh.
 pub fn thumbnail(path: &Path, long_edge: u32) -> Result<Vec<u8>> {
-    let small = develop::develop(&photo::open_small(path, long_edge)?, &Params::default());
+    let small = develop::develop(&photo::open_small(path, long_edge)?.0, &Params::default());
     develop::to_jpeg(&small, 80)
 }

@@ -21,6 +21,8 @@ gpui_kit::actions!(
         ToggleZoom,
         Keep,
         Reject,
+        KeepAndGo,
+        RejectAndGo,
         Compare,
         PreferRight,
         EndCompare,
@@ -174,6 +176,14 @@ pub fn all() -> Vec<Command> {
             "P X",
             ("p", Box::new(Keep)),
             ("x", Box::new(Reject)),
+        ),
+        two(
+            tr("Giữ rồi sang ảnh kế, loại rồi sang ảnh kế", "Keep and go to next, reject and go to next"),
+            Photos,
+            Photo,
+            "⇧P ⇧X",
+            ("shift-p", Box::new(KeepAndGo)),
+            ("shift-x", Box::new(RejectAndGo)),
         ),
         one(tr("So hai ảnh cạnh nhau", "Compare two photos"), Photos, Photo, "D", "d", Box::new(Compare)),
         one(
@@ -459,6 +469,28 @@ mod tests {
 
         assert_eq!(tip(&Undo), "Hoàn tác ⌘Z");
         assert_eq!(tip(&Export), "Xuất ảnh ⌘E");
+    }
+
+    #[test]
+    fn culling_keys_are_listed() {
+        let command = of(&KeepAndGo).expect("⇧P phải có trong bảng phím");
+        assert_eq!((command.shown, command.scope), ("⇧P ⇧X", Scope::Photo));
+        let keys: Vec<_> = command.keys.iter().map(|(key, _)| *key).collect();
+        assert_eq!(keys, ["shift-p", "shift-x"]);
+        let menus = menus(Language::Vi);
+        let names: Vec<_> = menus[1]
+            .items
+            .iter()
+            .filter_map(|item| match item {
+                MenuItem::Action { name, action, .. }
+                    if action.partial_eq(&KeepAndGo) || action.partial_eq(&RejectAndGo) =>
+                {
+                    Some(name.to_string())
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(names, ["Giữ rồi sang ảnh kế", "Loại rồi sang ảnh kế"]);
     }
 
     #[test]

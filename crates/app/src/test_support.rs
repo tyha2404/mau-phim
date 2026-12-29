@@ -92,6 +92,13 @@ impl Setup {
         this
     }
 
+    /// Ảnh RAW thật của Canon EOS M3.
+    pub fn raw(self, name: &str) -> Self {
+        let sample = concat!(env!("CARGO_MANIFEST_DIR"), "/../../samples/m3.CR2");
+        fs::copy(sample, self.photos().join(name)).expect("chạy scripts/fetch-sample.sh");
+        self
+    }
+
     pub fn file(self, name: &str, content: &str) -> Self {
         fs::write(self.dir.path().join("photos").join(name), content).unwrap();
         self
@@ -127,7 +134,8 @@ impl Setup {
             crate::start(cx);
             cx.set_reduce_motion(true);
         });
-        let service = Service::with_claude(claude, Duration::from_secs(10));
+        let service = Service::with_claude(claude, Duration::from_secs(10)).with_bin(root.join("bin"));
+        fs::create_dir(root.join("bin")).unwrap();
         let bounds = Bounds { origin: Default::default(), size: self.size };
         let (window, view) = cx.update(|cx| {
             let options = WindowOptions { window_bounds: Some(WindowBounds::Windowed(bounds)), ..Default::default() };
@@ -163,6 +171,11 @@ impl Bench {
         self.dir.path().join("photos")
     }
 
+    /// Thùng rác giả của test này.
+    pub fn bin(&self) -> PathBuf {
+        self.dir.path().join("bin")
+    }
+
     pub fn settings_file(&self) -> PathBuf {
         self.dir.path().join("settings.json")
     }
@@ -184,6 +197,21 @@ impl Bench {
         cx.run_until_parked();
         cx.update_window(self.window, |_, window, cx| window.render_frame(cx)).unwrap();
         cx.run_until_parked();
+    }
+
+    /// Như `act`, nhưng việc nền đứng yên: để xem và bấm giữa hai bước của một việc.
+    pub fn act_midway<R>(&self, cx: &mut TestAppContext, f: impl FnOnce(&mut Window, &mut gpui_kit::App) -> R) -> R {
+        let result = cx.update_window(self.window, |_, window, cx| f(window, cx)).unwrap();
+        cx.update_window(self.window, |_, window, cx| window.render_frame(cx)).unwrap();
+        result
+    }
+
+    /// Chạy từng việc nền một, dừng ngay khi `done` đúng.
+    pub fn step_until(&self, cx: &mut TestAppContext, what: &str, done: impl Fn(&Workspace) -> bool) {
+        while !cx.read_entity(&self.view, |view, _| done(view)) {
+            assert!(cx.executor().tick(), "hết việc mà chưa thấy: {what}");
+        }
+        self.act_midway(cx, |_, _| ());
     }
 
     pub fn pass(&self, cx: &mut TestAppContext, millis: u64) {

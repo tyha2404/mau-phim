@@ -28,7 +28,9 @@ impl Workspace {
         let fitting = (room - 8. * 9.) / 10.;
         let cell = fitting.max(CELL);
         let height = (cell / 1.5).floor();
-        let now = self.params().film;
+        // Mới có bản xem nhanh thì chưa biết ảnh dùng màu nào: khay chỉ giữ chỗ, để ảnh không nhảy khi đọc xong.
+        let open = self.is_open();
+        let now = if open { self.params().film } else { String::new() };
         let used_maker = by_id(&now).map(|film| film.maker);
         let open_maker = self.maker;
 
@@ -163,6 +165,7 @@ impl Workspace {
             .gap_2()
             .overflow_x_scroll()
             .track_scroll(&self.films)
+            .when(!open, |this| this.opacity(0.4))
             .children(cells);
         div()
             .flex_shrink_0()

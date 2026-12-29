@@ -14,7 +14,7 @@ use mau_phim_service::{Detail, PREVIEW};
 use crate::{
     crop_view::{cursors, paint_frame},
     photo_view::to_render,
-    workspace::{Workspace, drop_later, work},
+    workspace::{Glimpse, Workspace, drop_later, work},
 };
 use mau_phim_core::lang::tr;
 
@@ -276,6 +276,32 @@ impl Workspace {
             .ok();
         })
         .detach();
+    }
+
+    /// Bản xem nhanh nằm đúng chỗ của ảnh sắp hiện, nên lúc thay không thấy ảnh nhảy.
+    pub fn render_glimpse(&self, glimpse: &Glimpse) -> impl IntoElement + use<> {
+        let (picture, photo) = (glimpse.image.clone(), size(glimpse.width as f32, glimpse.height as f32));
+        let shown = self.zoom.shown.clone();
+        let draw = canvas(
+            move |view, window, _| {
+                let image = place(view, photo, Self::preview_width(photo), window.scale_factor(), None);
+                shown.set(Some(Shown { image, view, zoomed: false }));
+                image
+            },
+            move |view, image, window, _| {
+                if let Err(error) = window.paint_image(view, image, Default::default(), picture, 0, false) {
+                    eprintln!("mau-phim: paint: {error}");
+                }
+            },
+        );
+        div()
+            .id("glimpse")
+            .test_support()
+            .role(Role::Image)
+            .aria_label(tr("Bản xem nhanh của ảnh", "Quick view of the photo"))
+            .size_full()
+            .overflow_hidden()
+            .child(draw.size_full())
     }
 
     pub fn render_picture(&self, picture: Arc<RenderImage>, cx: &mut Context<Self>) -> impl IntoElement + use<> {

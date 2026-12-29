@@ -126,6 +126,15 @@ fn every_shortcut_works(cx: &mut TestAppContext) {
         press(cx, key);
         assert_eq!(cx.read_entity(&bench.view, |view, _| view.mark_of(view.current.as_ref().unwrap())), Some(mark));
     }
+    for (key, mark) in [("shift-p", Mark::Keep), ("shift-x", Mark::Reject)] {
+        press(cx, key);
+        bench.wait(cx, "ảnh kế", |view| view.is_ready());
+        assert_eq!(photo(&bench, cx), "IMG_3", "{key}");
+        let marked = bench.photos().join("IMG_2.JPG");
+        assert_eq!(cx.read_entity(&bench.view, |view, _| view.mark_of(&marked)), Some(mark), "{key}");
+        bench.press(cx, "left");
+        bench.wait(cx, "về ảnh cũ", |view| view.is_ready());
+    }
     press(cx, "d");
     assert!(cx.read_entity(&bench.view, |view, _| view.versus_path()).is_some());
     bench.press(cx, "escape");

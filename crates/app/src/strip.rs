@@ -12,7 +12,7 @@ use crate::{
     commands::{OpenFolder, ShowShortcuts, tip},
     controls::{Look, button},
     icons::{Icon, icon},
-    marks_bar::{cross, mark_name, star},
+    marks_bar::{Show, cross, mark_name, star},
     photo_view::to_render,
     sliders::face_choice,
     theme::*,
@@ -75,9 +75,10 @@ impl Workspace {
                         .on_click(cx.listener(|this, _, _, cx| this.choose_folder(cx))),
                 ),
             )
-            .when(self.all_photos.as_ref().is_some_and(|all| all.len() > 1), |this| {
+            .when(self.show != Show::All || self.all_photos.as_ref().is_some_and(|all| all.len() > 1), |this| {
                 this.child(self.render_filter(wide, cx))
             })
+            .children(self.render_bin(wide, cx))
             .when(self.photos.as_ref().is_some_and(Vec::is_empty) && self.trouble().is_none(), |this| {
                 this.child(self.render_nothing_shown(cx))
             })
@@ -281,6 +282,6 @@ fn check(picked: bool) -> impl IntoElement {
         .rounded(px(4.))
         .border_2()
         .border_color(colour(if picked { WAX } else { INK }))
-        .bg(colour(if picked { WAX } else { OVERLAY }))
+        .bg(if picked { colour(WAX) } else { overlay() })
         .when(picked, |this| this.child(tick))
 }

@@ -243,7 +243,7 @@ Vẽ trong `icons.rs` trên lưới 24, nét 1.8, đầu nét và màu theo ch�
 - **Chọn nhiều:** mỗi ảnh có ô đánh dấu 24px ở góc phải trên; đã chọn thì nền vàng với dấu tích tối, chưa chọn thì viền trắng. Vòng bút sáp vẫn chỉ ở ảnh đang mở. Hai lệnh ở đáy là "Áp kiểu này cho N ảnh" (nút thường) và "Xuất N ảnh" (nút chính).
 - **Đang tải / lỗi:** ô xám hốc mờ tỏ nhẹ; ảnh hỏng ghi "Không đọc được".
 
-- **Giữ và loại:** ảnh giữ có ngôi sao vàng trên nền đen ở góc dưới trái; ảnh loại mờ còn 35% và có gạch chéo đỏ nhạt, như gạch trên tờ in phim. Bộ lọc là ba ô cạnh nhau, có hình và số; dải hẹp chỉ còn hình.
+- **Giữ và loại:** ảnh giữ có ngôi sao vàng trên nền đen ở góc dưới trái; ảnh loại mờ còn 35% và có gạch chéo đỏ nhạt, như gạch trên tờ in phim. Bộ lọc là ba ô cạnh nhau, có hình và số; dải hẹp chỉ còn hình. Khi đang xem ảnh đã loại, ngay dưới bộ lọc có nút xám "Bỏ N ảnh vào Thùng rác"; dải hẹp ghi "Dọn N ảnh".
 
 - **Đầu và cuối dải:** trên là tên thư mục, bấm để mở thư mục khác. Dưới là "Chọn nhiều ảnh", rồi một hàng gồm phím tắt (⌘/), VI và EN.
 - **Ngôn ngữ:** Màn hình chọn thư mục có hai ô này ở góc trên phải. "Theo máy" nằm trong menu.
@@ -318,7 +318,7 @@ Phím hiện ở ba chỗ, đều lấy từ một bảng trong `commands.rs`: t
   - Việc xong tự tắt sau 5 giây, trừ khi con trỏ đang ở trên. Lỗi ở lại tới khi được đóng hoặc xử lý xong.
   - Việc đang chạy có số ảnh, thanh trắng mực cao 4px và lệnh "Dừng". Không dùng vàng, vì nó không phải lựa chọn hay dấu AI.
 - **Đang chờ:** chữ mờ tỏ nhẹ (1,4 giây một nhịp) với câu nói rõ đang làm gì.
-- **Hộp thoại:** Tab chỉ đi trong hộp thoại, Esc để đóng. Chỉ có hai: hỏi trước khi gửi ảnh cho AI lần đầu, và bảng phím tắt. Nền xám bảng, viền 1px, bo 12px, nút chính ở bên phải.
+- **Hộp thoại:** Tab chỉ đi trong hộp thoại, Esc để đóng. Chỉ có ba: hỏi trước khi gửi ảnh cho AI lần đầu, hỏi trước khi bỏ ảnh đã loại vào Thùng rác, và bảng phím tắt. Nền xám bảng, viền 1px, bo 12px, nút chính ở bên phải.
 
 ## Do's and Don'ts
 

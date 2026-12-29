@@ -5,7 +5,7 @@ use std::sync::Arc;
 use gpui_kit::{
     App, BoxShadow, FontFeatures, FontWeight, Hsla, Rgba, Styled,
     component::{Theme, ThemeMode},
-    point, px, rgb,
+    point, px, rgb, rgba,
 };
 
 /// Chỗ trên cùng của cửa sổ dành cho ba nút của macOS; bằng `TitleBar` của gpui-kit.
@@ -28,7 +28,6 @@ pub const WAX: u32 = 0xffd21f;
 pub const WAX_SOFT: u32 = 0xffe173;
 pub const ON_WAX: u32 = 0x161300;
 pub const ALARM: u32 = 0xff9a8a;
-pub const OVERLAY: u32 = 0x0e0e0eb3;
 
 // Mặt nút: trắng trong suốt, nên nổi vừa đủ trên mọi nền xám mà không cần viền.
 pub const FACE: u32 = 0xffffff1c;
@@ -38,6 +37,11 @@ pub const WAX_FACE: u32 = 0xffd21f2b;
 
 pub fn colour(hex: u32) -> Rgba {
     rgb(hex)
+}
+
+/// Đen dải phim 70%: sau hộp thoại, và sau ô đánh dấu trên ảnh.
+pub fn overlay() -> Rgba {
+    rgba(0x0e0e0eb3)
 }
 
 /// Vòng tiêu điểm khi đi bằng bàn phím: vòng trắng, cách ra bằng một vòng màu nền `ground`.
@@ -89,4 +93,16 @@ pub fn apply(cx: &mut App) {
         theme.colors.ring = hsla(INK);
         theme.colors.caret = hsla(INK);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_overlay_is_a_see_through_grey() {
+        let Rgba { r, g, b, a } = overlay();
+        assert!(r == g && g == b, "nền sau hộp thoại phải xám: {r} {g} {b}");
+        assert!((a - 0.7).abs() < 0.01, "phải thấy được cửa sổ ở sau: {a}");
+    }
 }

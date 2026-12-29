@@ -30,6 +30,8 @@ Hoặc tải gói `.dmg` hay `.zip` mới nhất ở [Releases](https://github.c
 3. Kéo lại các thanh nếu cần, hoặc mở mục khác ở bên phải: **Cắt** (có nút **Tự làm thẳng**). **Vùng** chỉ đổi một phần ảnh, như bầu trời hay khuôn mặt; bấm thêm vào một màu thì chỉ màu đó đổi. **Xoá vết**: bấm vào mụn, đốm bụi hay vật nhỏ. **Chi tiết** có các thanh và công cụ sâu hơn. App tự lưu.
 4. Bấm **Xuất ảnh**. Dòng ngay trên nút cho chọn cỡ để đăng mạng hay gửi nhanh. Muốn làm cả bộ thì bấm **Chọn nhiều ảnh**.
 
+**Lọc ảnh sau buổi chụp:** bấm ⇧P với ảnh đẹp, ⇧X với ảnh hỏng, Z để soi nét. Xong thì bấm ô có dấu gạch chéo trên dải ảnh rồi bấm **Bỏ … ảnh vào Thùng rác**. App luôn hỏi trước, và bạn lấy lại được từ Thùng rác.
+
 | Phím | Việc |
 |---|---|
 | ← → ↑ ↓ | Đổi ảnh |
@@ -39,6 +41,7 @@ Hoặc tải gói `.dmg` hay `.zip` mới nhất ở [Releases](https://github.c
 | Z hoặc bấm đúp vào ảnh | Phóng to 100%, rồi kéo để xem chỗ khác |
 | Chụm hai ngón, bánh xe chuột, hoặc ⌘ và cuộn | Phóng to, thu nhỏ tại chỗ con trỏ, tới 400% |
 | P, X | Giữ, loại ảnh |
+| ⇧P, ⇧X | Giữ hoặc loại, rồi sang ảnh kế |
 | D | So hai ảnh cạnh nhau |
 | C, ⌘[ ⌘] | Cắt, xoay |
 | J | Tô dấu chỗ cháy trắng và đen kịt |

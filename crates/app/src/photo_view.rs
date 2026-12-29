@@ -87,6 +87,9 @@ impl Workspace {
             return area.child(render_problem(problem, cx));
         }
         let Some(picture) = self.picture() else {
+            if let Some(glimpse) = &self.glimpse {
+                return area.child(self.render_glimpse(glimpse)).child(tag(tr("Đang đọc ảnh…", "Reading the photo…")));
+            }
             return area.child(pulse(
                 "reading",
                 div().body_large().text_color(colour(QUIET)).child(tr("Đang đọc ảnh…", "Reading the photo…")),
@@ -102,21 +105,24 @@ impl Workspace {
                     // Mức phóng đã có trên thanh ở trên.
                     _ => tr("Đang làm nét…", "Sharpening…").into(),
                 };
-                this.child(
-                    div().absolute().top_6().left_0().right_0().flex().justify_center().child(
-                        div()
-                            .rounded(px(4.))
-                            .bg(colour(FILM))
-                            .px_3()
-                            .py_1()
-                            .caption()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(label),
-                    ),
-                )
+                this.child(tag(label))
             },
         )
     }
+}
+
+/// Nhãn nhỏ nổi trên ảnh.
+fn tag(label: impl Into<SharedString>) -> impl IntoElement {
+    div().absolute().top_6().left_0().right_0().flex().justify_center().child(
+        div()
+            .rounded(px(4.))
+            .bg(colour(FILM))
+            .px_3()
+            .py_1()
+            .caption()
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(label.into()),
+    )
 }
 
 fn render_problem(problem: Problem, cx: &mut Context<Workspace>) -> impl IntoElement + use<> {

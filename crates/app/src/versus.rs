@@ -89,8 +89,8 @@ impl Workspace {
         cx.spawn(async move |this, cx| {
             let file = path.clone();
             let seen = work(cx, move || {
-                let (image, shot) = service.glance(&file, params)?;
-                Ok((to_render(image), shot))
+                let seen = service.glance(&file, params)?;
+                Ok((to_render(seen.image), seen.shot))
             })
             .await;
             this.update(cx, |this, cx| {

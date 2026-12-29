@@ -6,7 +6,10 @@ use std::{
     panic::{AssertUnwindSafe, catch_unwind},
     path::{Path, PathBuf},
     rc::Rc,
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
     time::Duration,
 };
 
@@ -22,7 +25,7 @@ use mau_phim_core::{
     film,
     lang::{self, Lang, Say, both, photos, tr},
     marks::{self, Mark, Marks},
-    say,
+    photo, say,
 };
 use mau_phim_service::{Detail, Entry, Failure, Opened, Service};
 
@@ -73,6 +76,13 @@ pub struct Batch {
     pub paths: Vec<PathBuf>,
 }
 
+/// Bản xem nhanh, và cỡ của ảnh thật.
+pub struct Glimpse {
+    pub image: Arc<RenderImage>,
+    pub width: usize,
+    pub height: usize,
+}
+
 #[derive(Clone)]
 struct Draw {
     params: Params,
@@ -105,10 +115,14 @@ pub struct Workspace {
 
     pub(crate) current: Option<PathBuf>,
     pub(crate) photo_round: usize,
+    /// Bằng `photo_round`, để việc nền biết ảnh của nó đã bị lướt qua.
+    live_round: Arc<AtomicUsize>,
     pub(crate) info: Option<Opened>,
     pub(crate) photo_error: Option<Say>,
     pub(crate) edits: HashMap<PathBuf, History<Params>>,
     pub(crate) edited: Option<Arc<RenderImage>>,
+    /// Bản xem nhanh của ảnh RAW đang mở, chỉ tới khi có `edited`.
+    pub(crate) glimpse: Option<Glimpse>,
     original: Option<Arc<RenderImage>>,
     /// Khung cắt của ảnh gốc đang giữ, và của ảnh đang hiện.
     original_crop: Crop,
@@ -188,6 +202,10 @@ pub struct Workspace {
     /// Bảng phím tắt đang mở.
     pub(crate) listing: bool,
     pub(crate) list_focus: FocusHandle,
+    /// Đang hỏi có dọn ảnh đã loại không, và đang dọn.
+    pub(crate) asking_bin: bool,
+    pub(crate) bin_focus: FocusHandle,
+    pub(crate) binning: bool,
     pub(crate) notices: Notices,
 }
 
@@ -311,10 +329,12 @@ impl Workspace {
             columns: 2,
             current: None,
             photo_round: 0,
+            live_round: Arc::default(),
             info: None,
             photo_error: None,
             edits: HashMap::new(),
             edited: None,
+            glimpse: None,
             original: None,
             original_crop: Crop::default(),
             shown_crop: Crop::default(),
@@ -365,6 +385,9 @@ impl Workspace {
             active: window.is_window_active(),
             listing: false,
             list_focus: cx.focus_handle(),
+            asking_bin: false,
+            bin_focus: cx.focus_handle(),
+            binning: false,
             ai: AiPanel::new(window, cx),
             notices: Notices::default(),
         };
@@ -515,11 +538,13 @@ impl Workspace {
         }
     }
 
-    fn close_photo(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn close_photo(&mut self, cx: &mut Context<Self>) {
         // Khung đang chọn dở thì được nhận, không mất.
         self.finish_crop(cx);
         self.end_versus(cx);
         self.photo_round += 1;
+        self.live_round.store(self.photo_round, Ordering::Relaxed);
+        self.drop_glimpse(cx);
         self.queue.clear();
         self.current = None;
         self.info = None;
@@ -542,6 +567,17 @@ impl Workspace {
         }
     }
 
+    fn drop_glimpse(&mut self, cx: &mut Context<Self>) {
+        if let Some(glimpse) = self.glimpse.take() {
+            drop_later(glimpse.image, cx);
+        }
+    }
+
+    /// Người dùng đã nhìn thấy ảnh đang mở, hoặc lời báo là không đọc được nó.
+    pub fn is_seen(&self) -> bool {
+        self.glimpse.is_some() || self.edited.is_some() || self.photo_error.is_some()
+    }
+
     pub fn open_photo(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         if self.current.as_ref() == Some(&path) {
             return;
@@ -552,7 +588,34 @@ impl Workspace {
         cx.notify();
         let (service, round) = (self.service.clone(), self.photo_round);
         let known = self.edits.get(&path).map(|history| history.now().clone());
+        let live = self.live_round.clone();
+        let passed = move || live.load(Ordering::Relaxed) != round;
         cx.spawn(async move |this, cx| {
+            // Đọc cả ảnh RAW lâu gấp nhiều lần bản JPEG nằm sẵn trong nó, nên cho xem bản đó trước.
+            // Làm lần lượt chứ không song song, để ảnh lướt qua không bắt máy đọc cả file.
+            if photo::is_raw(&path) {
+                let (service, path, known, passed) = (service.clone(), path.clone(), known.clone(), passed.clone());
+                let seen = work(cx, move || {
+                    if passed() {
+                        return Ok(None);
+                    }
+                    let seen = service.glance(&path, known)?;
+                    Ok(Some(Glimpse { image: to_render(seen.image), width: seen.width, height: seen.height }))
+                });
+                // Không có bản xem nhanh thì đợi cả ảnh; lỗi, nếu có, được báo ở đó.
+                let seen = seen.await.ok().flatten();
+                let current = this.update(cx, |this, cx| {
+                    let current = this.photo_round == round;
+                    if current {
+                        this.glimpse = seen;
+                        cx.notify();
+                    }
+                    current
+                });
+                if !current.unwrap_or(false) {
+                    return;
+                }
+            }
             let draw = |params: Params, detail| {
                 let (service, path) = (service.clone(), path.clone());
                 move || Ok(to_render(service.pixels(&path, &params, detail)?))
@@ -560,18 +623,23 @@ impl Workspace {
             let opening = {
                 let (service, path) = (service.clone(), path.clone());
                 work(cx, move || {
+                    if passed() {
+                        return Ok(None);
+                    }
                     let opened = service.open_photo(&path)?;
                     let saved = opened.edit.as_ref().map(|edit| edit.params.clone());
                     let params = known.or(saved).unwrap_or_default();
                     let picture = to_render(service.pixels(&path, &params, Detail::Preview)?);
-                    Ok((opened, params, picture))
+                    Ok(Some((opened, params, picture)))
                 })
             };
             let (opened, params, picture) = match opening.await {
-                Ok(found) => found,
+                Ok(Some(found)) => found,
+                Ok(None) => return,
                 Err(error) => {
                     this.update(cx, |this, cx| {
                         if this.photo_round == round {
+                            this.drop_glimpse(cx);
                             this.photo_error = Some(error.message);
                             cx.notify();
                         }
@@ -603,6 +671,7 @@ impl Workspace {
                 this.original = plain.then(|| picture.clone());
                 this.shown_crop = shown.crop;
                 this.original_crop = shown.crop;
+                this.drop_glimpse(cx);
                 this.edited = Some(picture);
                 this.sync_maker(&latest_film, cx);
                 // AI có thể vừa trả lời cho ảnh này trong lúc ảnh đang được đọc.
@@ -1150,7 +1219,7 @@ impl Workspace {
                 } else {
                     say!("Áp kiểu này cho {others} ảnh", "Apply this look to {en}").to_string()
                 };
-                let off = !ready || self.applying || self.is_exporting() || others == 0;
+                let off = !ready || self.applying || self.binning || self.is_exporting() || others == 0;
                 let apply = cx.listener(|this, _, _, cx| this.apply_to_picked(cx));
                 let (count, en) = (picked.len(), photos(picked.len()));
                 let count = say!("Đã chọn {count} ảnh", "{en} selected").to_string();
@@ -1248,7 +1317,7 @@ impl Render for Workspace {
         self.refresh_light(cx);
         let margin = if wide { 24. } else { 16. };
         // Có hộp thoại thì không phím nào của cửa sổ chạy; đang gõ chữ thì phím không có ⌘ là của ô chữ.
-        let blocked = self.ai.is_consenting() || self.listing;
+        let blocked = self.ai.is_consenting() || self.listing || self.asking_bin;
         let cropping = self.cropping.is_some();
         let versus = self.versus.is_some();
         let context = match (blocked, self.ai.is_typing(window, cx) || self.looks.is_typing(window, cx)) {
@@ -1299,6 +1368,8 @@ impl Render for Workspace {
                     .on_action(cx.listener(|this, _: &PhotoBelow, _, cx| this.step(this.columns as isize, cx)))
                     .on_action(cx.listener(|this, _: &Keep, _, cx| this.mark(Mark::Keep, cx)))
                     .on_action(cx.listener(|this, _: &Reject, _, cx| this.mark(Mark::Reject, cx)))
+                    .on_action(cx.listener(|this, _: &KeepAndGo, _, cx| this.mark_and_go(Mark::Keep, cx)))
+                    .on_action(cx.listener(|this, _: &RejectAndGo, _, cx| this.mark_and_go(Mark::Reject, cx)))
             })
             // Khi so hai ảnh thì không thấy bảng chỉnh, nên phím không được chỉnh ngầm.
             .when(!blocked && !cropping && !versus, |this| {
@@ -1393,9 +1464,10 @@ impl Render for Workspace {
                             })
                             .child(self.render_notices(cx)),
                     )
-                    .when(self.info.is_some() && self.tool() == Tool::Colour && !versus, |this| {
-                        this.child(self.render_films(width, cx))
-                    }),
+                    .when(
+                        (self.is_open() || self.glimpse.is_some()) && self.tool() == Tool::Colour && !versus,
+                        |this| this.child(self.render_films(width, cx)),
+                    ),
             )
             .children(match self.render_crop_panel(wide, cx) {
                 Some(panel) => Some(panel),
@@ -1403,6 +1475,7 @@ impl Render for Workspace {
             })
             .child(title_bar())
             .children(self.render_consent(cx))
+            .children(self.render_bin_dialog(cx))
             .children(self.render_shortcuts(cx))
     }
 }
@@ -1417,6 +1490,9 @@ fn title_bar() -> impl IntoElement {
 impl Workspace {
     pub fn is_ready(&self) -> bool {
         self.info.is_some() && self.edited.is_some()
+    }
+    pub fn has_glimpse(&self) -> bool {
+        self.glimpse.is_some()
     }
     pub fn is_settled(&self) -> bool {
         self.queue.is_idle() && self.settle.is_none()

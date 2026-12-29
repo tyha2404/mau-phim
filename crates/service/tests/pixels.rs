@@ -15,7 +15,7 @@ use mau_phim_core::{
     edits::{Edit, Mixer, Params},
     heal::Spot,
 };
-use mau_phim_service::{Detail, Item, Service};
+use mau_phim_service::{Detail, Glance, Item, Service};
 
 fn copy(dir: &tempfile::TempDir, sample: &str, name: &str) -> PathBuf {
     let path = dir.path().join(name);
@@ -177,7 +177,7 @@ fn glance_shows_the_edit() {
         let path = copy(&dir, name, name);
         let crop = Crop { x: 0.5, width: 0.5, turns: 1, ..Crop::default() };
         let params = Params { film: "acros".into(), exposure: 0.5, crop, ..Params::default() };
-        let (image, shot) = service.glance(&path, Some(params.clone())).unwrap();
+        let Glance { image, shot, .. } = service.glance(&path, Some(params.clone())).unwrap();
         let (width, height) = image.dimensions();
         assert!((width as f32 / height as f32 - 4.0 / 12.0).abs() < 0.02, "{width}×{height}");
         assert!(image.pixels().step_by(97).all(|p| p.0[0].abs_diff(p.0[2]) < 3), "đen trắng như đã chỉnh");
@@ -194,11 +194,25 @@ fn glance_shows_the_edit() {
         // Không đưa thông số thì dùng bản chỉnh đã lưu cạnh ảnh.
         let edit = Edit { version: 1, params, ai: None };
         service.save_edit(&path, &edit).unwrap();
-        assert!(service.glance(&path, None).unwrap().0 == image);
+        assert!(service.glance(&path, None).unwrap().image == image);
     }
     let broken = dir.path().join("hỏng.jpg");
     fs::write(&broken, "không phải ảnh").unwrap();
     assert!(service.glance(&broken, None).is_err());
+}
+
+#[test]
+fn a_glance_knows_the_real_size() {
+    let dir = tempfile::tempdir().unwrap();
+    let service = Service::default();
+    let path = copy(&dir, "m3.CR2", "m3.CR2");
+    let real = service.open_photo(&path).unwrap();
+    let cut = Crop { x: 0.1, width: 0.5, height: 0.7, turns: 1, ..Crop::default() };
+    for crop in [Crop::default(), cut] {
+        let glance = service.glance(&path, Some(Params { crop, ..Params::default() })).unwrap();
+        assert_eq!((glance.width, glance.height), crop.size(real.width, real.height));
+        assert!(glance.image.width().max(glance.image.height()) <= 1600);
+    }
 }
 
 #[test]

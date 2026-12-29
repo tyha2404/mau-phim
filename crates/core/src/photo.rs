@@ -46,13 +46,16 @@ pub fn open(path: &Path) -> Result<Photo> {
 
 /// Ảnh nhỏ với cạnh dài `long_edge`. Với RAW thì lấy JPEG máy ảnh lưu trong file, nên nhanh.
 /// Thu nhỏ ngay khi còn 8 bit: đổi cả ảnh 24 MP sang số thực tốn 288 MB cho mỗi ảnh trong dải.
-pub fn open_small(path: &Path, long_edge: u32) -> Result<Photo> {
+/// Trả kèm bề rộng và bề cao của ảnh trước khi thu nhỏ, đã đúng chiều.
+pub fn open_small(path: &Path, long_edge: u32) -> Result<(Photo, (usize, usize))> {
     let data = fs::read(path)?;
     let turn = orientation(&data);
     let image = if is_raw(path) { read_camera_jpeg(data)? } else { decode_jpeg(&data)? };
     let small = develop::shrink(&image, long_edge);
+    let (width, height) = (image.width() as usize, image.height() as usize);
     drop(image);
-    Ok(from_image(&small).turned(turn))
+    let whole = if turn >= 5 { (height, width) } else { (width, height) };
+    Ok((from_image(&small).turned(turn), whole))
 }
 
 fn read_camera_jpeg(data: Vec<u8>) -> Result<RgbImage> {

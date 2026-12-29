@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Move all rejected photos to the Trash in one go. The app always asks first, never deletes for good, and keeps your edits in case you put a photo back.
+- RAW photos show at once as you step through a folder, then sharpen into the exact version.
+- ⇧P and ⇧X keep or reject a photo and go to the next one.
+- Fixed: the window turned solid blue behind dialogs, and unticked boxes on photos were blue.
+
 ## 0.4.1 - 2026-12-29
 
 - Synced `den-vang` Black & Gold design system standard, skills, and unified control corner radius (`8px`) and overlay tokens.

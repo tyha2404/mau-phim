@@ -141,7 +141,7 @@ impl Workspace {
     }
 
     pub fn apply(&mut self, mut paths: Vec<PathBuf>, params: Params, cx: &mut Context<Self>) {
-        if self.applying || self.is_exporting() || paths.is_empty() {
+        if self.applying || self.binning || self.is_exporting() || paths.is_empty() {
             return;
         }
         self.applying = true;

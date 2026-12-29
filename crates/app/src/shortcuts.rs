@@ -120,7 +120,7 @@ pub fn dialog(
         .flex()
         .items_center()
         .justify_center()
-        .bg(colour(OVERLAY))
+        .bg(overlay())
         .child(trap)
         .into_any_element()
 }

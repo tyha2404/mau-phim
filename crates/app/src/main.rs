@@ -14,6 +14,7 @@ mod auto_ui_tests;
 mod batch;
 #[cfg(test)]
 mod batch_ui_tests;
+mod bin_view;
 #[cfg(test)]
 mod choose_ui_tests;
 #[cfg(test)]
@@ -23,6 +24,8 @@ mod controls;
 #[cfg(test)]
 mod crop_ui_tests;
 mod crop_view;
+#[cfg(test)]
+mod cull_ui_tests;
 mod curve_view;
 mod export;
 #[cfg(test)]

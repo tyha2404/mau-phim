@@ -86,30 +86,56 @@ impl Workspace {
 
     /// Dấu cho các ảnh đã chọn, ảnh bên phải khi đang so, hoặc ảnh đang mở. Bấm lần nữa là bỏ.
     pub fn mark(&mut self, mark: Mark, cx: &mut Context<Self>) {
-        let mut paths = self.picked_paths();
+        self.mark_photos(&self.targets(), mark, cx);
+    }
+
+    fn targets(&self) -> Vec<PathBuf> {
         if let Some(other) = self.versus_path() {
-            paths = vec![other];
-        } else if paths.is_empty() {
-            paths = self.current.iter().cloned().collect();
+            return vec![other];
         }
-        self.mark_photos(&paths, mark, cx);
+        let picked = self.picked_paths();
+        if picked.is_empty() { self.current.iter().cloned().collect() } else { picked }
+    }
+
+    /// Đánh dấu rồi sang ảnh kế. Đang chọn nhiều ảnh hoặc đang so thì chỉ đánh dấu.
+    pub fn mark_and_go(&mut self, mark: Mark, cx: &mut Context<Self>) {
+        let alone = self.versus.is_none() && self.picked_paths().is_empty();
+        // Giữ phím thì lệnh tới nhanh hơn ảnh: không đánh dấu ảnh mà người dùng chưa thấy.
+        if alone && !self.is_seen() {
+            return;
+        }
+        // Tìm ảnh kế trước, vì ảnh này có thể rời bộ lọc ngay khi đổi dấu.
+        let next = self.current.as_ref().filter(|_| alone).and_then(|current| self.along(current, 1));
+        self.set_marks(&self.targets(), Some(mark), cx);
+        if let Some(next) = next {
+            self.open_photo(next, cx);
+        }
     }
 
     pub fn mark_photos(&mut self, paths: &[PathBuf], mark: Mark, cx: &mut Context<Self>) {
+        let same = paths.iter().all(|path| self.mark_of(path) == Some(mark));
+        self.set_marks(paths, (!same).then_some(mark), cx);
+    }
+
+    fn set_marks(&mut self, paths: &[PathBuf], mark: Option<Mark>, cx: &mut Context<Self>) {
         if paths.is_empty() {
             return;
         }
-        let same = paths.iter().all(|path| self.mark_of(path) == Some(mark));
         for path in paths {
-            if same {
-                self.marks.remove(&file_name(path));
-            } else {
-                self.marks.insert(file_name(path), mark);
-            }
+            match mark {
+                Some(mark) => self.marks.insert(file_name(path), mark),
+                None => self.marks.remove(&file_name(path)),
+            };
         }
         self.sift();
+        self.drop_hidden_picks();
+        self.keep_marks(cx);
+        cx.notify();
+    }
+
+    /// Ảnh vừa ra khỏi bộ lọc thì không còn được chọn ngầm.
+    pub fn drop_hidden_picks(&mut self) {
         if let Some(picked) = &mut self.picked {
-            // Ảnh vừa ra khỏi bộ lọc thì không còn được chọn ngầm.
             let shown = self.photos.iter().flatten();
             let shown: std::collections::HashSet<_> = shown.map(|photo| &photo.path).collect();
             picked.retain(|path| shown.contains(path));
@@ -117,10 +143,13 @@ impl Workspace {
                 self.picked = None;
             }
         }
+    }
+
+    /// Lưu các dấu đang có.
+    pub fn keep_marks(&mut self, cx: &mut Context<Self>) {
         let Some(folder) = self.settings.folder.clone() else { return };
         self.marks_waiting = Some((folder, self.marks.clone()));
         self.write_marks(cx);
-        cx.notify();
     }
 
     /// Ghi lần lượt ở nền; bấm nhanh thì chỉ bản cuối được ghi.
@@ -231,7 +260,7 @@ impl Workspace {
         cx.notify();
     }
 
-    fn count(&self, mark: Mark) -> usize {
+    pub fn count(&self, mark: Mark) -> usize {
         self.all_photos.iter().flatten().filter(|photo| self.mark_of(&photo.path) == Some(mark)).count()
     }
 

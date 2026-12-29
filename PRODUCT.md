@@ -32,7 +32,7 @@ Máy Mac cá nhân, thường ngồi lâu với một ảnh. Ảnh vào từ th�
 
 - Mở CR2 của Canon EOS M3 và JPEG; 34 màu phim chia theo 6 hãng máy ảnh (mỗi hãng tối đa 9 màu); các thanh thông số, cường độ và hạt phim; cắt xoay, chỉnh vùng và xoá vết; xuất JPEG
 - AI chỉ chạy khi bấm nút, dùng tài khoản Claude trên máy; gửi bản thu nhỏ đã bỏ thông tin chụp
-- Không bao giờ sửa file gốc
+- Không bao giờ sửa file gốc; chỉ chuyển ảnh đã loại vào Thùng rác khi người dùng xác nhận
 - Cửa sổ nhỏ nhất 960×640
 - Làm trọn một ảnh bằng bàn phím; phóng to 100% để soi nét và hạt phim
 - Chưa có: cắt xoay, sửa méo ống kính, khử nhiễu AI, chỉnh từng vùng

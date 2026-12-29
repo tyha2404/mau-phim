@@ -28,10 +28,10 @@ Most RAW editors ask you to learn them first. Màu Phim opens your folder, offer
 - **More when you want it**, in its own tab: eight single colours, tone curves, noise reduction, sharpness, clarity, vignette and a histogram that explains itself.
 - **Remove spots**: click a blemish, dust or a small object and it is gone. Click its ring to bring it back.
 - **Parts of a photo**: a richer sky, a brighter face or darker surroundings, then drag the area where you want it. Click a colour to change only that colour, so a darker sky leaves the trees alone.
-- **Picking the good ones**: keep, reject, filter, and compare two photos side by side.
+- **Picking the good ones**: RAW photos show at once as you step through them. Keep, reject, filter, compare two photos side by side, then move the rejected ones to the Trash in one go.
 - **Export for a purpose**: full size, for posting or for sending, with or without the shooting information.
 - **Your own looks**, saved, reused and shared as small files.
-- **Non-destructive.** Your files are never changed. Edits live in a hidden `.mauphim` folder next to the photos, so they travel with them.
+- **Non-destructive.** Your files are never changed, and never leave their folder unless you confirm moving rejected photos to the Trash. Edits live in a hidden `.mauphim` folder next to the photos, so they travel with them.
 - **Whole sets.** Copy a look to many photos, undo it in one step, export them together.
 - **100% zoom** that matches the exported file, before JPEG compression.
 - **Fast.** On an Apple Silicon Mac, a 24 MP photo takes about 0.01 s to process for each step of a slider, and about 1.3 s to export.
@@ -75,6 +75,7 @@ Keep the app in `/Applications`, so that macOS can show its notifications.
 | Z or double-click | Zoom to 100% |
 | Pinch, mouse wheel, or ⌘ and scroll | Zoom in or out at the pointer, up to 400% |
 | P, X | Keep, reject |
+| ⇧P, ⇧X | Keep or reject, then go to the next photo |
 | D | Compare two photos |
 | C, ⌘[ ⌘] | Crop, rotate |
 | J | Mark pure white and pure black |

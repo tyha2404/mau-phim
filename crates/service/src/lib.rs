@@ -1,6 +1,9 @@
 //! Mọi việc giao diện nhờ phần lõi làm. Có thể lâu vài giây, nên đừng gọi từ luồng của giao diện.
 
 pub mod ai;
+mod bin;
+
+pub use bin::Binned;
 
 use std::{
     borrow::Cow,
@@ -88,6 +91,14 @@ impl Failure {
             "busy" => both(
                 "AI đang chỉnh một ảnh khác. Đợi xong rồi bấm lại.",
                 "AI is editing another photo. Wait for it to finish, then try again.",
+            ),
+            "photo_locked" => both(
+                "Ảnh hoặc thư mục đang bị khoá. Mở khoá trong Finder rồi thử lại.",
+                "The photo or its folder is locked. Unlock it in Finder, then try again.",
+            ),
+            "no_bin" => both(
+                "Ổ đĩa này không có Thùng rác, và app không xoá hẳn ảnh. Hãy tự xoá trong Finder nếu bạn chắc chắn.",
+                "This disk has no Trash, and the app never deletes photos for good. Delete them in Finder if you are sure.",
             ),
             _ => both(
                 "Có lỗi ngoài dự kiến. Thử lại, và nếu vẫn lỗi thì mở lại app.",
@@ -258,6 +269,16 @@ pub struct Opened {
     pub warning: Option<Failure>,
 }
 
+/// Bản xem nhanh của một ảnh, chỉ để ngắm.
+#[derive(Clone, Debug)]
+pub struct Glance {
+    pub image: RgbImage,
+    pub shot: Shot,
+    /// Cỡ của ảnh thật sau khi cắt, để đặt bản này đúng chỗ của ảnh thật.
+    pub width: usize,
+    pub height: usize,
+}
+
 /// Ảnh lớn tới đâu và chính xác tới đâu.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Detail {
@@ -305,6 +326,7 @@ pub struct Service {
     open: Arc<Mutex<Option<Arc<Open>>>>,
     jobs: Arc<Mutex<HashMap<u64, Job>>>,
     ai: Arc<Ai>,
+    bin: bin::Bin,
     /// Số ảnh thu nhỏ đang đọc, để cả dải ảnh không cùng chiếm bộ nhớ.
     thumbnails: Arc<(Mutex<usize>, Condvar)>,
 }
@@ -320,6 +342,17 @@ impl Service {
     /// Dùng một chương trình `claude` khác và thời gian chờ khác: cho test và dev-server.
     pub fn with_claude(claude: PathBuf, patience: Duration) -> Self {
         Self { ai: Arc::new(Ai::new(claude, patience)), ..Self::default() }
+    }
+
+    /// Dùng một thư mục thay cho Thùng rác của máy: cho test.
+    pub fn with_bin(mut self, folder: PathBuf) -> Self {
+        self.bin = bin::Bin::Folder(folder);
+        self
+    }
+
+    /// Chuyển từng ảnh vào Thùng rác, không bao giờ xoá hẳn. Một ảnh lỗi không chặn các ảnh khác.
+    pub fn bin(&self, paths: &[PathBuf]) -> Vec<Binned> {
+        paths.iter().map(|path| self.bin.take(path)).collect()
     }
 
     /// Ảnh CR2 và JPEG trong thư mục, xếp theo tên.
@@ -408,17 +441,19 @@ impl Service {
 
     /// Xem nhanh một ảnh khác với bản chỉnh của nó, không đụng tới ảnh đang mở.
     /// Ảnh RAW dùng bản JPEG có sẵn trong file, nên màu có thể lệch nhẹ so với bản xem chính.
-    pub fn glance(&self, path: &Path, params: Option<Params>) -> Result<(RgbImage, Shot), Failure> {
+    pub fn glance(&self, path: &Path, params: Option<Params>) -> Result<Glance, Failure> {
         let known = params.or_else(|| edits::load(path).ok().flatten().map(|edit| edit.params));
         let params = known.unwrap_or_default().in_range();
         // Cắt sâu thì cần đọc bản lớn hơn, để phần còn lại vẫn đủ nét.
         let part = params.crop.width.max(params.crop.height).clamp(0.25, 1.0);
         let made = catch_unwind(AssertUnwindSafe(|| {
-            let photo = photo::open_small(path, (PREVIEW as f32 / part) as u32)?;
+            let (photo, whole) = photo::open_small(path, (PREVIEW as f32 / part) as u32)?;
             let image = develop::render(&develop::prepare(&photo, &params, 0.3), &params);
-            Ok::<_, Error>(develop::shrink(&image, PREVIEW))
+            Ok::<_, Error>((develop::shrink(&image, PREVIEW), whole))
         }));
-        Ok((made.map_err(|_| Failure::crashed("a glance panicked"))??, photo::info(path).shot))
+        let (image, whole) = made.map_err(|_| Failure::crashed("a glance panicked"))??;
+        let (width, height) = params.crop.size(whole.0, whole.1);
+        Ok(Glance { image, shot: photo::info(path).shot, width, height })
     }
 
     pub fn save_edit(&self, path: &Path, edit: &Edit) -> Result<(), Failure> {
