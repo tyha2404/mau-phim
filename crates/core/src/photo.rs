@@ -1,6 +1,11 @@
 //! Đọc ảnh CR2 và JPEG thành điểm ảnh RGB tuyến tính.
 
-use std::{fs, io::Cursor, panic, path::Path};
+use std::{
+    fs,
+    io::{BufReader, Cursor},
+    panic,
+    path::Path,
+};
 
 use image::RgbImage;
 use rawler::{
@@ -13,7 +18,10 @@ use rawler::{
 };
 use rayon::prelude::*;
 
-use crate::{Error, Result, develop};
+use crate::{
+    Error, Result, develop,
+    lens::{self, Done, Fix, Help},
+};
 
 /// Ảnh đã đọc: sRGB tuyến tính, đã xoay đúng chiều.
 #[derive(Clone)]
@@ -23,6 +31,8 @@ pub struct Photo {
     pub pixels: Vec<[f32; 3]>,
     /// Độ sáng gốc: 1 với JPEG, và với RAW là mức làm ảnh sáng như JPEG máy tự tạo.
     pub gain: f32,
+    /// Cách sửa ống kính cho ảnh này. Ảnh đã nắn thì không còn, để không nắn hai lần.
+    pub lens: Option<Fix>,
 }
 
 pub fn is_raw(path: &Path) -> bool {
@@ -39,8 +49,11 @@ fn has_extension(path: &Path, names: &[&str]) -> bool {
 
 pub fn open(path: &Path) -> Result<Photo> {
     let data = fs::read(path)?;
-    let turn = orientation(&data);
-    let photo = if is_raw(path) { read_raw(data)? } else { read_jpeg(&data)? };
+    let exif = read_exif(&data);
+    let (turn, info) = (orientation(exif.as_ref()), info_of(exif.as_ref()));
+    let raw = is_raw(path);
+    let mut photo = if raw { read_raw(data)? } else { read_jpeg(&data)? };
+    photo.lens = lens::find(&info, (photo.width, photo.height), raw).0;
     Ok(photo.turned(turn))
 }
 
@@ -49,13 +62,16 @@ pub fn open(path: &Path) -> Result<Photo> {
 /// Trả kèm bề rộng và bề cao của ảnh trước khi thu nhỏ, đã đúng chiều.
 pub fn open_small(path: &Path, long_edge: u32) -> Result<(Photo, (usize, usize))> {
     let data = fs::read(path)?;
-    let turn = orientation(&data);
+    let exif = read_exif(&data);
+    let (turn, info) = (orientation(exif.as_ref()), info_of(exif.as_ref()));
     let image = if is_raw(path) { read_camera_jpeg(data)? } else { decode_jpeg(&data)? };
     let small = develop::shrink(&image, long_edge);
     let (width, height) = (image.width() as usize, image.height() as usize);
     drop(image);
     let whole = if turn >= 5 { (height, width) } else { (width, height) };
-    Ok((from_image(&small).turned(turn), whole))
+    // JPEG trong file RAW cũng do máy dựng, nên phần máy đã sửa được ghi như ở ảnh JPEG.
+    let lens = lens::find(&info, whole, false).0;
+    Ok((Photo { lens, ..from_image(&small) }.turned(turn), whole))
 }
 
 fn read_camera_jpeg(data: Vec<u8>) -> Result<RgbImage> {
@@ -80,7 +96,7 @@ fn decode_jpeg(data: &[u8]) -> Result<RgbImage> {
 fn from_image(image: &RgbImage) -> Photo {
     let linear: Vec<f32> = (0..=255).map(|v| develop::decode(v as f32 / 255.0)).collect();
     let pixels = image.as_raw().par_chunks_exact(3).map(|p| [0, 1, 2].map(|c| linear[p[c] as usize])).collect();
-    Photo { width: image.width() as usize, height: image.height() as usize, pixels, gain: 1.0 }
+    Photo { width: image.width() as usize, height: image.height() as usize, pixels, gain: 1.0, lens: None }
 }
 
 fn read_raw(data: Vec<u8>) -> Result<Photo> {
@@ -153,7 +169,7 @@ fn decode_raw(data: Vec<u8>) -> Result<Photo> {
         })
         .collect();
     let gain = camera.map_or(2.0, |jpeg| develop::gain_to_match(median(&pixels), median_of(&jpeg.to_rgb8())));
-    Ok(Photo { width: size.w, height: size.h, pixels, gain })
+    Ok(Photo { width: size.w, height: size.h, pixels, gain, lens: None })
 }
 
 /// Cân bằng trắng cho một điểm ảnh của cảm biến (0..1). Kênh nào đã bão hoà thì không còn tin được,
@@ -209,6 +225,8 @@ pub struct Info {
     pub lens: Option<String>,
     pub taken: Option<String>,
     pub shot: Shot,
+    /// Phần ống kính mà máy đã sửa trong ảnh JPEG; `None` khi ảnh không ghi.
+    pub done: Option<Done>,
 }
 
 /// Máy đã đặt thế nào khi chụp.
@@ -223,9 +241,20 @@ pub struct Shot {
 }
 
 pub fn info(path: &Path) -> Info {
-    let read = fs::File::open(path)
-        .ok()
-        .and_then(|file| exif::Reader::new().read_from_container(&mut std::io::BufReader::new(file)).ok());
+    let file = fs::File::open(path).ok();
+    info_of(file.and_then(|file| exif::Reader::new().read_from_container(&mut BufReader::new(file)).ok()).as_ref())
+}
+
+/// Ảnh ở `path`, cỡ `width`×`height`, sửa ống kính được không.
+pub fn lens_help(path: &Path, width: usize, height: usize) -> Help {
+    lens::find(&info(path), (width, height), is_raw(path)).1
+}
+
+fn read_exif(data: &[u8]) -> Option<exif::Exif> {
+    exif::Reader::new().read_from_container(&mut Cursor::new(data)).ok()
+}
+
+fn info_of(read: Option<&exif::Exif>) -> Info {
     let Some(read) = read else { return Info::default() };
     let text = |tag| {
         let shown = read.get_field(tag, exif::In::PRIMARY)?.display_value().to_string();
@@ -248,16 +277,16 @@ pub fn info(path: &Path) -> Info {
             iso: iso.and_then(|field| field.value.get_uint(0)).filter(|iso| *iso > 0),
             focal: number(exif::Tag::FocalLength),
         },
+        done: match read.get_field(exif::Tag::MakerNote, exif::In::PRIMARY).map(|field| &field.value) {
+            Some(exif::Value::Undefined(_, at)) => lens::read_done(read.buf(), *at as usize),
+            _ => None,
+        },
     }
 }
 
 /// Thẻ hướng EXIF (1..8); không có hoặc không đọc được thì coi như ảnh đã đúng chiều.
-fn orientation(data: &[u8]) -> u32 {
-    exif::Reader::new()
-        .read_from_container(&mut Cursor::new(data))
-        .ok()
-        .and_then(|e| e.get_field(exif::Tag::Orientation, exif::In::PRIMARY)?.value.get_uint(0))
-        .unwrap_or(1)
+fn orientation(read: Option<&exif::Exif>) -> u32 {
+    read.and_then(|e| e.get_field(exif::Tag::Orientation, exif::In::PRIMARY)?.value.get_uint(0)).unwrap_or(1)
 }
 
 impl Photo {
@@ -282,7 +311,7 @@ impl Photo {
                 *pixel = sum.map(|v: f32| (v / count).powi(2));
             }
         });
-        Self { width, height, pixels, gain: self.gain }
+        Self { width, height, pixels, gain: self.gain, lens: self.lens }
     }
 
     fn turned(self, orientation: u32) -> Self {
@@ -305,7 +334,7 @@ impl Photo {
                 *pixel = self.pixels[sy * w + sx];
             }
         });
-        Self { width, height, pixels, gain: self.gain }
+        Self { width, height, pixels, gain: self.gain, lens: self.lens }
     }
 }
 

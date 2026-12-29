@@ -83,12 +83,34 @@ pub fn face_choice(
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> impl IntoElement + ParentElement + StatefulInteractiveElement {
     let label = label.into();
+    pressable(Role::RadioButton, id, label, face, chosen, tip, on_click)
+}
+
+/// Nút bật tắt một thứ, cùng mặt với `choice`.
+pub fn switch(
+    id: &'static str,
+    label: &'static str,
+    on: bool,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    pressable(Role::Switch, id, label.into(), label, on, None, on_click)
+}
+
+fn pressable(
+    role: Role,
+    id: &'static str,
+    label: SharedString,
+    face: impl IntoElement,
+    chosen: bool,
+    tip: Option<SharedString>,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> impl IntoElement + ParentElement + StatefulInteractiveElement {
     div()
         .id(id)
         .test_support()
         .key_context("Button")
-        .role(Role::RadioButton)
-        .aria_label(label.clone())
+        .role(role)
+        .aria_label(label)
         .aria_toggled(if chosen { Toggled::True } else { Toggled::False })
         .focusable()
         .tab_index(0)
@@ -172,6 +194,7 @@ impl Workspace {
             .flex()
             .flex_col()
             .gap_4()
+            .child(self.render_lens(cx))
             .children(self.render_rows(&ADVANCED, cx))
             .child(div().flex().flex_col().gap_2().children(groups))
     }

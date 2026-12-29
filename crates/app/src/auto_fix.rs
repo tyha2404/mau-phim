@@ -1,7 +1,10 @@
 //! Hai nút tự chỉnh, chạy ngay trên máy: sáng và màu, và làm thẳng.
 
 use gpui_kit::{AnyElement, Context, IntoElement as _};
-use mau_phim_core::lang::{both, tr};
+use mau_phim_core::{
+    edits::Params,
+    lang::{both, tr},
+};
 use mau_phim_service::Failure;
 
 use crate::{
@@ -19,10 +22,10 @@ impl Workspace {
         };
         self.fixing = true;
         cx.notify();
-        let (service, crop) = (self.service.clone(), self.params().crop);
+        let (service, params) = (self.service.clone(), self.params());
         cx.spawn(async move |this, cx| {
             let file = path.clone();
-            let result = work(cx, move || service.auto_tone(&file, &crop)).await;
+            let result = work(cx, move || service.auto_tone(&file, &params)).await;
             this.update(cx, |this, cx| {
                 this.fixing = false;
                 cx.notify();
@@ -56,10 +59,10 @@ impl Workspace {
         let asked = cropping.chosen;
         self.fixing = true;
         cx.notify();
-        let service = self.service.clone();
+        let (service, params) = (self.service.clone(), Params { crop: asked, ..self.params() });
         cx.spawn(async move |this, cx| {
             let file = path.clone();
-            let result = work(cx, move || service.auto_level(&file, &asked)).await;
+            let result = work(cx, move || service.auto_level(&file, &params)).await;
             this.update(cx, |this, cx| {
                 this.fixing = false;
                 cx.notify();

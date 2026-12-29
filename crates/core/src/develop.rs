@@ -13,6 +13,7 @@ use crate::{
     detail::{self, Base, Sharpen},
     edits::{Mixer, Params},
     film, heal,
+    lens::Fix,
     photo::Photo,
 };
 
@@ -28,21 +29,33 @@ pub struct Ready<'a> {
     pub whole: (usize, usize),
     /// Cỡ đang xử lý so với cỡ thật của ảnh, 0..1.
     pub scale: f32,
+    /// Đã sửa ống kính thế nào.
+    pub lens: Option<Fix>,
+}
+
+/// Cách sửa ống kính của ảnh này, khi người dùng đã bật.
+pub fn lens_of(photo: &Photo, params: &Params) -> Option<Fix> {
+    photo.lens.filter(|_| params.lens)
 }
 
 pub fn prepare<'a>(photo: &'a Photo, params: &Params, scale: f32) -> Ready<'a> {
     let (long, whole) = (photo.width.max(photo.height), (photo.width, photo.height));
     let whole_photo = heal::healed(photo, &params.spots);
-    let cut = if params.crop.is_none() { whole_photo } else { Cow::Owned(crop::cut(&whole_photo, &params.crop)) };
+    let lens = lens_of(photo, params);
+    let cut = if params.crop.is_none() && lens.is_none() {
+        whole_photo
+    } else {
+        Cow::Owned(crop::cut_through(&whole_photo, &params.crop, lens.as_ref()))
+    };
     let photo = if params.noise > 0.0 { Cow::Owned(detail::clean(&cut, params.noise, scale)) } else { cut };
-    Ready { photo, long, whole, scale }
+    Ready { photo, long, whole, scale, lens }
 }
 
 pub fn develop(photo: &Photo, params: &Params) -> RgbImage {
     render(&prepare(photo, params, 1.0), params)
 }
 
-/// Áp mọi thứ trừ xoá vết, khung cắt và khử nhiễu, là phần của `prepare`.
+/// Áp mọi thứ trừ xoá vết, sửa ống kính, khung cắt và khử nhiễu, là phần của `prepare`.
 pub fn render(ready: &Ready, params: &Params) -> RgbImage {
     let photo = ready.photo.as_ref();
     let (width, height) = (photo.width, photo.height);
@@ -67,7 +80,7 @@ pub fn render(ready: &Ready, params: &Params) -> RgbImage {
         })
     });
     let areas = Areas::new(&params.areas);
-    let map = Map::new(&params.crop, ready.whole.0, ready.whole.1);
+    let map = Map::new(&params.crop, ready.whole.0, ready.whole.1).through(ready.lens);
     let toned = |x: usize, y: usize, pixel: [f32; 3]| {
         let local = areas.as_ref().and_then(|areas| {
             let at = map.source((x as f32 + 0.5) / width as f32, (y as f32 + 0.5) / height as f32);
@@ -325,7 +338,7 @@ mod tests {
     /// Dải xám 64 mức, mỗi mức một ô 8×8.
     fn ramp(gain: f32) -> Photo {
         let pixels = (0..64 * 8 * 8).map(|i| [decode((i % 512 / 8) as f32 / 63.0); 3]).collect();
-        Photo { width: 512, height: 8, pixels, gain }
+        Photo { width: 512, height: 8, pixels, gain, lens: None }
     }
 
     fn shown(photo: &Photo, params: Params) -> Vec<[u8; 3]> {
@@ -333,7 +346,7 @@ mod tests {
     }
 
     fn one(rgb: [f32; 3], params: Params) -> [f32; 3] {
-        let photo = Photo { width: 1, height: 1, pixels: vec![rgb.map(decode)], gain: 1.0 };
+        let photo = Photo { width: 1, height: 1, pixels: vec![rgb.map(decode)], gain: 1.0, lens: None };
         develop(&photo, &params).get_pixel(0, 0).0.map(f32::from)
     }
 
@@ -410,7 +423,13 @@ mod tests {
 
     #[test]
     fn grain_is_repeatable() {
-        let flat = |v: f32, w: usize| Photo { width: w, height: w, pixels: vec![[decode(v); 3]; w * w], gain: 1.0 };
+        let flat = |v: f32, w: usize| Photo {
+            width: w,
+            height: w,
+            pixels: vec![[decode(v); 3]; w * w],
+            gain: 1.0,
+            lens: None,
+        };
         let grainy = |v: f32, w: usize, grain: f32| develop(&flat(v, w), &Params { grain, ..Params::default() });
         assert!(grainy(0.5, 300, 60.0) == grainy(0.5, 300, 60.0));
         assert!(grainy(0.5, 300, 0.0).pixels().all(|p| p.0[0].abs_diff(128) <= 1));
@@ -430,7 +449,7 @@ mod tests {
 
     #[test]
     fn vignette_follows_the_crop() {
-        let photo = Photo { width: 300, height: 200, pixels: vec![[decode(0.5); 3]; 60000], gain: 1.0 };
+        let photo = Photo { width: 300, height: 200, pixels: vec![[decode(0.5); 3]; 60000], gain: 1.0, lens: None };
         let at = |params: &Params, x: f32, y: f32| {
             let made = develop(&photo, params);
             let place = |part: f32, side: u32| ((part * side as f32) as u32).min(side - 1);

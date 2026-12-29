@@ -35,7 +35,7 @@ Máy Mac cá nhân, thường ngồi lâu với một ảnh. Ảnh vào từ th�
 - Không bao giờ sửa file gốc; chỉ chuyển ảnh đã loại vào Thùng rác khi người dùng xác nhận
 - Cửa sổ nhỏ nhất 960×640
 - Làm trọn một ảnh bằng bàn phím; phóng to 100% để soi nét và hạt phim
-- Chưa có: cắt xoay, sửa méo ống kính, khử nhiễu AI, chỉnh từng vùng
+- Chưa có: sửa ống kính ngoài lens EF-M 15-45mm, khử nhiễu AI
 - Từ dùng trong app: màu phim, cường độ, hạt phim, ảnh gốc, đặt lại, xuất ảnh
 
 ## Brand Commitments

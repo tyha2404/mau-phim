@@ -39,6 +39,9 @@ pub struct Params {
     /// Dương là tối dần ra góc.
     #[serde(skip_serializing_if = "is_zero")]
     pub vignette: f32,
+    /// Sửa ống kính theo tiêu cự của chính ảnh. Có từ bản chỉnh số 6.
+    #[serde(skip_serializing_if = "is_off")]
+    pub lens: bool,
     #[serde(skip_serializing_if = "is_unmixed")]
     pub mixer: Mixer,
     #[serde(skip_serializing_if = "Curves::is_none")]
@@ -58,6 +61,10 @@ pub type Mixer = [[f32; 3]; 8];
 
 fn is_zero(v: &f32) -> bool {
     *v == 0.0
+}
+
+fn is_off(v: &bool) -> bool {
+    !v
 }
 
 fn is_unmixed(mixer: &Mixer) -> bool {
@@ -81,6 +88,7 @@ impl Default for Params {
             sharpness: 0.0,
             clarity: 0.0,
             vignette: 0.0,
+            lens: false,
             mixer: Mixer::default(),
             curves: Curves::default(),
             crop: Crop::default(),
@@ -110,6 +118,7 @@ impl Params {
             sharpness: keep(self.sharpness, 0.0, 100.0, 0.0),
             clarity: both(self.clarity),
             vignette: both(self.vignette),
+            lens: self.lens,
             mixer: self.mixer.map(|colour| colour.map(both)),
             curves: self.curves.in_range(),
             crop: self.crop.in_range(),
@@ -164,7 +173,7 @@ pub struct Edit {
     pub ai: Option<Suggestion>,
 }
 
-pub const VERSION: u32 = 5;
+pub const VERSION: u32 = 6;
 
 /// File không ghi số phiên bản là của app đầu tiên.
 fn version() -> u32 {
@@ -195,6 +204,7 @@ pub fn load(photo: &Path) -> Result<Option<Edit>> {
 /// Số nhỏ nhất mà app biết số đó giữ được mọi thứ trong bản chỉnh.
 fn needed(edit: &Edit) -> u32 {
     let of = |params: &Params| match params {
+        _ if params.lens => 6,
         _ if params.areas.iter().any(|area| area.only.is_some()) => 5,
         _ if !params.spots.is_empty() => 4,
         _ if !params.areas.is_empty() => 3,
@@ -240,5 +250,39 @@ mod tests {
             Params { strength: 200.0, highlights: 200.0, temperature: 200.0, saturation: -200.0, ..Params::default() }
                 .in_range();
         assert_eq!((high.strength, high.highlights, high.temperature, high.saturation), (100.0, 100.0, 100.0, -100.0));
+    }
+
+    #[test]
+    fn lens_needs_a_new_number() {
+        use crate::looks::Look;
+
+        let on = Params { lens: true, ..Params::default() };
+        let edit = |params: &Params| Edit { version: 1, params: params.clone(), ai: None };
+        assert_eq!((needed(&edit(&on)), needed(&edit(&Params::default()))), (6, 1));
+        let asked = Suggestion {
+            params: Params::default(),
+            before: Some(on.clone()),
+            reason: String::new(),
+            wish: String::new(),
+            at: String::new(),
+        };
+        assert_eq!(needed(&Edit { ai: Some(asked), ..edit(&Params::default()) }), 6);
+        assert!(!serde_json::to_string(&Params::default()).unwrap().contains("lens"));
+
+        let dir = std::env::temp_dir().join(format!("mau-phim-lens-{}", std::process::id()));
+        let photo = dir.join("IMG_1.JPG");
+        save(&photo, &edit(&on)).unwrap();
+        assert!(load(&photo).unwrap().unwrap().params.lens);
+        for (params, number) in [(&on, 3), (&Params::default(), 2)] {
+            let file = dir.join("look.mauphim");
+            crate::looks::write(&file, &Look::new("Nhà cửa", params).unwrap()).unwrap();
+            let text: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+            assert_eq!(text["version"], number);
+            assert_eq!(crate::looks::read(&file).unwrap().params.lens, params.lens);
+        }
+        fs::remove_dir_all(&dir).unwrap();
+
+        // Kiểu chỉnh mang lựa chọn này theo; AI thì không đụng tới.
+        assert!(Params::default().with_look(&on).lens && on.with_suggested(&Params::default()).lens);
     }
 }

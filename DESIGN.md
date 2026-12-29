@@ -259,7 +259,7 @@ Mỗi màu phim được xem thử trên chính ảnh đang mở, không dùng �
 
 ### Thanh kéo
 Một hàng gồm tên bên trái, giá trị bên phải, rãnh, rồi câu giúp. Vùng kéo cao 24px; bấm đúp để về mặc định. Khi khoá thì mờ còn 40%.
-- **Hiện sẵn:** cường độ, sáng, ấm / lạnh. Sáu thanh còn lại nằm ở mục Chi tiết.
+- **Hiện sẵn:** cường độ, sáng, ấm / lạnh. Sáu thanh còn lại nằm ở mục Chi tiết, dưới nút Sửa ống kính. Nút này bật thì vàng như một lựa chọn; ảnh không sửa được thì nút khoá, và câu ngay dưới nói vì sao.
 
 **The Một Câu Giúp Rule.** Dưới mỗi thanh có đúng một câu ngắn nói kéo thì ảnh đổi ra sao, bằng lời của người mới, không dùng thuật ngữ.
 

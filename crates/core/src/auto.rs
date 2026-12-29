@@ -214,7 +214,7 @@ mod tests {
     fn scene(shown: impl Fn(usize, usize) -> [f32; 3]) -> Photo {
         let (width, height) = (600, 400);
         let pixels = (0..width * height).map(|i| shown(i % width, i / width).map(decode)).collect();
-        Photo { width, height, pixels, gain: 1.0 }
+        Photo { width, height, pixels, gain: 1.0, lens: None }
     }
 
     /// Độ sáng trung bình của ảnh đã dựng, 0..1.

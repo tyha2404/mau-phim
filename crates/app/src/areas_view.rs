@@ -191,11 +191,6 @@ fn area_help(shape: &Shape) -> &'static str {
 }
 
 impl Workspace {
-    fn area_map(&self) -> Option<Map> {
-        let info = self.info.as_ref()?;
-        Some(Map::new(&self.params().crop, info.width, info.height))
-    }
-
     /// Vùng đang chọn. Xoá hay hoàn tác có thể làm danh sách ngắn đi.
     fn area_at(&self, params: &Params) -> Option<usize> {
         Some(self.area.min(params.areas.len().checked_sub(1)?))
@@ -209,11 +204,11 @@ impl Workspace {
             return None;
         }
         let params = self.params();
-        Some(Overlay { shape: params.areas[self.area_at(&params)?].shape, map: self.area_map()? })
+        Some(Overlay { shape: params.areas[self.area_at(&params)?].shape, map: self.photo_map()? })
     }
 
     fn add_area(&mut self, aim: Aim, cx: &mut Context<Self>) {
-        let Some(map) = self.area_map() else { return };
+        let Some(map) = self.photo_map() else { return };
         let mut params = self.params();
         if params.areas.len() >= MOST {
             return;
@@ -257,15 +252,16 @@ impl Workspace {
 
     /// Vùng đang chọn chỉ đổi màu ở chỗ vừa bấm.
     pub fn sample_at(&mut self, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let (Some(map), Some(shown), Some(path)) = (self.area_map(), self.zoom.shown.get(), self.current.clone())
+        let (Some(map), Some(shown), Some(path)) = (self.photo_map(), self.zoom.shown.get(), self.current.clone())
         else {
             return;
         };
         let Some([x, y]) = shown.part_at(at) else { return };
         let (service, file, spot) = (self.service.clone(), path.clone(), map.source(x, y));
+        let params = self.params();
         self.sampling = false;
         cx.spawn(async move |this, cx| {
-            let result = work(cx, move || service.colour_at(&file, spot)).await;
+            let result = work(cx, move || service.colour_at(&file, spot, &params)).await;
             this.update(cx, |this, cx| {
                 if this.current.as_ref() != Some(&path) {
                     return;
@@ -361,7 +357,7 @@ impl Workspace {
     pub fn drag_area(&mut self, event: &gpui_kit::MouseMoveEvent, cx: &mut Context<Self>) -> bool {
         let Some(AreaGrip { part, from, shape, moved }) = &self.area_grip else { return false };
         let (part, from, shape, moved) = (*part, *from, *shape, *moved);
-        let (Some(map), Some(shown)) = (self.area_map(), self.zoom.shown.get()) else { return true };
+        let (Some(map), Some(shown)) = (self.photo_map(), self.zoom.shown.get()) else { return true };
         if event.pressed_button != Some(MouseButton::Left) {
             self.area_grip = None;
             return true;

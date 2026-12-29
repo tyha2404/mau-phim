@@ -1,6 +1,6 @@
 # Việc để làm sau
 
-Đã làm tới spec 014 (lọc ảnh nhanh và dọn ảnh hỏng). Danh sách này xếp theo mức có ích với người mới chỉnh ảnh. Mỗi tính năng làm theo quy trình spec trước, test trước (`docs/sdd-tdd.md`). Nhiều ý lấy từ [RapidRAW](https://github.com/CyberTimon/RapidRAW).
+Đã làm tới spec 015 (sửa ống kính EF-M 15-45mm). Danh sách này xếp theo mức có ích với người mới chỉnh ảnh. Mỗi tính năng làm theo quy trình spec trước, test trước (`docs/sdd-tdd.md`). Nhiều ý lấy từ [RapidRAW](https://github.com/CyberTimon/RapidRAW).
 
 ## Tính năng
 
@@ -26,7 +26,7 @@ Chụp ngước lên thì nhà bị chụm lại ở trên. Cần nắn phối c
 
 ### 4. Ống kính, máy ảnh và định dạng
 
-- Sửa méo và tối góc theo ống kính. Ảnh JPEG của máy thường đã được sửa, nên chủ yếu có ích với RAW.
+- Sửa ống kính cho lens khác: đã có cho EF-M 15-45mm trên EOS M3 (`crates/core/src/lens.rs`), số đo lấy từ Lensfun. Cả JPEG đã đổi cỡ và tỉ lệ 4:3, 16:9, 1:1 cũng chưa hỗ trợ.
 - Thêm máy ảnh ngoài Canon CR2. Mỗi máy cần một ảnh RAW mẫu có giấy phép dùng được.
 - Xuất thêm định dạng khác JPEG.
 

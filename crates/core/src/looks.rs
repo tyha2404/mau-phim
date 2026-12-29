@@ -9,8 +9,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Error, Result, crop::Crop, edits::Params};
 
-/// Kiểu không mang vùng, nên không theo số mới của bản chỉnh.
-const VERSION: u32 = 2;
+/// Kiểu không mang vùng, nên không theo số của bản chỉnh. Số 3 chỉ dùng khi có sửa ống kính:
+/// app cũ không biết phần đó và sẽ làm mất nó.
+const VERSION: u32 = 3;
 
 pub const EXTENSION: &str = "mauphim";
 /// Tên dài hơn thì hàng nào cũng bị cắt chữ.
@@ -31,7 +32,7 @@ impl Look {
         let name = tidy(name)?;
         let params =
             Params { crop: Crop::default(), areas: Vec::new(), spots: Vec::new(), ..params.clone() }.in_range();
-        Some(Self { version: VERSION, name, params })
+        Some(Self { version: if params.lens { VERSION } else { 2 }, name, params })
     }
 }
 

@@ -29,6 +29,8 @@ ALLOWED = [
 LICENSE_FILE = re.compile(r"^(licen[sc]e|copying|copyright|notice|unlicense)", re.I)
 BUNDLED = [
     ("Archivo (font)", "OFL-1.1", "crates/app/assets/fonts/OFL.txt"),
+    ("Lens measurements from Lensfun, https://github.com/lensfun/lensfun, converted to JSON",
+     "CC-BY-SA-3.0", "crates/core/data/LICENSE-CC-BY-SA-3.0.txt"),
 ]
 
 

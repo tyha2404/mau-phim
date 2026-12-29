@@ -1,5 +1,8 @@
 //! Đo tốc độ, không phải test: `cargo test --release -p mau-phim-service --test speed -- --ignored --nocapture`
 
+#[path = "../../core/tests/common/m3.rs"]
+mod m3;
+
 use std::{fs, path::PathBuf, time::Instant};
 
 use mau_phim_core::export::{Output, Size};
@@ -122,8 +125,8 @@ fn speed() {
     }
 
     service.pixels(path, &Params::default(), Detail::Draft).unwrap();
-    timed("Tự chỉnh", 20, |_| service.auto_tone(path, &Crop::default()).unwrap());
-    timed("Tự làm thẳng", 20, |_| service.auto_level(path, &Crop::default()).unwrap());
+    timed("Tự chỉnh", 20, |_| service.auto_tone(path, &Params::default()).unwrap());
+    timed("Tự làm thẳng", 20, |_| service.auto_level(path, &Params::default()).unwrap());
 
     // Spec 009: 20 vết, trên ảnh chưa cắt và ảnh đã cắt.
     let spot = |at: u32| {
@@ -146,7 +149,7 @@ fn speed() {
     }
 
     // Spec 010: ba vùng, mỗi vùng theo một màu.
-    let only = Some(Near { colour: service.colour_at(path, [0.7, 0.2]).unwrap(), spread: 40. });
+    let only = Some(Near { colour: service.colour_at(path, [0.7, 0.2], &Params::default()).unwrap(), spread: 40. });
     let fade = Shape::Fade { from: [0.0, 0.0], to: [0.0, 0.6] };
     let area = Area { shape: fade, exposure: 0.5, temperature: 20., saturation: 20., only };
     timed("Kéo thanh, ba vùng theo màu", 50, |at| {
@@ -173,4 +176,30 @@ fn bin_speed() {
     });
     let system = PathBuf::from(std::env::var_os("HOME").unwrap()).join(".Trash");
     names.iter().for_each(|name| fs::remove_file(system.join(name)).unwrap());
+}
+
+#[test]
+#[ignore = "đo tốc độ, chạy tay bằng --release"]
+fn lens_speed() {
+    let samples = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../samples"));
+    let dir = tempfile::tempdir().unwrap();
+    let raw = dir.path().join("1.CR2");
+    m3::write_raw(&samples.join("m3.CR2"), &raw, &m3::Shot::default());
+    let jpeg = dir.path().join("2.JPG");
+    let image = image::open(samples.join("m3.jpg")).expect("chạy scripts/fetch-sample.sh").into_rgb8();
+    m3::write(&jpeg, &image, &m3::Shot::default());
+    for (kind, path) in [("RAW", &raw), ("JPEG", &jpeg)] {
+        let service = Service::default();
+        assert!(service.open_photo(path).unwrap().lens_fix.is_some());
+        let look = |lens, at: u32| Params { lens, exposure: at as f32 / 100., ..Params::default() };
+        timed(&format!("{kind}: bật sửa ống kính"), 8, |at| {
+            service.pixels(path, &look(false, at), Detail::Preview).unwrap();
+            let start = Instant::now();
+            service.pixels(path, &look(true, at), Detail::Preview).unwrap();
+            println!("    riêng lần bật {:.0} ms", start.elapsed().as_secs_f64() * 1000.);
+        });
+        timed(&format!("{kind}: kéo thanh khi đang bật"), 40, |at| {
+            service.pixels(path, &look(true, at), Detail::Draft).unwrap()
+        });
+    }
 }

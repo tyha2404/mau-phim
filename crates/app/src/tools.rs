@@ -57,7 +57,11 @@ impl Tool {
             Self::Colour => params.film != "none" || moved(&BASIC),
             Self::Detail => {
                 let mixed = (0..8).flat_map(|colour| (0..3).map(move |part| Slider::Mix(colour, part)));
-                moved(&ADVANCED) || moved(&DETAIL) || moved(&mixed.collect::<Vec<_>>()) || !params.curves.is_none()
+                params.lens
+                    || moved(&ADVANCED)
+                    || moved(&DETAIL)
+                    || moved(&mixed.collect::<Vec<_>>())
+                    || !params.curves.is_none()
             }
             Self::Areas => !params.areas.is_empty(),
             Self::Spots => !params.spots.is_empty(),
@@ -209,6 +213,7 @@ mod tests {
         for slider in ADVANCED.into_iter().chain(DETAIL).chain([Slider::Mix(3, 1)]) {
             assert_eq!(moved(slider), [Tool::Detail], "{slider:?}");
         }
+        assert_eq!(only(Params { lens: true, ..plain.clone() }), [Tool::Detail]);
         let mut bent = plain.clone();
         bent.curves.red = vec![[0., 0.], [0.5, 0.6], [1., 1.]];
         assert_eq!(only(bent), [Tool::Detail]);

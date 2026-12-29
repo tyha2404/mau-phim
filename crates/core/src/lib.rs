@@ -13,6 +13,7 @@ pub mod film;
 pub mod folder;
 pub mod heal;
 pub mod lang;
+pub mod lens;
 pub mod looks;
 pub mod marks;
 pub mod photo;

@@ -25,6 +25,7 @@ Most RAW editors ask you to learn them first. Màu Phim opens your folder, offer
 - **One-button fixes** that run on your Mac without AI: balance light and colour, or level a tilted horizon.
 - **Crop, rotate and straighten**, with common frame shapes. The cropped part is never thrown away.
 - **Sliders** for exposure, white balance, contrast, highlights, shadows, saturation and grain.
+- **Lens correction** for the Canon EF-M 15-45mm on the EOS M3: one button straightens bent lines, and evens out dark corners and colour fringes on RAW photos.
 - **More when you want it**, in its own tab: eight single colours, tone curves, noise reduction, sharpness, clarity, vignette and a histogram that explains itself.
 - **Remove spots**: click a blemish, dust or a small object and it is gone. Click its ring to bring it back.
 - **Parts of a photo**: a richer sky, a brighter face or darker surroundings, then drag the area where you want it. Click a colour to change only that colour, so a darker sky leaves the trees alone.
@@ -96,7 +97,7 @@ AI is optional and needs [Claude Code](https://claude.com/claude-code), signed i
 
 1. Find the best shot among similar photos
 2. More ways to pick an area: brush, sky or people found for you
-3. Lens correction, more cameras, more export formats
+3. Correction for more lenses, more cameras, more export formats
 
 Details and known limits: [docs/roadmap.md](docs/roadmap.md) (Vietnamese).
 

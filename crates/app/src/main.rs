@@ -45,10 +45,16 @@ mod language_ui_tests;
 mod language_view;
 #[cfg(test)]
 mod layout_ui_tests;
+#[cfg(test)]
+mod lens_ui_tests;
+mod lens_view;
 mod light;
 mod looks_panel;
 #[cfg(test)]
 mod looks_ui_tests;
+#[cfg(test)]
+#[path = "../../core/tests/common/m3.rs"]
+mod m3;
 mod marks_bar;
 mod notice_layer;
 mod notices;

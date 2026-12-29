@@ -5,7 +5,7 @@
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::photo::Photo;
+use crate::{lens::Fix, photo::Photo};
 
 /// Cạnh ngắn nhất của ảnh sau khi cắt, theo điểm ảnh.
 pub const SMALLEST: f32 = 64.0;
@@ -131,6 +131,10 @@ pub struct Map {
     origin: [f32; 2],
     across: [f32; 2],
     down: [f32; 2],
+    /// Tâm ảnh và nửa cạnh ngắn.
+    middle: [f32; 2],
+    half: f32,
+    lens: Option<Fix>,
 }
 
 impl Map {
@@ -154,15 +158,40 @@ impl Map {
         };
         let origin = source(0.0, 0.0);
         let from = |at: [f32; 2]| [at[0] - origin[0], at[1] - origin[1]];
-        Self { origin, across: from(source(1.0, 0.0)), down: from(source(0.0, 1.0)) }
+        let long = width.max(height);
+        Self {
+            origin,
+            across: from(source(1.0, 0.0)),
+            down: from(source(0.0, 1.0)),
+            middle: [width / long / 2.0, height / long / 2.0],
+            half: width.min(height) / long / 2.0,
+            lens: None,
+        }
+    }
+
+    /// Ảnh đang xem đã sửa ống kính: vết và vùng vẫn tính theo ảnh gốc, nên không lệch khi bật hay tắt.
+    pub fn through(self, lens: Option<Fix>) -> Self {
+        Self { lens, ..self }
+    }
+
+    /// Chỗ trên ảnh gốc, tính từ tâm theo nửa cạnh ngắn như `lens`.
+    pub fn centred(&self, at: [f32; 2]) -> [f32; 2] {
+        [0, 1].map(|i| (at[i] - self.middle[i]) / self.half)
+    }
+
+    fn bent(&self, at: [f32; 2], bend: impl Fn(&Fix, [f32; 2]) -> [f32; 2]) -> [f32; 2] {
+        let Some(fix) = &self.lens else { return at };
+        let bent = bend(fix, self.centred(at));
+        [0, 1].map(|i| bent[i] * self.half + self.middle[i])
     }
 
     pub fn source(&self, across: f32, down: f32) -> [f32; 2] {
-        [0, 1].map(|i| self.origin[i] + self.across[i] * across + self.down[i] * down)
+        self.bent([0, 1].map(|i| self.origin[i] + self.across[i] * across + self.down[i] * down), Fix::source)
     }
 
     /// Ngược của `source`.
     pub fn shown(&self, at: [f32; 2]) -> [f32; 2] {
+        let at = self.bent(at, Fix::shown);
         let (x, y) = (at[0] - self.origin[0], at[1] - self.origin[1]);
         let (a, d) = (self.across, self.down);
         let size = a[0] * d[1] - a[1] * d[0];
@@ -181,6 +210,11 @@ impl Map {
 
 /// Phần ảnh trong khung. Chỗ nằm ngoài ảnh gốc thì đen.
 pub fn cut(photo: &Photo, crop: &Crop) -> Photo {
+    cut_through(photo, crop, None)
+}
+
+/// Như `cut`, và sửa ống kính trong cùng một lần lấy mẫu, để ảnh không mềm đi hai lần.
+pub fn cut_through(photo: &Photo, crop: &Crop, lens: Option<&Fix>) -> Photo {
     let (frame_w, frame_h) = crop.frame(photo.width, photo.height);
     let (width, height) = crop.size(photo.width, photo.height);
     let start = |part: f32, whole: usize, side: usize| ((part * whole as f32).round() as usize).min(whole - side);
@@ -189,7 +223,7 @@ pub fn cut(photo: &Photo, crop: &Crop) -> Photo {
 
     let mut pixels = vec![[0.0; 3]; width * height];
     let rows = pixels.par_chunks_exact_mut(width).enumerate();
-    if crop.angle == 0.0 {
+    if crop.angle == 0.0 && lens.is_none() {
         rows.for_each(|(y, row)| {
             for (x, out) in row.iter_mut().enumerate() {
                 let (x, y) = (x + left, y + top);
@@ -207,6 +241,7 @@ pub fn cut(photo: &Photo, crop: &Crop) -> Photo {
         let (sin, cos) = crop.angle.to_radians().sin_cos();
         let middle = ((frame_w as f32 - 1.0) / 2.0, (frame_h as f32 - 1.0) / 2.0);
         let (last_x, last_y) = (last_x as f32, last_y as f32);
+        let (centre, half) = ([last_x / 2.0, last_y / 2.0], photo.width.min(photo.height) as f32 / 2.0);
         rows.for_each(|(y, row)| {
             let dy = (y + top) as f32 - middle.1;
             for (x, out) in row.iter_mut().enumerate() {
@@ -219,14 +254,27 @@ pub fn cut(photo: &Photo, crop: &Crop) -> Photo {
                     _ => (last_x - y, x),
                 };
                 let x = if crop.flip { last_x - x } else { x };
+                let seen = lens.map(|fix| (fix, fix.source([(x - centre[0]) / half, (y - centre[1]) / half])));
+                let place = |[x, y]: [f32; 2]| [x * half + centre[0], y * half + centre[1]];
+                let [x, y] = seen.map_or([x, y], |(_, at)| place(at));
                 // Khung được làm tròn theo điểm ảnh, nên cho phép lố ra một chút.
                 if (-1.5..=last_x + 1.5).contains(&x) && (-1.5..=last_y + 1.5).contains(&y) {
                     *out = sample(photo, x, y);
+                    if let Some((fix, at)) = seen {
+                        if let Some(fringes) = fix.fringes(at) {
+                            let [red, blue] = fringes.map(place);
+                            out[0] = sample(photo, red[0], red[1])[0];
+                            out[2] = sample(photo, blue[0], blue[1])[2];
+                        }
+                        // Chỗ cháy sáng vẫn là trắng, không sáng hơn trắng.
+                        let light = fix.light(at);
+                        *out = out.map(|v| (v * light).min(1.0));
+                    }
                 }
             }
         });
     }
-    Photo { width, height, pixels, gain: photo.gain }
+    Photo { width, height, pixels, gain: photo.gain, lens: None }
 }
 
 /// Nội suy Catmull-Rom qua 4×4 điểm: giữ nét hơn nội suy tuyến tính.
@@ -262,7 +310,7 @@ mod tests {
     /// Mỗi điểm ảnh mang toạ độ của chính nó.
     fn map(width: usize, height: usize) -> Photo {
         let at = |i: usize| [(i % width) as f32 / 1000.0, (i / width) as f32 / 1000.0, 0.5];
-        Photo { width, height, pixels: (0..width * height).map(at).collect(), gain: 1.0 }
+        Photo { width, height, pixels: (0..width * height).map(at).collect(), gain: 1.0, lens: None }
     }
 
     fn spot(photo: &Photo, x: usize, y: usize) -> (usize, usize) {
@@ -303,7 +351,7 @@ mod tests {
     fn straightening_leaves_no_gaps() {
         // Ảnh toàn trắng, ngoài ảnh là đen: có góc trống là thấy ngay.
         for (width, height) in [(600, 400), (400, 600), (500, 500)] {
-            let white = Photo { width, height, pixels: vec![[1.0; 3]; width * height], gain: 1.0 };
+            let white = Photo { width, height, pixels: vec![[1.0; 3]; width * height], gain: 1.0, lens: None };
             for turns in [0, 1] {
                 for angle in [-45.0, -20.0, -1.0, 0.5, 10.0, 45.0] {
                     for (x, y, w, h) in [(0.0, 0.0, 1.0, 1.0), (0.4, 0.1, 0.5, 0.5), (0.1, 0.6, 0.6, 0.4)] {
@@ -336,7 +384,8 @@ mod tests {
     fn tilts_clockwise() {
         // Đường ngang ở giữa: nghiêng theo kim đồng hồ thì đầu phải hạ xuống.
         let line = |i: usize| if (i / 200) == 50 { [1.0; 3] } else { [0.0; 3] };
-        let photo = Photo { width: 200, height: 101, pixels: (0..200 * 101).map(line).collect(), gain: 1.0 };
+        let photo =
+            Photo { width: 200, height: 101, pixels: (0..200 * 101).map(line).collect(), gain: 1.0, lens: None };
         let made = cut(&photo, &Crop { angle: 10.0, ..Crop::default() });
         let row = |x: usize| {
             (0..made.height).max_by(|a, b| made.pixels[a * 200 + x][0].total_cmp(&made.pixels[b * 200 + x][0])).unwrap()
@@ -351,7 +400,7 @@ mod tests {
         let pixels = (0..width * height)
             .map(|i| [((i % width) as f32 + 0.5) / 300.0, ((i / width) as f32 + 0.5) / 300.0, 0.0])
             .collect();
-        let photo = Photo { width, height, pixels, gain: 1.0 };
+        let photo = Photo { width, height, pixels, gain: 1.0, lens: None };
         for (turns, flip, angle) in
             (0..4).flat_map(|t| [(t, false, 0.0), (t, true, 0.0), (t, false, 8.0), (t, true, -8.0)])
         {

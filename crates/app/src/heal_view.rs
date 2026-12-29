@@ -85,13 +85,8 @@ impl Workspace {
             && !self.comparing
     }
 
-    fn heal_map(&self) -> Option<Map> {
-        let info = self.info.as_ref()?;
-        Some(Map::new(&self.params().crop, info.width, info.height))
-    }
-
     pub fn heal_rings(&self) -> Option<Rings> {
-        let map = self.is_healing().then(|| self.heal_map()).flatten()?;
+        let map = self.is_healing().then(|| self.photo_map()).flatten()?;
         Some(Rings { map, spots: self.params().spots, next: SIZES[self.heal.size] })
     }
 
@@ -105,7 +100,7 @@ impl Workspace {
         if self.heal.press.take().is_some_and(|from| far(from) > 4.) {
             return;
         }
-        let (Some(map), Some(shown), Some(path)) = (self.heal_map(), self.zoom.shown.get(), self.current.clone())
+        let (Some(map), Some(shown), Some(path)) = (self.photo_map(), self.zoom.shown.get(), self.current.clone())
         else {
             return;
         };

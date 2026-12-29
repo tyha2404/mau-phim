@@ -20,10 +20,10 @@ fn fixes_the_open_photo() {
     let dark = dir.path().join("dark.jpg");
     let tweak = Params { exposure: -2.5, ..Params::default() };
     service.pixels(PHOTO.as_ref(), &tweak, Detail::Preview).unwrap().save(&dark).unwrap();
-    let tone = service.auto_tone(&dark, &Crop::default()).unwrap();
+    let tone = service.auto_tone(&dark, &Params::default()).unwrap();
     assert!(tone.exposure > 0.3, "{tone:?}");
     assert!(light(&dark, &tone.apply(&Params::default())) > light(&dark, &Params::default()) + 15.0);
-    assert_eq!(service.auto_tone(&dark, &Crop::default()).unwrap(), tone);
+    assert_eq!(service.auto_tone(&dark, &Params::default()).unwrap(), tone);
 
     // Bàn cờ nghiêng 4 độ.
     let tilted = dir.path().join("tilted.png.jpg");
@@ -34,16 +34,19 @@ fn fixes_the_open_photo() {
         image::Rgb([if odd { 200 } else { 60 }; 3])
     });
     board.save(&tilted).unwrap();
-    let angle = service.auto_level(&tilted, &Crop::default()).unwrap().unwrap();
+    let angle = service.auto_level(&tilted, &Params::default()).unwrap().unwrap();
     assert!((angle.abs() - 4.0).abs() < 0.5, "{angle}");
-    let flipped = service.auto_level(&tilted, &Crop { flip: true, ..Crop::default() }).unwrap().unwrap();
+    let flipped = service
+        .auto_level(&tilted, &Params { crop: Crop { flip: true, ..Crop::default() }, ..Params::default() })
+        .unwrap()
+        .unwrap();
     assert!((flipped + angle).abs() < 0.5, "{flipped} {angle}");
 
     // File hỏng hoặc mất thì báo lỗi.
     let broken = dir.path().join("a.jpg");
     fs::write(&broken, "không phải ảnh").unwrap();
     for path in [broken, dir.path().join("mất.jpg")] {
-        assert!(service.auto_tone(&path, &Crop::default()).is_err());
-        assert!(service.auto_level(&path, &Crop::default()).is_err());
+        assert!(service.auto_tone(&path, &Params::default()).is_err());
+        assert!(service.auto_level(&path, &Params::default()).is_err());
     }
 }

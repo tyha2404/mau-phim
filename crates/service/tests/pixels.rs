@@ -282,7 +282,7 @@ fn areas_by_colour_match_the_export() {
     let path = copy(&dir, "m3.jpg", "IMG_1.JPG");
     let service = Service::default();
     // Lấy riêng màu bình đỏ, trong một vùng phủ cả ảnh.
-    let colour = service.colour_at(&path, [0.73, 0.22]).unwrap();
+    let colour = service.colour_at(&path, [0.73, 0.22], &Params::default()).unwrap();
     assert!(colour[0] > 2.0 * colour[1], "{colour:?}");
     let only = Some(Near { colour, spread: 40.0 });
     let shape = Shape::Round { centre: [0.5, 0.33], radius: 2.0, outside: false };

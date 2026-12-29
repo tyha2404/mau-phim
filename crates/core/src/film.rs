@@ -1027,7 +1027,7 @@ mod tests {
     fn chart(gain: f32) -> Photo {
         let step = |i: usize| decode(i as f32 / 15.0);
         let pixels = (0..4096).map(|i| [step(i % 16), step(i / 16 % 16), step(i / 256)]).collect();
-        Photo { width: 64, height: 64, pixels, gain }
+        Photo { width: 64, height: 64, pixels, gain, lens: None }
     }
 
     fn with(film: &str, strength: f32) -> Params {
@@ -1068,7 +1068,7 @@ mod tests {
             Params { mixer, ..Params::default() }
         };
         let shown = |rgb: [f32; 3], params: &Params| {
-            let photo = Photo { width: 1, height: 1, pixels: vec![rgb.map(decode)], gain: 1.0 };
+            let photo = Photo { width: 1, height: 1, pixels: vec![rgb.map(decode)], gain: 1.0, lens: None };
             develop(&photo, params).get_pixel(0, 0).0.map(|v| v as f32 / 255.0)
         };
         let far = |a: [f32; 3], b: [f32; 3]| (0..3).map(|c| (a[c] - b[c]).abs()).fold(0.0, f32::max);

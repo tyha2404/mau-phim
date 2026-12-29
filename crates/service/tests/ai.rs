@@ -7,7 +7,10 @@ use std::{
 };
 
 use base64::{Engine, prelude::BASE64_STANDARD};
-use mau_phim_core::{crop::Crop, edits::Suggestion, lang::Lang};
+use mau_phim_core::{
+    edits::{Params, Suggestion},
+    lang::Lang,
+};
 use mau_phim_service::{Failure, Service};
 use serde_json::{Value, json};
 
@@ -33,7 +36,7 @@ impl Setup {
     }
 
     fn suggest(&self, wish: &str) -> Result<Suggestion, Failure> {
-        self.service.suggest(&self.photo(), &Crop::default(), wish, None, true, Lang::Vi)
+        self.service.suggest(&self.photo(), &Params::default(), wish, None, true, Lang::Vi)
     }
 
     fn calls(&self) -> Vec<Value> {
@@ -45,14 +48,14 @@ impl Setup {
 #[test]
 fn sends_only_what_was_agreed() {
     let setup = Setup::new(Duration::from_secs(60));
-    let refused = setup.service.suggest(&setup.photo(), &Crop::default(), "", None, false, Lang::Vi).unwrap_err();
+    let refused = setup.service.suggest(&setup.photo(), &Params::default(), "", None, false, Lang::Vi).unwrap_err();
     assert_eq!(refused.kind, "consent_needed");
     assert!(setup.calls().is_empty(), "chưa đồng ý thì không gửi gì");
 
     let reference = setup.dir.path().join("mau.jpg");
     let suggestion = setup
         .service
-        .suggest(&setup.photo(), &Crop::default(), "ấm, hoài cổ", Some(&reference), true, Lang::Vi)
+        .suggest(&setup.photo(), &Params::default(), "ấm, hoài cổ", Some(&reference), true, Lang::Vi)
         .unwrap();
     assert_eq!(suggestion.params.film, "nostalgic-neg");
     assert_eq!(suggestion.wish, "ấm, hoài cổ");
@@ -85,7 +88,7 @@ fn sends_only_what_was_agreed() {
 fn ai_problems_are_explained() {
     let missing = Service::with_claude("/khong/co/claude".into(), Duration::from_secs(5));
     let setup = Setup::new(Duration::from_secs(60));
-    let failure = missing.suggest(&setup.photo(), &Crop::default(), "", None, true, Lang::Vi).unwrap_err();
+    let failure = missing.suggest(&setup.photo(), &Params::default(), "", None, true, Lang::Vi).unwrap_err();
     assert_eq!(failure.kind, "ai_missing");
     assert!(failure.message.vi.contains("Cài"), "{}", failure.message.vi);
 
@@ -129,7 +132,7 @@ fn ai_problems_are_explained() {
 #[test]
 fn reason_follows_the_language() {
     let setup = Setup::new(Duration::from_secs(60));
-    let ask = |lang| setup.service.suggest(&setup.photo(), &Crop::default(), "", None, true, lang).unwrap().reason;
+    let ask = |lang| setup.service.suggest(&setup.photo(), &Params::default(), "", None, true, lang).unwrap().reason;
     assert!(ask(Lang::Vi).contains("Ảnh hơi tối"));
     assert!(ask(Lang::En).contains("a little dark"));
     let schema = setup.calls()[1]["args"].to_string();
