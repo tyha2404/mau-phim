@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- 34 film-inspired looks across six camera makers (Fujifilm, Ricoh GR, Leica, Nikon, Sony and Canon), grouped by maker in the film tray, the macOS menu and AI suggestions.
+- Mac `.dmg` installers, a one-line install script and a Homebrew Cask.
+
 ## 0.3.2 - 2026-12-28
 
 - A quieter window: no title at the top, and the columns reach the edge.

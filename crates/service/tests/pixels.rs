@@ -287,3 +287,41 @@ fn areas_by_colour_match_the_export() {
     assert!(changed(0.73, 0.22) > 30, "bình đỏ sáng lên");
     assert!(changed(0.97, 0.48) == 0 && changed(0.05, 0.4) == 0, "vải xanh và tường giữ nguyên");
 }
+
+#[test]
+fn new_maker_films_match_export_and_keep_v1_format() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = copy(&dir, "m3.jpg", "IMG_1.JPG");
+    let service = Service::default();
+    let plain = service.pixels(&path, &Params::default(), Detail::Preview).unwrap();
+
+    // Mã màu lạ không làm hỏng ảnh và cho ra đúng như không phim (EC3).
+    let unknown = Params { film: "hang-la-2099".into(), strength: 100.0, ..Params::default() };
+    assert!(service.pixels(&path, &unknown, Detail::Preview).unwrap() == plain);
+
+    for id in ["ricoh-bleach", "leica-monochrome", "nikon-melancholic", "sony-sh", "canon-autumn"] {
+        let zero = Params { film: id.into(), strength: 0.0, ..Params::default() };
+        assert!(service.pixels(&path, &zero, Detail::Preview).unwrap() == plain, "{id} ở 0%");
+
+        let half_p = Params { film: id.into(), strength: 50.0, ..Params::default() };
+        let full_p = Params { film: id.into(), strength: 100.0, ..Params::default() };
+        let half = service.pixels(&path, &half_p, Detail::Preview).unwrap();
+        let preview = service.pixels(&path, &full_p, Detail::Preview).unwrap();
+        assert!(apart(&preview, &plain) > 2.5, "{id} phải làm đổi màu ảnh so với gốc");
+        assert!(apart(&half, &plain) > 1.0 && apart(&half, &preview) > 1.0, "{id} ở 50% nằm giữa");
+
+        let out = dir.path().join(format!("out-{id}"));
+        let file = exported(&service, &path, &full_p, &out);
+        let full = service.pixels(&path, &full_p, Detail::Full).unwrap();
+        assert!(file == through_jpeg(&full), "{id}: Full phải khớp hệt ảnh xuất");
+        assert!(apart(&preview, &develop::shrink(&file, 1600)) < 1.5, "{id}: Preview khớp ảnh xuất");
+    }
+
+    // Lưu bản chỉnh chỉ chọn màu hãng mới vẫn giữ định dạng version 1 (EC2).
+    let edit_params = Params { film: "leica-classic".into(), strength: 85.0, ..Params::default() };
+    service.save_edit(&path, &Edit { version: 1, params: edit_params.clone(), ai: None }).unwrap();
+    let raw_json: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(mau_phim_core::edits::file_for(&path)).unwrap()).unwrap();
+    assert_eq!(raw_json["version"], 1);
+    assert_eq!(service.open_photo(&path).unwrap().edit.unwrap().params, edit_params);
+}

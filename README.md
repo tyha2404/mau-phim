@@ -6,17 +6,17 @@
 
 *Màu phim* is Vietnamese for "film colour". [Đọc bằng tiếng Việt](README.vi.md) · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/tyha2404/mau-phim/issues)
 
-![Màu Phim with a photo, ten film looks below it and the sliders AI has moved](docs/img/mau-phim.png)
+![Màu Phim with a photo, six camera makers and their film looks below it, and the sliders AI has moved](docs/img/mau-phim.png)
 *Shown with a CC0 test photo and example edits.*
 
-Most RAW editors ask you to learn them first. Màu Phim opens your folder, offers nine film-inspired looks on your own photo, and explains each slider in everyday words. Ask AI for a mood and it sets the sliders for you, so you can see how the look was made and change it. It is a native app written in Rust, and it never touches your originals.
+Most RAW editors ask you to learn them first. Màu Phim opens your folder, offers 34 film-inspired looks across six camera makers (Fujifilm, Ricoh GR, Leica, Nikon, Sony and Canon) on your own photo, and explains each slider in everyday words. Ask AI for a mood and it sets the sliders for you, so you can see how the look was made and change it. It is a native app written in Rust, and it never touches your originals.
 
 > **Early version.** It is built and tested for the Canon EOS M3 on one Mac. The interface is in English and Vietnamese.
 
 ## What it does
 
 - **Opens** Canon RAW (`.CR2`) and JPEG photos, a folder at a time.
-- **Nine film-inspired looks**, each previewed on your own photo, with an adjustable strength and film grain.
+- **34 film-inspired looks across six camera makers** (Fujifilm, Ricoh GR, Leica, Nikon, Sony and Canon), each previewed on your own photo, with an adjustable strength and film grain.
 - **AI that does not repaint your photo.** It only suggests a look and slider values. Every slider it moved shows where it came from, and one step undoes it.
 
   ![AI answers, then three sliders move and leave a yellow mark from their old position](docs/img/ai-sliders.gif)
@@ -70,7 +70,7 @@ Keep the app in `/Applications`, so that macOS can show its notifications.
 |---|---|
 | ← → ↑ ↓ | Change photo |
 | ⌘1…⌘5 | Open a tab: colour, detail, areas, spots, crop |
-| 1…9, 0 | Pick a look, remove it |
+| 1…9, 0 | Pick a look in the open camera maker, remove it |
 | [ ] and ; ' | Darker/brighter, cooler/warmer |
 | Z or double-click | Zoom to 100% |
 | Pinch, mouse wheel, or ⌘ and scroll | Zoom in or out at the pointer, up to 400% |
@@ -113,4 +113,4 @@ Bug reports, RAW samples and pull requests are welcome: see [CONTRIBUTING.md](CO
 
 [GNU AGPL 3.0](LICENSE): you may use, change and share Màu Phim, and versions you share must stay open under the same license. Licenses of the libraries inside: [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
 
-The looks are made by eye and contain no Fujifilm data. Film names only describe a style. Màu Phim is not affiliated with Fujifilm, Canon or Anthropic.
+The looks are made by eye and contain no manufacturer data. Maker and look names only describe a style. Màu Phim is not affiliated with Fujifilm, Ricoh, Leica, Nikon, Sony, Canon or Anthropic.

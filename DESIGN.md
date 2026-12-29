@@ -189,7 +189,7 @@ Thanh tiêu đề trong suốt, cao 34px, không có chữ: nền mỗi cột ch
 
 - **Từ 1280px:** cột 232px, phần còn lại, 330px. Dải ảnh hai cột, lề ảnh và lề bảng 24px.
 - **Dưới 1280px:** cột 132px, phần còn lại, 264px. Dải ảnh một cột, lề 16px.
-- **Khay màu phim:** chỉ có ở mục Màu, một hàng 10 ô tỉ lệ 3:2, rộng tối đa 1024px, khe 8px. Ô không bao giờ hẹp hơn 74px; thiếu chỗ thì hàng cuộn ngang và tự cuộn tới màu đang chọn.
+- **Khay màu phim:** chỉ có ở mục Màu, rộng tối đa 1024px. Hàng trên là 6 nút chọn hãng (Fujifilm, Ricoh GR, Leica, Nikon, Sony, Canon); hàng dưới là ô `Không phim` kèm các màu của hãng đang mở (tối đa 10 ô), tỉ lệ 3:2, khe 8px. Cỡ ô tính cố định theo lưới 10 cột và không bao giờ hẹp hơn 74px để đổi hãng không làm giật chiều cao ảnh; thiếu chỗ thì hàng cuộn ngang và tự cuộn tới màu đang chọn.
 - **Bảng thông số:** hàng mục ở trên cùng đứng yên, phần giữa cuộn riêng, các khối cách nhau 20px. Nhóm nút đáy đứng yên nên "Xuất ảnh" luôn thấy được. Thông báo nổi ở đáy vùng ảnh, không nằm trong bảng.
 
 Khoảng cách trong một nhóm là 4 đến 12px, giữa các nhóm là 16 đến 24px. Tên file dài được cắt bằng dấu ba chấm hoặc xuống dòng, không đẩy nút ra ngoài.
@@ -253,8 +253,9 @@ Vẽ trong `icons.rs` trên lưới 24, nét 1.8, đầu nét và màu theo ch�
 
 ### Khay màu phim
 Mỗi màu phim được xem thử trên chính ảnh đang mở, không dùng ảnh minh hoạ.
-- **Đang chọn:** viền ngoài vàng 3px và tên màu vàng 600.
-- **Rê chuột:** ảnh mẫu còn 85%. Chưa có ảnh mẫu thì vẫn chọn được bằng tên.
+- **Hàng hãng:** sáu nút cao 24px nằm ngay trên hàng ô màu. Hãng đang mở dùng nền trắng 11% (`FACE`) và chữ trắng mực 600; hãng chứa màu đang áp trên ảnh có thêm một chấm vàng 5px.
+- **Đang chọn:** viền ngoài vàng 3px và tên màu vàng 600; tiêu đề trên bảng Màu ghi `"Hãng · Tên màu"`.
+- **Rê chuột:** ảnh mẫu còn 85%. Ảnh mẫu dựng theo hãng đang mở; chưa có ảnh mẫu thì vẫn chọn được bằng tên.
 
 ### Thanh kéo
 Một hàng gồm tên bên trái, giá trị bên phải, rãnh, rồi câu giúp. Vùng kéo cao 24px; bấm đúp để về mặc định. Khi khoá thì mờ còn 40%.
@@ -338,4 +339,4 @@ Phím hiện ở ba chỗ, đều lấy từ một bảng trong `commands.rs`: t
 - **Don't** dùng nét vẽ tay cho nút, viền ô hay biểu tượng; nét sáp chỉ khoanh ảnh đang mở và đánh dấu thanh AI kéo.
 - **Don't** bo góc hay đổ bóng cho ảnh.
 - **Don't** giữ dấu AI trên thanh mà người dùng đã tự kéo.
-- **Don't** dùng logo Fujifilm; tên màu phim chỉ để chỉ phong cách.
+- **Don't** dùng logo của các hãng máy ảnh; tên hãng và tên màu phim chỉ để chỉ phong cách.

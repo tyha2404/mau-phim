@@ -135,3 +135,31 @@ fn reason_follows_the_language() {
     let schema = setup.calls()[1]["args"].to_string();
     assert!(schema.contains("English") && !schema.contains("tiếng Việt"), "{schema}");
 }
+
+#[test]
+fn suggests_films_from_all_camera_makers() {
+    let setup = Setup::new(Duration::from_secs(60));
+    let suggestion = setup.suggest("đường phố ricoh").unwrap();
+    assert_eq!(suggestion.params.film, "ricoh-positive");
+
+    let call = &setup.calls()[0];
+    let text = call["text"].as_str().unwrap();
+    for expected in [
+        "Fujifilm · Provia",
+        "Ricoh GR · Positive Film",
+        "Leica · Monochrome",
+        "Nikon · Rich Tone Portrait",
+        "Sony · FL",
+        "Canon · Monochrome",
+    ] {
+        assert!(text.contains(expected), "prompt thiếu {expected}");
+    }
+    let args: Vec<&str> = call["args"].as_array().unwrap().iter().map(|a| a.as_str().unwrap()).collect();
+    let schema_str = args[args.iter().position(|a| *a == "--json-schema").unwrap() + 1];
+    let schema: Value = serde_json::from_str(schema_str).unwrap();
+    let allowed = schema["properties"]["film"]["enum"].as_array().unwrap();
+    assert_eq!(allowed.len(), 1 + mau_phim_core::film::FILMS.len());
+    for film in &mau_phim_core::film::FILMS {
+        assert!(allowed.iter().any(|v| v.as_str() == Some(film.id)), "schema thiếu {}", film.id);
+    }
+}

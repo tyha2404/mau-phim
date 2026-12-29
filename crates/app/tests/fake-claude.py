@@ -26,8 +26,9 @@ if "thử-hỏng" in text:
     sys.exit(0)
 if "thử-chậm" in text:
     time.sleep(2)
+chosen_film = "ricoh-positive" if ("đường phố ricoh" in text or "thử-ricoh" in text) else "nostalgic-neg"
 result(structured_output={
-    "film": "nostalgic-neg", "strength": 80, "exposure": 0.4, "contrast": 0, "highlights": -30, "shadows": 25,
+    "film": chosen_film, "strength": 80, "exposure": 0.4, "contrast": 0, "highlights": -30, "shadows": 25,
     "temperature": 20, "tint": 0, "saturation": 0, "grain": 15,
     "reason": "The photo is a little dark and cold, so I added light and some warmth."
     if "English" in text

@@ -128,7 +128,8 @@ impl Workspace {
         self.notices.dismiss("paste");
         let paths = self.picked_paths();
         if paths.is_empty() {
-            return self.change(self.params().with_look(&params), cx);
+            self.change(self.params().with_look(&params), cx);
+            return self.show_maker_in_use(cx);
         }
         self.apply(paths, params, cx);
     }
@@ -157,6 +158,7 @@ impl Workspace {
                 self.change(wanted, cx);
                 changed.push(open);
             }
+            self.show_maker_in_use(cx);
         }
         self.save_now(cx);
         cx.notify();

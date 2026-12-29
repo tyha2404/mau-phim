@@ -18,7 +18,7 @@ Chính chủ app: một lập trình viên mới mua Canon EOS M3 và **mới b�
 
 ## Product Purpose
 
-Biến ảnh Canon thành ảnh có màu kiểu phim Fujifilm mà không phải học Lightroom. AI chọn màu phim và kéo sẵn các thanh; người dùng ngắm, sửa nhẹ rồi xuất. Thành công là giữ được ít nhất 12 trên 20 đề xuất của AI mà chỉ sửa tối đa 2 thanh.
+Biến ảnh Canon thành ảnh có màu kiểu phim của 6 hãng máy ảnh nổi tiếng (Fujifilm, Ricoh GR, Leica, Nikon, Sony, Canon) mà không phải học Lightroom. AI chọn màu phim và kéo sẵn các thanh; người dùng ngắm, sửa nhẹ rồi xuất. Thành công là giữ được ít nhất 12 trên 20 đề xuất của AI mà chỉ sửa tối đa 2 thanh.
 
 ## Positioning
 
@@ -30,7 +30,7 @@ Máy Mac cá nhân, thường ngồi lâu với một ảnh. Ảnh vào từ th�
 
 ## Capabilities and Constraints
 
-- Mở CR2 của Canon EOS M3 và JPEG; 9 màu phim; 8 thanh thông số và cường độ phim; xuất JPEG
+- Mở CR2 của Canon EOS M3 và JPEG; 34 màu phim chia theo 6 hãng máy ảnh (mỗi hãng tối đa 9 màu); các thanh thông số, cường độ và hạt phim; cắt xoay, chỉnh vùng và xoá vết; xuất JPEG
 - AI chỉ chạy khi bấm nút, dùng tài khoản Claude trên máy; gửi bản thu nhỏ đã bỏ thông tin chụp
 - Không bao giờ sửa file gốc
 - Cửa sổ nhỏ nhất 960×640
@@ -41,7 +41,7 @@ Máy Mac cá nhân, thường ngồi lâu với một ảnh. Ảnh vào từ th�
 ## Brand Commitments
 
 - Tên: Màu Phim. Giao diện tiếng Việt.
-- Tên màu Fujifilm chỉ để chỉ phong cách. Không dùng logo Fujifilm, không nói app là của họ hay giống tuyệt đối.
+- Tên hãng và tên chế độ màu (Fujifilm, Ricoh GR, Leica, Nikon, Sony, Canon) chỉ để chỉ phong cách. Không dùng logo hãng, không sao chép dữ liệu của hãng và không nói app liên kết với họ hay giống tuyệt đối.
 
 ## Evidence on Hand
 

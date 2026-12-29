@@ -177,7 +177,8 @@ impl Workspace {
         let Some(look) = self.find_look(name).filter(|_| self.is_open()) else { return };
         let paths = self.picked_paths();
         if paths.is_empty() {
-            return self.change(self.params().with_look(&look.params), cx);
+            self.change(self.params().with_look(&look.params), cx);
+            return self.show_maker_in_use(cx);
         }
         self.apply(paths, look.params, cx);
     }

@@ -182,7 +182,8 @@ fn language(lang: Lang) -> &'static str {
 }
 
 fn prompt(wish: &str, has_reference: bool, lang: Lang) -> String {
-    let films: String = film::FILMS.iter().map(|f| format!("- {}: {}. {}\n", f.id, f.name, f.description.vi)).collect();
+    let films: String =
+        film::FILMS.iter().map(|f| format!("- {}: {}. {}\n", f.id, f.title(), f.description.vi)).collect();
     let sliders: String = SLIDERS.iter().map(|(name, help)| format!("- {name}: {help}\n")).collect();
     let reference = if has_reference {
         "Ảnh thứ hai là ảnh mẫu: đưa màu sắc, độ sáng và độ tương phản của ảnh thứ nhất lại gần ảnh mẫu.\n"

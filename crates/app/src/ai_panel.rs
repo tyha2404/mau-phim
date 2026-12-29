@@ -190,6 +190,9 @@ impl Workspace {
             history.change(params, false);
             true
         });
+        if self.current.as_ref() == Some(&path) {
+            self.show_maker_in_use(cx);
+        }
     }
 
     fn start_glide(&mut self, from: Params, cx: &mut Context<Self>) {

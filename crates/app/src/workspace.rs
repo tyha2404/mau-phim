@@ -117,6 +117,8 @@ pub struct Workspace {
     pub(crate) cropping: Option<Cropping>,
     pub(crate) comparing: bool,
     pub(crate) samples: HashMap<&'static str, Arc<RenderImage>>,
+    sampling_films: HashSet<&'static str>,
+    pub(crate) maker: film::Maker,
     queue: RenderQueue<Draw>,
     settle: Option<Task<()>>,
     pub(crate) zoom: Zoom,
@@ -221,13 +223,13 @@ pub fn stem(path: &Path) -> String {
     path.file_stem().unwrap_or_default().to_string_lossy().into_owned()
 }
 
-fn use_language(language: Language, cx: &App) {
+fn use_language(language: Language, maker: film::Maker, cx: &App) {
     lang::use_lang(match language {
         Language::System => lang::system(),
         Language::Vi => Lang::Vi,
         Language::En => Lang::En,
     });
-    cx.set_menus(menus(language));
+    cx.set_menus(menus_for(language, maker));
 }
 
 fn why_not_saved(error: &Failure) -> Say {
@@ -263,7 +265,8 @@ impl Workspace {
         let settings = settings_file.as_deref().map(Settings::load).unwrap_or_default();
         let shelf = settings_file.as_deref().and_then(Path::parent).map(|folder| folder.join("looks"));
         let looks = Looks::new(shelf, window, cx);
-        use_language(settings.language, cx);
+        let maker = film::Maker::default();
+        use_language(settings.language, maker, cx);
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         // Nút đang được chọn biến mất thì phím vẫn phải có chỗ nhận.
@@ -318,6 +321,8 @@ impl Workspace {
             cropping: None,
             comparing: false,
             samples: HashMap::new(),
+            sampling_films: HashSet::new(),
+            maker,
             queue: RenderQueue::default(),
             settle: None,
             zoom: Zoom::default(),
@@ -374,7 +379,7 @@ impl Workspace {
     pub fn set_language(&mut self, language: Language, window: &mut Window, cx: &mut Context<Self>) {
         self.settings.language = language;
         self.save_settings(cx);
-        use_language(language, cx);
+        use_language(language, self.maker, cx);
         self.ai.translate(window, cx);
         cx.notify();
     }
@@ -530,6 +535,7 @@ impl Workspace {
         self.stop_glide();
         self.leave_zoom(cx);
         self.save_now(cx);
+        self.sampling_films.clear();
         let samples = std::mem::take(&mut self.samples).into_values();
         for image in self.edited.take().into_iter().chain(self.original.take()).chain(samples) {
             drop_later(image, cx);
@@ -592,11 +598,13 @@ impl Workspace {
                 let shown = params.clone();
                 let history = this.edits.entry(path.clone()).or_insert_with(|| History::new(params));
                 let latest = history.now().clone();
+                let latest_film = latest.film.clone();
                 this.info = Some(opened);
                 this.original = plain.then(|| picture.clone());
                 this.shown_crop = shown.crop;
                 this.original_crop = shown.crop;
                 this.edited = Some(picture);
+                this.sync_maker(&latest_film, cx);
                 // AI có thể vừa trả lời cho ảnh này trong lúc ảnh đang được đọc.
                 if latest != shown {
                     this.draw(Draw { params: latest, detail: Detail::Preview }, cx);
@@ -618,15 +626,69 @@ impl Workspace {
                     return;
                 }
             }
-            for (id, _, _) in films::all() {
+            this.update(cx, |this, cx| {
+                if this.photo_round == round {
+                    this.ensure_samples(cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    pub fn pick_maker(&mut self, maker: film::Maker, cx: &mut Context<Self>) {
+        if self.maker == maker {
+            return;
+        }
+        self.maker = maker;
+        self.film_at.set(0);
+        self.films.scroll_to_item(0);
+        cx.set_menus(menus_for(self.settings.language, self.maker));
+        self.ensure_samples(cx);
+        cx.notify();
+    }
+
+    /// Chuyển khay sang hãng của `film_id`; nếu ảnh chưa dùng phim (`none`) thì giữ hãng đang xem.
+    pub fn sync_maker(&mut self, film_id: &str, cx: &mut Context<Self>) {
+        if let Some(film) = film::by_id(film_id) {
+            self.pick_maker(film.maker, cx);
+        }
+    }
+
+    /// Như `sync_maker` cho màu đang áp: vừa nhận một kiểu thì khay phải cho thấy màu của kiểu đó,
+    /// kể cả khi nó trùng với màu cũ.
+    pub fn show_maker_in_use(&mut self, cx: &mut Context<Self>) {
+        self.sync_maker(&self.params().film, cx);
+    }
+
+    /// Dựng bổ sung các ảnh mẫu còn thiếu của hãng đang xem cho ảnh hiện tại.
+    pub fn ensure_samples(&mut self, cx: &mut Context<Self>) {
+        let Some(path) = self.current.clone().filter(|_| self.info.is_some()) else { return };
+        let needed: Vec<&'static str> = films::for_maker(self.maker)
+            .map(|(id, _, _)| id)
+            .filter(|id| !self.samples.contains_key(id) && self.sampling_films.insert(id))
+            .collect();
+        if needed.is_empty() {
+            return;
+        }
+        let (service, round) = (self.service.clone(), self.photo_round);
+        cx.spawn(async move |this, cx| {
+            for id in needed {
                 let params = Params { film: id.into(), ..Params::default() };
+                let job = {
+                    let (service, path) = (service.clone(), path.clone());
+                    move || Ok(to_render(service.pixels(&path, &params, Detail::Sample(SAMPLE))?))
+                };
                 // Thiếu một ảnh mẫu thì vẫn chọn được màu đó bằng tên.
-                let Ok(image) = work(cx, draw(params, Detail::Sample(SAMPLE))).await else { continue };
+                let drawn = work(cx, job).await.ok();
                 let current = this.update(cx, |this, cx| {
                     let current = this.photo_round == round;
                     if current {
-                        this.samples.insert(id, image);
-                        cx.notify();
+                        this.sampling_films.remove(id);
+                        if let Some(image) = drawn {
+                            this.samples.insert(id, image);
+                            cx.notify();
+                        }
                     }
                     current
                 });
@@ -716,6 +778,7 @@ impl Workspace {
         step: impl FnOnce(&mut History<Params>) -> bool,
     ) {
         let Some(history) = self.edits.get_mut(path) else { return };
+        let old_film = history.now().film.clone();
         if !step(history) {
             return;
         }
@@ -725,6 +788,9 @@ impl Workspace {
         // Ảnh khác đang trên màn hình, hoặc ảnh này còn đang được đọc.
         if self.current.as_deref() != Some(path) || self.info.is_none() {
             return;
+        }
+        if params.film != old_film {
+            self.sync_maker(&params.film, cx);
         }
         let exact = Draw { params: params.clone(), detail: self.exact() };
         // Lúc phóng thì bản nháp quá mờ để soi, nên dựng thẳng cỡ đầy đủ.
@@ -1040,10 +1106,10 @@ impl Workspace {
         let pad = px(if wide { 24. } else { 16. });
         let (name, description) = film::by_id(&params.film).map_or(
             (
-                tr("Không phim", "No film"),
+                tr("Không phim", "No film").to_string(),
                 tr("Chọn một màu phim ở dưới ảnh để bắt đầu.", "Pick a film look below the photo to start."),
             ),
-            |film| (film.name, film.description.text()),
+            |film| (film.title(), film.description.text()),
         );
         let details = self.info.as_ref().zip(self.current.as_ref()).map(|(info, path)| {
             let (width, height) = params.crop.size(info.width, info.height);
@@ -1103,6 +1169,10 @@ impl Workspace {
             Tool::Colour => vec![
                 self.render_ai(cx).into_any_element(),
                 div()
+                    .id("film-heading")
+                    .test_support()
+                    .aria_label(name.clone())
+                    .aria_description(description)
                     .child(div().title().child(name))
                     .child(div().text_color(colour(QUIET)).child(description))
                     .into_any_element(),
@@ -1235,8 +1305,14 @@ impl Render for Workspace {
                 this.on_action(cx.listener(|this, _: &Compare, window, cx| this.start_versus(window, cx)))
                     .on_action(cx.listener(|this, _: &ToggleZoom, _, cx| this.toggle_zoom(None, cx)))
                     .on_action(cx.listener(|this, film: &PickFilm, _, cx| {
-                        if let Some((id, _, _)) = films::all().nth(film.0) {
+                        if let Some((id, _, _)) = films::for_maker(this.maker).nth(film.0) {
                             this.pick_film(id, cx);
+                        }
+                    }))
+                    .on_action(cx.listener(|this, chosen: &ChooseFilm, _, cx| {
+                        if let Some(film) = film::FILMS.get(chosen.0) {
+                            this.pick_maker(film.maker, cx);
+                            this.pick_film(film.id, cx);
                         }
                     }))
                     .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo(cx)))

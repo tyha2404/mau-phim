@@ -2,12 +2,12 @@
 
 [English](README.md) · [Lịch sử thay đổi](CHANGELOG.md) · [Báo lỗi](https://github.com/tyha2404/mau-phim/issues)
 
-![Màu Phim với một ảnh, mười màu phim và các thanh AI đã kéo](docs/img/mau-phim-vi.png)
+![Màu Phim với một ảnh, sáu hãng máy ảnh cùng các màu phim, và các thanh AI đã kéo](docs/img/mau-phim-vi.png)
 *Ảnh thử theo giấy phép CC0, bản chỉnh là ví dụ.*
 
 **App chỉnh ảnh cho người mới trên macOS: ít nút, mỗi thanh có một câu giải thích, AI kéo thanh và cho xem nó đã kéo gì.**
 
-Màu Phim là mã nguồn mở. App mở ảnh RAW (`.CR2`) của Canon EOS M3 hoặc JPEG, chọn một trong 9 màu gợi theo phim Fujifilm, để AI kéo sẵn các thanh rồi sửa lại theo ý mình.
+Màu Phim là mã nguồn mở. App mở ảnh RAW (`.CR2`) của Canon EOS M3 hoặc JPEG, chọn một trong 34 màu gợi theo phong cách của 6 hãng máy ảnh (Fujifilm, Ricoh GR, Leica, Nikon, Sony, Canon), để AI kéo sẵn các thanh rồi sửa lại theo ý mình.
 
 App không bao giờ sửa ảnh gốc. Bản chỉnh nằm trong thư mục ẩn `.mauphim` cạnh ảnh, nên chép cả thư mục ảnh đi nơi khác thì bản chỉnh đi theo.
 
@@ -34,7 +34,7 @@ Hoặc tải gói `.dmg` hay `.zip` mới nhất ở [Releases](https://github.c
 |---|---|
 | ← → ↑ ↓ | Đổi ảnh |
 | ⌘1…⌘5 | Mở mục: màu, chi tiết, vùng, xoá vết, cắt |
-| 1…9, 0 | Chọn màu phim, bỏ màu phim |
+| 1…9, 0 | Chọn màu phim trong hãng đang mở, bỏ màu phim |
 | [ ] và ; ' | Tối/sáng, lạnh/ấm |
 | Z hoặc bấm đúp vào ảnh | Phóng to 100%, rồi kéo để xem chỗ khác |
 | Chụm hai ngón, bánh xe chuột, hoặc ⌘ và cuộn | Phóng to, thu nhỏ tại chỗ con trỏ, tới 400% |
@@ -84,4 +84,4 @@ Nhiều mục lấy cảm hứng từ [RapidRAW](https://github.com/CyberTimon/R
 
 [GNU AGPL 3.0](LICENSE): bạn được dùng, sửa và chia sẻ; bản bạn chia sẻ cũng phải mở mã nguồn theo cùng giấy phép. Giấy phép của các thư viện: [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
 
-Màu phim là bản tự dựng theo mắt, không chép dữ liệu của Fujifilm; tên phim chỉ để chỉ phong cách. App không liên quan tới Fujifilm, Canon hay Anthropic.
+Màu phim là bản tự dựng theo mắt, không chép dữ liệu của hãng nào; tên hãng và tên màu chỉ để chỉ phong cách. App không liên quan tới Fujifilm, Ricoh, Leica, Nikon, Sony, Canon hay Anthropic.

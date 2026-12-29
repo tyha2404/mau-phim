@@ -61,7 +61,7 @@ fn every_shortcut_works(cx: &mut TestAppContext) {
         assert_eq!(cx.read_entity(&bench.view, |view, _| view.tool()), tool, "{key}");
     }
 
-    let films: Vec<_> = crate::films::all().map(|(id, _, _)| id).collect();
+    let films: Vec<_> = crate::films::for_maker(Default::default()).map(|(id, _, _)| id).collect();
     for (at, key) in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"].into_iter().enumerate().rev() {
         press(cx, key);
         assert_eq!(film(&bench, cx), films[at]);
