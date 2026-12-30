@@ -19,7 +19,9 @@ use rawler::{
 use rayon::prelude::*;
 
 use crate::{
-    Error, Result, develop,
+    Error, Result,
+    colours::{self, Match},
+    develop,
     lens::{self, Done, Fix, Help},
 };
 
@@ -33,6 +35,8 @@ pub struct Photo {
     pub gain: f32,
     /// Cách sửa ống kính cho ảnh này. Ảnh đã nắn thì không còn, để không nắn hai lần.
     pub lens: Option<Fix>,
+    /// Cách đưa màu RAW về màu như máy ảnh; `None` với JPEG, hoặc khi không học được.
+    pub colours: Option<Match>,
 }
 
 pub fn is_raw(path: &Path) -> bool {
@@ -74,6 +78,15 @@ pub fn open_small(path: &Path, long_edge: u32) -> Result<(Photo, (usize, usize))
     Ok((Photo { lens, ..from_image(&small) }.turned(turn), whole))
 }
 
+/// Ảnh như máy ảnh đã ghi, chưa xoay, và nó có phải ảnh dọc không. Với RAW là JPEG cất trong file.
+pub fn open_shown(path: &Path) -> Result<(RgbImage, bool)> {
+    let data = fs::read(path)?;
+    let turned = orientation(read_exif(&data).as_ref()) >= 5;
+    let image = if is_raw(path) { read_camera_jpeg(data)? } else { decode_jpeg(&data)? };
+    let tall = (image.height() > image.width()) != turned;
+    Ok((image, tall))
+}
+
 fn read_camera_jpeg(data: Vec<u8>) -> Result<RgbImage> {
     let find = move || {
         let source = RawSource::new_from_slice(&data);
@@ -96,7 +109,14 @@ fn decode_jpeg(data: &[u8]) -> Result<RgbImage> {
 fn from_image(image: &RgbImage) -> Photo {
     let linear: Vec<f32> = (0..=255).map(|v| develop::decode(v as f32 / 255.0)).collect();
     let pixels = image.as_raw().par_chunks_exact(3).map(|p| [0, 1, 2].map(|c| linear[p[c] as usize])).collect();
-    Photo { width: image.width() as usize, height: image.height() as usize, pixels, gain: 1.0, lens: None }
+    Photo {
+        width: image.width() as usize,
+        height: image.height() as usize,
+        pixels,
+        gain: 1.0,
+        lens: None,
+        colours: None,
+    }
 }
 
 fn read_raw(data: Vec<u8>) -> Result<Photo> {
@@ -168,8 +188,10 @@ fn decode_raw(data: Vec<u8>) -> Result<Photo> {
             to_srgb.map(|row| (row[0] * c[0] + row[1] * c[1] + row[2] * c[2]).clamp(0.0, 1.0))
         })
         .collect();
-    let gain = camera.map_or(2.0, |jpeg| develop::gain_to_match(median(&pixels), median_of(&jpeg.to_rgb8())));
-    Ok(Photo { width: size.w, height: size.h, pixels, gain, lens: None })
+    let camera = camera.map(|jpeg| jpeg.into_rgb8());
+    let gain = camera.as_ref().map_or(2.0, |jpeg| develop::gain_to_match(median(&pixels), median_of(jpeg)));
+    let colours = camera.and_then(|jpeg| Match::learn(&colours::pairs(&pixels, size.w, size.h, &jpeg), gain));
+    Ok(Photo { width: size.w, height: size.h, pixels, gain, lens: None, colours })
 }
 
 /// Cân bằng trắng cho một điểm ảnh của cảm biến (0..1). Kênh nào đã bão hoà thì không còn tin được,
@@ -311,7 +333,7 @@ impl Photo {
                 *pixel = sum.map(|v: f32| (v / count).powi(2));
             }
         });
-        Self { width, height, pixels, gain: self.gain, lens: self.lens }
+        Self { width, height, pixels, gain: self.gain, lens: self.lens, colours: self.colours }
     }
 
     fn turned(self, orientation: u32) -> Self {
@@ -334,7 +356,7 @@ impl Photo {
                 *pixel = self.pixels[sy * w + sx];
             }
         });
-        Self { width, height, pixels, gain: self.gain, lens: self.lens }
+        Self { width, height, pixels, gain: self.gain, lens: self.lens, colours: self.colours }
     }
 }
 

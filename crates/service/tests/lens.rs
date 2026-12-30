@@ -144,7 +144,8 @@ fn raw_gets_all_three() {
     let all = Help::Ready { name: m3::LENS.into(), bend: true, corners: true, fringe: true };
     assert_eq!((opened.lens_help, opened.width, opened.height), (all, 6000, 4000));
 
-    let look = |lens| Params { lens, ..Params::default() };
+    // Đo trên nền dịu: đường cong của máy ép vùng sáng, nên góc tối ít thấy hơn.
+    let look = |lens| Params { lens, soft: true, ..Params::default() };
     let full = service.pixels(&path, &look(true), Detail::Preview).unwrap();
     for detail in [Detail::Draft, Detail::Preview] {
         let (off, on) =

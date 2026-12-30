@@ -55,7 +55,7 @@ impl Workspace {
                     .when(in_use, |this| this.aria_description(tr("đang dùng", "in use")))
                     .focusable()
                     .tab_index(0)
-                    .focus_visible(|s| ring(s, TRAY))
+                    .focus_visible(ring)
                     .flex_shrink_0()
                     .h(px(24.))
                     .px_2()
@@ -133,7 +133,7 @@ impl Workspace {
                             .child(name),
                     )
                     .rounded(px(4.))
-                    .focus_visible(|s| ring(s, TRAY))
+                    .focus_visible(ring)
                     .tooltip(move |window, cx| Tooltip::new(tip.clone()).build(window, cx))
                     .on_click(cx.listener(move |this, event: &gpui_kit::ClickEvent, window, cx| {
                         // Bấm chuột xong thì phím cách lại là chọn ảnh.

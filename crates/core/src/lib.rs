@@ -2,6 +2,8 @@
 
 pub mod areas;
 pub mod auto;
+pub mod best;
+pub mod colours;
 pub mod crop;
 pub mod curves;
 pub mod detail;

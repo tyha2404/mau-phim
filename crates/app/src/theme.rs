@@ -44,16 +44,15 @@ pub fn overlay() -> Rgba {
     rgba(0x0e0e0eb3)
 }
 
-/// Vòng tiêu điểm khi đi bằng bàn phím: vòng trắng, cách ra bằng một vòng màu nền `ground`.
-pub fn ring<S: Styled>(style: S, ground: u32) -> S {
-    let layer = |spread: f32, hue: u32| BoxShadow {
-        color: rgb(hue).into(),
+/// Tiêu điểm khi đi bằng bàn phím: một nét trắng 1px sát mép, bấm chuột thì không có.
+pub fn ring<S: Styled>(style: S) -> S {
+    style.shadow(vec![BoxShadow {
+        color: rgb(INK).into(),
         offset: point(px(0.), px(0.)),
         blur_radius: px(0.),
-        spread_radius: px(spread),
+        spread_radius: px(1.),
         inset: false,
-    };
-    style.shadow(vec![layer(4., INK), layer(2., ground)])
+    }])
 }
 
 /// Cỡ chữ của DESIGN.md: cỡ và chiều cao dòng luôn đi cùng nhau.
@@ -90,6 +89,8 @@ pub fn apply(cx: &mut App) {
         theme.colors.foreground = hsla(INK);
         theme.colors.muted_foreground = hsla(QUIET);
         theme.colors.input = hsla(LINE);
+        // Ô nhập đang gõ chỉ đậm viền của chính nó, không có vòng ngoài.
+        theme.focus_ring = false;
         theme.colors.ring = hsla(INK);
         theme.colors.caret = hsla(INK);
     });

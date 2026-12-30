@@ -24,7 +24,8 @@ fn edits_survive_a_restart() {
     assert_eq!(load(&photo).unwrap(), None);
     save(&photo, &edit(1.0)).unwrap();
     save(&photo, &edit(1.5)).unwrap();
-    assert_eq!(load(&photo).unwrap(), Some(edit(1.5)));
+    // Bản chỉnh của ảnh RAW luôn mang số 7.
+    assert_eq!(load(&photo).unwrap(), Some(Edit { version: 7, ..edit(1.5) }));
     assert_eq!(file_for(&photo), dir.path().join(".mauphim/Ảnh 1.CR2.json"));
     let left: Vec<_> = fs::read_dir(dir.path().join(".mauphim")).unwrap().map(|e| e.unwrap().file_name()).collect();
     assert_eq!(left, ["Ảnh 1.CR2.json"], "không để lại file tạm");
@@ -35,7 +36,7 @@ fn edits_survive_a_restart() {
     assert_eq!(load(&photo).unwrap(), None, "file hỏng thì bắt đầu lại");
     save(&photo, &edit(0.5)).unwrap();
 
-    let newer = r#"{"version": 7, "params": "kiểu mới"}"#;
+    let newer = r#"{"version": 8, "params": "kiểu mới"}"#;
     fs::write(file_for(&photo), newer).unwrap();
     assert!(matches!(load(&photo), Err(Error::NewerVersion)));
     assert!(matches!(save(&photo, &edit(0.0)), Err(Error::NewerVersion)));

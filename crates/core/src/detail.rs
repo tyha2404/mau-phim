@@ -98,7 +98,7 @@ pub fn clean(photo: &Photo, amount: f32, scale: f32) -> Photo {
             *out = [r, g, b].map(|v| v.max(0.0).powi(2) / photo.gain);
         }
     });
-    Photo { width, height, pixels, gain: photo.gain, lens: photo.lens }
+    Photo { width, height, pixels, gain: photo.gain, lens: photo.lens, colours: photo.colours }
 }
 
 /// Nền sáng tối của ảnh, tính ở cỡ nhỏ rồi trải ra. Rõ là làm chi tiết tách khỏi nền này.
@@ -250,7 +250,14 @@ mod tests {
             let grey = if i % SIDE < SIDE / 2 { 0.3 } else { 0.6 };
             [0, 1, 2].map(|c| decode((grey + noise(i * 3 + c) * level).clamp(0.0, 1.0)))
         };
-        Photo { width: SIDE, height: SIDE, pixels: (0..SIDE * SIDE).map(at).collect(), gain: 1.0, lens: None }
+        Photo {
+            width: SIDE,
+            height: SIDE,
+            pixels: (0..SIDE * SIDE).map(at).collect(),
+            gain: 1.0,
+            lens: None,
+            colours: None,
+        }
     }
 
     /// Độ lệch chuẩn trong nửa trái, theo giá trị hiển thị.
@@ -292,7 +299,14 @@ mod tests {
             let texture = if x < 80.0 && y % 40 < 20 { 0.03 * (x / 2.0).sin() } else { 0.0 };
             [decode(0.3 + 0.4 * t * t * (3.0 - 2.0 * t) + texture); 3]
         };
-        Photo { width: SIDE, height: SIDE, pixels: (0..SIDE * SIDE).map(at).collect(), gain: 1.0, lens: None }
+        Photo {
+            width: SIDE,
+            height: SIDE,
+            pixels: (0..SIDE * SIDE).map(at).collect(),
+            gain: 1.0,
+            lens: None,
+            colours: None,
+        }
     }
 
     #[test]

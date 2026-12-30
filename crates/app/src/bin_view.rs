@@ -120,6 +120,7 @@ impl Workspace {
         if self.show == Show::Only(Mark::Reject) && self.rejected().is_empty() {
             self.show = Show::All;
         }
+        self.rejudge(gone);
         self.sift();
         self.drop_hidden_picks();
         match (open, next) {

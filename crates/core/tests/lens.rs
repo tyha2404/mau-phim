@@ -88,7 +88,7 @@ fn corners_and_fringes_go_away() {
     let shot = Shot { focal: Some(15.0), aperture: Some(22.0), ..Shot::default() };
     let info = Info { camera: Some("Canon EOS M3".into()), lens: Some(m3::LENS.into()), shot, ..Info::default() };
     let (lens, _) = lens::find(&info, (width, height), true);
-    let photo = Photo { width, height, pixels: (0..width * height).map(at).collect(), gain: 1.0, lens };
+    let photo = Photo { width, height, pixels: (0..width * height).map(at).collect(), gain: 1.0, lens, colours: None };
     let fringe = |params: &Params| {
         let image = develop::develop(&photo, params);
         let rows = image.enumerate_pixels().filter(|(x, y, _)| (100..400).contains(x) && (300..1200).contains(y));

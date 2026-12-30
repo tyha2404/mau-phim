@@ -274,7 +274,7 @@ pub fn cut_through(photo: &Photo, crop: &Crop, lens: Option<&Fix>) -> Photo {
             }
         });
     }
-    Photo { width, height, pixels, gain: photo.gain, lens: None }
+    Photo { width, height, pixels, gain: photo.gain, lens: None, colours: photo.colours }
 }
 
 /// Nội suy Catmull-Rom qua 4×4 điểm: giữ nét hơn nội suy tuyến tính.
@@ -310,7 +310,7 @@ mod tests {
     /// Mỗi điểm ảnh mang toạ độ của chính nó.
     fn map(width: usize, height: usize) -> Photo {
         let at = |i: usize| [(i % width) as f32 / 1000.0, (i / width) as f32 / 1000.0, 0.5];
-        Photo { width, height, pixels: (0..width * height).map(at).collect(), gain: 1.0, lens: None }
+        Photo { width, height, pixels: (0..width * height).map(at).collect(), gain: 1.0, lens: None, colours: None }
     }
 
     fn spot(photo: &Photo, x: usize, y: usize) -> (usize, usize) {
@@ -351,7 +351,8 @@ mod tests {
     fn straightening_leaves_no_gaps() {
         // Ảnh toàn trắng, ngoài ảnh là đen: có góc trống là thấy ngay.
         for (width, height) in [(600, 400), (400, 600), (500, 500)] {
-            let white = Photo { width, height, pixels: vec![[1.0; 3]; width * height], gain: 1.0, lens: None };
+            let white =
+                Photo { width, height, pixels: vec![[1.0; 3]; width * height], gain: 1.0, lens: None, colours: None };
             for turns in [0, 1] {
                 for angle in [-45.0, -20.0, -1.0, 0.5, 10.0, 45.0] {
                     for (x, y, w, h) in [(0.0, 0.0, 1.0, 1.0), (0.4, 0.1, 0.5, 0.5), (0.1, 0.6, 0.6, 0.4)] {
@@ -384,8 +385,14 @@ mod tests {
     fn tilts_clockwise() {
         // Đường ngang ở giữa: nghiêng theo kim đồng hồ thì đầu phải hạ xuống.
         let line = |i: usize| if (i / 200) == 50 { [1.0; 3] } else { [0.0; 3] };
-        let photo =
-            Photo { width: 200, height: 101, pixels: (0..200 * 101).map(line).collect(), gain: 1.0, lens: None };
+        let photo = Photo {
+            width: 200,
+            height: 101,
+            pixels: (0..200 * 101).map(line).collect(),
+            gain: 1.0,
+            lens: None,
+            colours: None,
+        };
         let made = cut(&photo, &Crop { angle: 10.0, ..Crop::default() });
         let row = |x: usize| {
             (0..made.height).max_by(|a, b| made.pixels[a * 200 + x][0].total_cmp(&made.pixels[b * 200 + x][0])).unwrap()
@@ -400,7 +407,7 @@ mod tests {
         let pixels = (0..width * height)
             .map(|i| [((i % width) as f32 + 0.5) / 300.0, ((i / width) as f32 + 0.5) / 300.0, 0.0])
             .collect();
-        let photo = Photo { width, height, pixels, gain: 1.0, lens: None };
+        let photo = Photo { width, height, pixels, gain: 1.0, lens: None, colours: None };
         for (turns, flip, angle) in
             (0..4).flat_map(|t| [(t, false, 0.0), (t, true, 0.0), (t, false, 8.0), (t, true, -8.0)])
         {

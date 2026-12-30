@@ -202,7 +202,7 @@ mod tests {
                 [0.3 + y / 600.0, 0.5 + y / 800.0, 0.8 - x / 2000.0].map(|v| decode((v + noise) * light))
             })
             .collect();
-        Photo { width, height, pixels, gain: 1.0, lens: None }
+        Photo { width, height, pixels, gain: 1.0, lens: None, colours: None }
     }
 
     /// Chênh lớn nhất trên thang 0..1 hiển thị gần đúng.
@@ -241,7 +241,7 @@ mod tests {
         assert!(left < 0.05, "còn lệch {left}");
 
         // Vết to hơn cả ảnh thì không có chỗ để lấy.
-        let tiny = Photo { width: 8, height: 8, pixels: vec![[0.5; 3]; 64], gain: 1.0, lens: None };
+        let tiny = Photo { width: 8, height: 8, pixels: vec![[0.5; 3]; 64], gain: 1.0, lens: None, colours: None };
         assert_eq!(find(&tiny, [0.5, 0.5], 0.4, &[], 0), None);
 
         // Số lạ từ file hỏng.

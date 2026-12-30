@@ -1,37 +1,28 @@
 # Việc để làm sau
 
-Đã làm tới spec 015 (sửa ống kính EF-M 15-45mm). Danh sách này xếp theo mức có ích với người mới chỉnh ảnh. Mỗi tính năng làm theo quy trình spec trước, test trước (`docs/sdd-tdd.md`). Nhiều ý lấy từ [RapidRAW](https://github.com/CyberTimon/RapidRAW).
+Đã làm tới spec 017 (tìm ảnh nét nhất). Danh sách này xếp theo mức có ích với người mới chỉnh ảnh. Mỗi tính năng làm theo quy trình spec trước, test trước (`docs/sdd-tdd.md`). Nhiều ý lấy từ [RapidRAW](https://github.com/CyberTimon/RapidRAW).
 
 ## Tính năng
 
-### 1. Tìm ảnh đẹp nhất trong loạt ảnh giống nhau
-
-Một buổi chụp có nhiều tấm gần như nhau. App xem cả thư mục ngay trên máy, gom các tấm chụp liền nhau và giống nhau, chỉ ra tấm nét nhất mỗi nhóm và tấm bị mờ. App chỉ gợi ý, không tự loại, xoá hay di chuyển ảnh.
-
-- Đã có code thử ở nhánh `011-best-shots` (chỉ có trên máy): `crates/core/src/best.rs` và `crates/core/examples/best.rs`. **Chưa có spec, chưa có test, chưa chạy ra kết quả lần nào.**
-- Gom nhóm: so bản tí hon của ảnh, cùng chiều, chụp cách nhau tối đa 2 phút.
-- Độ nét: so chi tiết mảnh với chi tiết thô ở những ô rõ nhất, để nền mờ có chủ ý không bị coi là ảnh mờ.
-- Cần làm trước khi viết spec: chạy trên ảnh thật để chọn ngưỡng giống nhau (đang là 0,75) và ngưỡng mờ.
-- Giao diện dự kiến: một dòng bấm trong dải ảnh, có tiến độ và nút thôi; xong thì lọc được "chỉ hiện ảnh nên xem".
-
-### 2. Thêm cách chọn vùng
+### 1. Thêm cách chọn vùng
 
 - Cọ tô vùng bằng tay.
 - Tự nhận ra trời hoặc người. Cần một mô hình chạy trên máy; phải xem giấy phép và dung lượng trước.
 - Phủ màu lên ảnh để thấy phần nào đang được chọn.
 
-### 3. Dựng thẳng nhà cửa
+### 2. Dựng thẳng nhà cửa
 
 Chụp ngước lên thì nhà bị chụm lại ở trên. Cần nắn phối cảnh; "Tự làm thẳng" hiện chỉ xoay ảnh.
 
-### 4. Ống kính, máy ảnh và định dạng
+### 3. Ống kính, máy ảnh và định dạng
 
 - Sửa ống kính cho lens khác: đã có cho EF-M 15-45mm trên EOS M3 (`crates/core/src/lens.rs`), số đo lấy từ Lensfun. Cả JPEG đã đổi cỡ và tỉ lệ 4:3, 16:9, 1:1 cũng chưa hỗ trợ.
 - Thêm máy ảnh ngoài Canon CR2. Mỗi máy cần một ảnh RAW mẫu có giấy phép dùng được.
 - Xuất thêm định dạng khác JPEG.
 
-### 5. Ý nhỏ
+### 4. Ý nhỏ
 
+- Tìm ảnh nét nhất: nhận ra mắt nhắm, và nhớ nhãn sau khi đóng thư mục.
 - Xoá vết: kéo chỗ lấy mẫu bằng tay, và tô vệt dài như dây điện.
 
 ## Phát hành

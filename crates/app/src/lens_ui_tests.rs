@@ -233,6 +233,8 @@ fn raw_and_jpeg_get_their_own_fix(cx: &mut TestAppContext) {
     for part in ["Làm thẳng", "Làm sáng bốn góc", "Bớt viền màu"] {
         assert!(said.contains(part), "{said}");
     }
+    // Đo trên nền dịu: đường cong của máy ép vùng sáng, nên góc tối ít thấy hơn.
+    bench.click(cx, "camera-colours");
     let dark = corner(&bench, cx);
     bench.click(cx, "lens-fix");
     let lit = corner(&bench, cx);

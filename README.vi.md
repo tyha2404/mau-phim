@@ -25,9 +25,9 @@ Hoặc tải gói `.dmg` hay `.zip` mới nhất ở [Releases](https://github.c
 
 ## Dùng
 
-1. Bấm **Chọn thư mục ảnh**.
+1. Bấm **Chọn thư mục ảnh**. Chụp nhiều tấm giống nhau thì bấm **Tìm ảnh nét nhất**: app ghi nhãn tấm nét nhất và tấm có thể mờ, còn giữ hay loại là do bạn.
 2. Bấm một màu phim dưới ảnh, bấm **Tự chỉnh** để cân sáng và màu ngay trên máy, hoặc ghi ý muốn rồi bấm **AI chỉnh ảnh**.
-3. Kéo lại các thanh nếu cần, hoặc mở mục khác ở bên phải: **Cắt** (có nút **Tự làm thẳng**). **Vùng** chỉ đổi một phần ảnh, như bầu trời hay khuôn mặt; bấm thêm vào một màu thì chỉ màu đó đổi. **Xoá vết**: bấm vào mụn, đốm bụi hay vật nhỏ. **Chi tiết** có các thanh và công cụ sâu hơn, và nút **Sửa ống kính** cho lens EF-M 15-45mm trên EOS M3. App tự lưu.
+3. Kéo lại các thanh nếu cần, hoặc mở mục khác ở bên phải: **Cắt** (có nút **Tự làm thẳng**). **Vùng** chỉ đổi một phần ảnh, như bầu trời hay khuôn mặt; bấm thêm vào một màu thì chỉ màu đó đổi. **Xoá vết**: bấm vào mụn, đốm bụi hay vật nhỏ. **Chi tiết** có các thanh và công cụ sâu hơn, nút **Sửa ống kính** cho lens EF-M 15-45mm trên EOS M3, và với ảnh RAW có nút **Màu như máy ảnh** (bật sẵn; tắt đi thì nền dịu hơn). App tự lưu.
 4. Bấm **Xuất ảnh**. Dòng ngay trên nút cho chọn cỡ để đăng mạng hay gửi nhanh. Muốn làm cả bộ thì bấm **Chọn nhiều ảnh**.
 
 **Lọc ảnh sau buổi chụp:** bấm ⇧P với ảnh đẹp, ⇧X với ảnh hỏng, Z để soi nét. Xong thì bấm ô có dấu gạch chéo trên dải ảnh rồi bấm **Bỏ … ảnh vào Thùng rác**. App luôn hỏi trước, và bạn lấy lại được từ Thùng rác.
@@ -75,8 +75,8 @@ Muốn góp code hoặc ảnh RAW mẫu: xem [CONTRIBUTING.md](CONTRIBUTING.md) 
 
 ## Lộ trình
 
-1. Tìm ảnh đẹp nhất trong loạt ảnh giống nhau
-2. Thêm cách chọn vùng: cọ, tự nhận ra trời hoặc người
+1. Thêm cách chọn vùng: cọ, tự nhận ra trời hoặc người
+2. Dựng thẳng nhà cửa
 3. Sửa thêm ống kính khác, thêm máy ảnh, thêm định dạng xuất
 
 Chi tiết và giới hạn đã biết: [docs/roadmap.md](docs/roadmap.md).

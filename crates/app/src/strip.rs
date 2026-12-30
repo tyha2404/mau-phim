@@ -9,6 +9,7 @@ use gpui_kit::{
 };
 
 use crate::{
+    best_view::verdict_name,
     commands::{OpenFolder, ShowShortcuts, tip},
     controls::{Look, button},
     icons::{Icon, icon},
@@ -27,9 +28,14 @@ pub enum Thumb {
     Ready(Arc<RenderImage>),
 }
 
-/// Bề rộng cả dải, và cạnh ô ảnh vuông vừa khít số cột.
+/// Bề rộng cả dải, và bề rộng ô ảnh vừa khít số cột.
 pub fn widths(wide: bool) -> (f32, f32) {
     if wide { (232., 94.) } else { (132., 100.) }
+}
+
+/// Dải hẹp thấp hơn một chút để cửa sổ nhỏ nhất vẫn thấy trọn ba ảnh; ảnh ngang không vì thế mà nhỏ đi.
+fn tallness(wide: bool) -> f32 {
+    if wide { 94. } else { 90. }
 }
 
 pub fn columns(wide: bool) -> usize {
@@ -68,7 +74,7 @@ impl Workspace {
                         .rounded(px(4.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .hover(|s| s.text_color(colour(QUIET)))
-                        .focus_visible(|s| ring(s, FILM))
+                        .focus_visible(ring)
                         .child(icon(Icon::Folder, 18., INK))
                         .child(div().min_w_0().truncate().child(shown))
                         .tooltip(|window, cx| Tooltip::new(tip(&OpenFolder)).build(window, cx))
@@ -79,6 +85,7 @@ impl Workspace {
                 this.child(self.render_filter(wide, cx))
             })
             .children(self.render_bin(wide, cx))
+            .children(self.render_best(wide, cx))
             .when(self.photos.as_ref().is_some_and(Vec::is_empty) && self.trouble().is_none(), |this| {
                 this.child(self.render_nothing_shown(cx))
             })
@@ -136,7 +143,7 @@ impl Workspace {
         let empty = columns - paths.len();
         div()
             .w_full()
-            .h(px(widths(columns == 2).1 + 44.))
+            .h(px(tallness(columns == 2) + 44.))
             .flex()
             .gap_3()
             .px_4()
@@ -151,6 +158,7 @@ impl Workspace {
         let open = self.current.as_ref() == Some(&path);
         let mark = self.mark_of(&path);
         let rejected = mark == Some(Mark::Reject);
+        let verdict = self.verdict_of(&path);
         let picked = self.picked.as_ref().map(|picked| picked.contains(&path));
         let name: SharedString = stem(&path).into();
         let picture = match self.thumbs.get(&path) {
@@ -172,7 +180,7 @@ impl Workspace {
             _ => pulse(SharedString::from(format!("loading-{name}")), div().size_full().bg(colour(WELL)))
                 .into_any_element(),
         };
-        let side = px(widths(self.is_wide()).1);
+        let (width, height) = (px(widths(self.is_wide()).1), px(tallness(self.is_wide())));
         let circle = open.then(|| wax_circle(SharedString::from(format!("wax-{name}"))));
         div()
             .id(SharedString::from(format!("photo-{name}")))
@@ -182,11 +190,14 @@ impl Workspace {
             .aria_selected(picked.unwrap_or(open))
             .flex_1()
             .min_w_0()
-            .aria_description(mark.map(mark_name).unwrap_or_default())
+            .aria_description(
+                mark.map(mark_name).into_iter().chain(verdict.map(verdict_name)).collect::<Vec<_>>().join(", "),
+            )
             .child(
                 div()
                     .relative()
-                    .size(side)
+                    .w(width)
+                    .h(height)
                     .child(div().size_full().when(rejected, |this| this.opacity(0.35)).child(picture))
                     .when(rejected, |this| this.child(div().absolute().inset_0().p_3().child(cross(ALARM, 2.5))))
                     .when(mark == Some(Mark::Keep), |this| {
@@ -201,6 +212,7 @@ impl Workspace {
                                 .child(star(14., WAX)),
                         )
                     })
+                    .children(self.render_verdict(&path))
                     .children(circle)
                     .children(picked.map(check)),
             )

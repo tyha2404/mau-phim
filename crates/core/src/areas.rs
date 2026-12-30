@@ -264,7 +264,7 @@ mod tests {
             let pale = y as f32 / 100.0 * 0.15;
             if (90..110).contains(&x) { tree } else { sky.map(|v| v + pale) }.map(decode)
         });
-        let photo = Photo { width: 200, height: 100, pixels: pixels.collect(), gain: 1.0, lens: None };
+        let photo = Photo { width: 200, height: 100, pixels: pixels.collect(), gain: 1.0, lens: None, colours: None };
         let shape = Shape::Fade { from: [0.0, 0.6], to: [0.0, 0.9] };
         let colour = colour_at(&photo, [0.2, 0.1]);
         let made = |only, params: Params| {
@@ -301,8 +301,14 @@ mod tests {
     fn areas_change_their_part() {
         let top = Shape::Fade { from: [0.0, 0.0], to: [0.0, 0.4] };
         let round = Shape::Round { centre: [0.5, 0.3], radius: 0.2, outside: false };
-        let photo =
-            Photo { width: 200, height: 120, pixels: vec![[0.6, 0.4, 0.3].map(decode); 24000], gain: 1.0, lens: None };
+        let photo = Photo {
+            width: 200,
+            height: 120,
+            pixels: vec![[0.6, 0.4, 0.3].map(decode); 24000],
+            gain: 1.0,
+            lens: None,
+            colours: None,
+        };
         let made = |areas: Vec<Area>| develop(&photo, &Params { areas, ..Params::default() });
         let plain = made(Vec::new());
         let light =
@@ -329,7 +335,8 @@ mod tests {
         assert!(r.abs_diff(g) <= 1 && g.abs_diff(b) <= 1, "hết màu");
 
         // Chỗ vốn sáng vẫn còn chi tiết.
-        let bright = Photo { width: 2, height: 1, pixels: vec![[0.8; 3], [0.95; 3]], gain: 1.0, lens: None };
+        let bright =
+            Photo { width: 2, height: 1, pixels: vec![[0.8; 3], [0.95; 3]], gain: 1.0, lens: None, colours: None };
         let shape = Shape::Round { centre: [0.5, 0.2], radius: 2.0, outside: false };
         let image =
             develop(&bright, &Params { areas: vec![Area { exposure: 2.0, ..area(shape) }], ..Params::default() });

@@ -30,6 +30,10 @@ pub enum Show {
     #[default]
     All,
     Only(Mark),
+    /// Ảnh nét nhất mỗi loạt và ảnh đứng riêng.
+    Worth,
+    /// Ảnh tương tự, kém nét hoặc có thể mờ.
+    Rest,
 }
 
 /// Ngôi sao cho ảnh được giữ.
@@ -227,6 +231,8 @@ impl Workspace {
         match self.show {
             Show::All => true,
             Show::Only(mark) => self.mark_of(path) == Some(mark),
+            Show::Worth => !self.is_rest(path),
+            Show::Rest => self.is_rest(path),
         }
     }
 
@@ -275,7 +281,7 @@ impl Workspace {
             let chosen = self.show == show;
             let hue = if chosen { WAX } else { INK };
             let sign = match show {
-                Show::All => None,
+                Show::All | Show::Worth | Show::Rest => None,
                 Show::Only(Mark::Keep) => Some(star(12., hue).into_any_element()),
                 Show::Only(Mark::Reject) => Some(div().size(px(9.)).child(cross(hue, 2.)).into_any_element()),
             };
@@ -298,6 +304,7 @@ impl Workspace {
             Show::Only(Mark::Reject) => {
                 tr("Chưa loại ảnh nào. Bấm X khi thấy ảnh hỏng.", "Nothing rejected yet. Press X on a bad photo.")
             }
+            Show::Worth | Show::Rest => tr("Không còn ảnh nào ở đây.", "No photos left here."),
             _ => tr("Chưa giữ ảnh nào. Bấm P khi thấy ảnh đẹp.", "Nothing kept yet. Press P on a good photo."),
         };
         div().id("nothing-shown").test_support().px_4().text_color(colour(QUIET)).child(text).child(link(

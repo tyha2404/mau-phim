@@ -203,3 +203,36 @@ fn lens_speed() {
         });
     }
 }
+
+#[test]
+#[ignore = "đo tốc độ, chạy tay bằng --release"]
+fn colour_speed() {
+    let raw = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../samples/m3.CR2"));
+    timed("Mở RAW", 8, |_| assert!(Service::default().open_photo(raw).unwrap().colours));
+    let service = Service::default();
+    service.open_photo(raw).unwrap();
+    for soft in [true, false] {
+        let look = |at: u32| Params { soft, exposure: at as f32 / 100., ..Params::default() };
+        timed(&format!("nền dịu {soft}: kéo thanh"), 40, |at| {
+            service.pixels(raw, &look(at), Detail::Draft).unwrap()
+        });
+        timed(&format!("nền dịu {soft}: bản chính xác"), 8, |at| {
+            service.pixels(raw, &look(at), Detail::Preview).unwrap()
+        });
+    }
+}
+
+#[test]
+#[ignore = "đo tốc độ, chạy tay bằng --release"]
+fn survey_speed() {
+    let samples = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../samples"));
+    let service = Service::default();
+    let paths: Vec<_> = service.list_folder(&samples).unwrap().into_iter().map(|photo| photo.path).collect();
+    let count = paths.len();
+    let start = Instant::now();
+    let seen = service.survey(paths, &mau_phim_service::Survey::default()).unwrap();
+    let mut verdicts: Vec<_> = mau_phim_core::best::judge(&seen).into_values().map(|v| format!("{v:?}")).collect();
+    verdicts.sort();
+    let kinds = verdicts.chunk_by(|a, b| a == b).map(|same| format!("{} {}", same.len(), same[0]));
+    println!("{count} ảnh: {:.1} giây; {}", start.elapsed().as_secs_f64(), kinds.collect::<Vec<_>>().join(", "));
+}

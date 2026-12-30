@@ -219,7 +219,8 @@ Nhỏ, mềm và không viền; độ nặng của nút nói việc nào là vi�
 - **Main:** nền vàng bút sáp, chữ mực trên sáp. Rê chuột sang vàng nhạt. Khi khoá: nền trắng 5%, chữ xám phụ.
 - **AI:** nền vàng 17%, chữ vàng. Rê chuột thì đặc vàng. Khi khoá: nền trắng 5%, chữ xám phụ.
 - **Plain:** nền trắng 11%, chữ trắng mực. Rê chuột thì nền trắng 18%. Khi khoá: nền trắng 5%, chữ về xám đường kẻ.
-- **Focus:** vòng trắng mực 2px, cách 2px, giống nhau ở nút, ô màu phim, thanh kéo và mục. Lệnh dạng chữ nằm trên nhiều nền nên tiêu điểm là đảo màu: nền trắng, chữ đen.
+- **Focus:** chỉ hiện khi đi bằng bàn phím: một nét trắng mực 1px sát mép, không vòng dày, giống nhau ở nút, ô màu phim, thanh kéo và mục. Lệnh dạng chữ nằm trên nhiều nền nên tiêu điểm là đảo màu: nền trắng, chữ đen.
+- **Focus ở ô nhập:** không có vòng ngoài; viền của chính ô đậm lên, từ xám đường kẻ sang trắng mực.
 - **Lệnh dạng chữ:** việc phụ như "Hoàn tác đề xuất" hay "Thêm ảnh mẫu có màu bạn thích" là chữ gạch chân, vùng bấm cao tối thiểu 32px.
 
 **The Một Việc Chính Rule.** Khi ảnh chưa chỉnh, "AI chỉnh ảnh" là nút đặc và "Xuất ảnh" là nút thường. Khi ảnh đã chỉnh, "Xuất ảnh" thành nút đặc và "AI chỉnh ảnh" lùi về nút vàng nhạt.
@@ -244,6 +245,7 @@ Vẽ trong `icons.rs` trên lưới 24, nét 1.8, đầu nét và màu theo ch�
 - **Đang tải / lỗi:** ô xám hốc mờ tỏ nhẹ; ảnh hỏng ghi "Không đọc được".
 
 - **Giữ và loại:** ảnh giữ có ngôi sao vàng trên nền đen ở góc dưới trái; ảnh loại mờ còn 35% và có gạch chéo đỏ nhạt, như gạch trên tờ in phim. Bộ lọc là ba ô cạnh nhau, có hình và số; dải hẹp chỉ còn hình. Khi đang xem ảnh đã loại, ngay dưới bộ lọc có nút xám "Bỏ N ảnh vào Thùng rác"; dải hẹp ghi "Dọn N ảnh".
+- **Tìm ảnh nét nhất:** một nút xám dưới bộ lọc. Đang chạy thì thành số ảnh đã xem và "Thôi"; xong thì thành hai bộ lọc "Nên xem" và "Xem lại", dải hẹp chỉ còn "✓", "?" và số. Nhãn nằm ở góc dưới phải ảnh thu nhỏ trên nền đen; chỉ "Nét nhất" có màu vàng.
 
 - **Đầu và cuối dải:** trên là tên thư mục, bấm để mở thư mục khác. Dưới là "Chọn nhiều ảnh", rồi một hàng gồm phím tắt (⌘/), VI và EN.
 - **Ngôn ngữ:** Màn hình chọn thư mục có hai ô này ở góc trên phải. "Theo máy" nằm trong menu.
@@ -259,7 +261,7 @@ Mỗi màu phim được xem thử trên chính ảnh đang mở, không dùng �
 
 ### Thanh kéo
 Một hàng gồm tên bên trái, giá trị bên phải, rãnh, rồi câu giúp. Vùng kéo cao 24px; bấm đúp để về mặc định. Khi khoá thì mờ còn 40%.
-- **Hiện sẵn:** cường độ, sáng, ấm / lạnh. Sáu thanh còn lại nằm ở mục Chi tiết, dưới nút Sửa ống kính. Nút này bật thì vàng như một lựa chọn; ảnh không sửa được thì nút khoá, và câu ngay dưới nói vì sao.
+- **Hiện sẵn:** cường độ, sáng, ấm / lạnh. Sáu thanh còn lại nằm ở mục Chi tiết, dưới nút Màu như máy ảnh (chỉ với RAW) và nút Sửa ống kính. Nút bật thì vàng như một lựa chọn; ảnh không dùng được thì nút khoá, và câu ngay dưới nói vì sao.
 
 **The Một Câu Giúp Rule.** Dưới mỗi thanh có đúng một câu ngắn nói kéo thì ảnh đổi ra sao, bằng lời của người mới, không dùng thuật ngữ.
 

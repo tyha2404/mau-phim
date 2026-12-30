@@ -32,7 +32,9 @@ const PLEASANT: (f32, f32) = (0.40, 0.54);
 
 pub fn tone(photo: &Photo) -> Tone {
     let step = (photo.pixels.len() / 40_000).max(1);
-    let pixels: Vec<_> = photo.pixels.iter().step_by(step).copied().collect();
+    let colours = photo.colours;
+    let seen = |p: &[f32; 3]| colours.map_or(*p, |colours| colours.light(*p));
+    let pixels: Vec<_> = photo.pixels.iter().step_by(step).map(seen).collect();
     if pixels.is_empty() {
         return Tone::default();
     }
@@ -40,6 +42,9 @@ pub fn tone(photo: &Photo) -> Tone {
     let shown = |stops: f32| {
         let gain = photo.gain * stops.exp2();
         let mut shown: Vec<_> = light.iter().map(|v| encode(compress(*v, gain))).collect();
+        if let Some(colours) = colours {
+            shown.iter_mut().for_each(|v| *v = colours.tone(*v));
+        }
         shown.sort_by(f32::total_cmp);
         shown
     };
@@ -214,7 +219,7 @@ mod tests {
     fn scene(shown: impl Fn(usize, usize) -> [f32; 3]) -> Photo {
         let (width, height) = (600, 400);
         let pixels = (0..width * height).map(|i| shown(i % width, i / width).map(decode)).collect();
-        Photo { width, height, pixels, gain: 1.0, lens: None }
+        Photo { width, height, pixels, gain: 1.0, lens: None, colours: None }
     }
 
     /// Độ sáng trung bình của ảnh đã dựng, 0..1.

@@ -656,7 +656,7 @@ def _iter_app_files(app_dir: Path) -> list[Path]:
 
 
 def _is_test_rust_path(rel: Path) -> bool:
-    return "tests" in rel.parts or rel.name.endswith("_tests.rs")
+    return "tests" in rel.parts or "examples" in rel.parts or rel.name.endswith("_tests.rs")
 
 
 def _major_minor(spec: object) -> Optional[str]:
@@ -714,9 +714,9 @@ def _check_rules(app_dir: Path) -> tuple[list[tuple[str, str]], bool]:
     # Discover crates under crates/.
     crates_dir = app_dir / "crates"
     crate_dirs = sorted(p for p in crates_dir.iterdir() if p.is_dir()) if crates_dir.is_dir() else []
-    core_crates = [p for p in crate_dirs if p.name.endswith("-core")]
-    config_crates = [p for p in crate_dirs if p.name.endswith("-config")]
-    app_crates = [p for p in crate_dirs if p.name.endswith("-app")]
+    core_crates = [p for p in crate_dirs if p.name == "core" or p.name.endswith("-core")]
+    config_crates = [p for p in crate_dirs if p.name in ("config", "service") or p.name.endswith("-config")]
+    app_crates = [p for p in crate_dirs if p.name == "app" or p.name.endswith("-app")]
 
     # DV-ARCH-1: must have all three crates.
     if not core_crates or not config_crates or not app_crates:

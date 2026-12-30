@@ -282,7 +282,7 @@ impl Workspace {
                     .caption()
                     .text_color(colour(QUIET))
                     .hover(|s| s.text_color(colour(INK)))
-                    .focus_visible(|s| ring(s, PANEL))
+                    .focus_visible(ring)
                     .child(div().min_w_0().truncate().child(summary))
                     .child(icon(if open { Icon::Down } else { Icon::Up }, 16., QUIET))
                     .on_click(flip),

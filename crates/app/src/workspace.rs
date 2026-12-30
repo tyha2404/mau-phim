@@ -32,6 +32,7 @@ use mau_phim_service::{Detail, Entry, Failure, Opened, Service};
 use crate::{
     ai_panel::AiPanel,
     areas_view::AreaGrip,
+    best_view::Best,
     commands::*,
     controls::{Look, button},
     crop_view::Cropping,
@@ -124,9 +125,9 @@ pub struct Workspace {
     /// Bản xem nhanh của ảnh RAW đang mở, chỉ tới khi có `edited`.
     pub(crate) glimpse: Option<Glimpse>,
     original: Option<Arc<RenderImage>>,
-    /// Khung cắt của ảnh gốc đang giữ, và của ảnh đang hiện.
-    original_crop: Crop,
-    pub(crate) shown_crop: Crop,
+    /// Khung cắt và nền màu của ảnh gốc đang giữ, và của ảnh đang hiện.
+    original_base: Base,
+    shown_base: Base,
     /// Đang ở chế độ cắt.
     pub(crate) cropping: Option<Cropping>,
     pub(crate) comparing: bool,
@@ -138,6 +139,7 @@ pub struct Workspace {
     pub(crate) zoom: Zoom,
 
     pub(crate) looks: Looks,
+    pub(crate) best: Best,
     /// Mục đang mở của bảng; đang cắt thì xem `tool()`.
     pub(crate) tool: Tool,
     pub(crate) panel_scroll: ScrollHandle,
@@ -278,6 +280,13 @@ pub fn short(path: &Path) -> String {
     start.iter().chain(&['…']).chain(end).collect()
 }
 
+/// Những gì ảnh gốc phải có giống ảnh đang hiện thì mới so được: khung cắt và nền dịu.
+type Base = (Crop, bool);
+
+fn base_of(params: &Params) -> Base {
+    (params.crop, params.soft)
+}
+
 impl Workspace {
     pub fn new(service: Service, settings_file: Option<PathBuf>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let settings = settings_file.as_deref().map(Settings::load).unwrap_or_default();
@@ -318,6 +327,7 @@ impl Workspace {
             folder_round: 0,
             all_photos: None,
             photos: None,
+            best: Best::default(),
             show: Show::All,
             marks: Marks::new(),
             marks_writing: None,
@@ -336,8 +346,8 @@ impl Workspace {
             edited: None,
             glimpse: None,
             original: None,
-            original_crop: Crop::default(),
-            shown_crop: Crop::default(),
+            original_base: Base::default(),
+            shown_base: Base::default(),
             cropping: None,
             comparing: false,
             samples: HashMap::new(),
@@ -474,6 +484,7 @@ impl Workspace {
 
     pub fn load_folder(&mut self, cx: &mut Context<Self>) {
         self.folder_round += 1;
+        self.forget_best();
         self.close_photo(cx);
         self.all_photos = None;
         self.photos = None;
@@ -560,11 +571,15 @@ impl Workspace {
         self.stop_glide();
         self.leave_zoom(cx);
         self.save_now(cx);
-        self.sampling_films.clear();
-        let samples = std::mem::take(&mut self.samples).into_values();
-        for image in self.edited.take().into_iter().chain(self.original.take()).chain(samples) {
+        self.drop_samples(cx);
+        for image in self.edited.take().into_iter().chain(self.original.take()) {
             drop_later(image, cx);
         }
+    }
+
+    fn drop_samples(&mut self, cx: &mut Context<Self>) {
+        self.sampling_films.clear();
+        std::mem::take(&mut self.samples).into_values().for_each(|image| drop_later(image, cx));
     }
 
     fn drop_glimpse(&mut self, cx: &mut Context<Self>) {
@@ -648,7 +663,8 @@ impl Workspace {
                     return;
                 }
             };
-            let (plain, crop) = (!is_edited(&params), params.crop);
+            let (plain, untouched) = (!is_edited(&params), params.untouched());
+            let base = base_of(&params);
             let current = this.update(cx, |this, cx| {
                 if this.photo_round != round {
                     return false;
@@ -669,8 +685,8 @@ impl Workspace {
                 let latest_film = latest.film.clone();
                 this.info = Some(opened);
                 this.original = plain.then(|| picture.clone());
-                this.shown_crop = shown.crop;
-                this.original_crop = shown.crop;
+                this.shown_base = base;
+                this.original_base = base;
                 this.drop_glimpse(cx);
                 this.edited = Some(picture);
                 this.sync_maker(&latest_film, cx);
@@ -684,9 +700,9 @@ impl Workspace {
             if !current.unwrap_or(false) {
                 return;
             }
-            if !plain && let Ok(image) = work(cx, draw(Params { crop, ..Params::default() }, Detail::Preview)).await {
+            if !plain && let Ok(image) = work(cx, draw(untouched, Detail::Preview)).await {
                 let kept = this.update(cx, |this, cx| {
-                    if this.photo_round == round && this.original_crop == crop {
+                    if this.photo_round == round && this.original_base == base {
                         this.original = Some(image);
                         cx.notify();
                     }
@@ -740,10 +756,10 @@ impl Workspace {
         if needed.is_empty() {
             return;
         }
-        let (service, round) = (self.service.clone(), self.photo_round);
+        let (service, round, soft) = (self.service.clone(), self.photo_round, self.shown_base.1);
         cx.spawn(async move |this, cx| {
             for id in needed {
-                let params = Params { film: id.into(), ..Params::default() };
+                let params = Params { film: id.into(), soft, ..Params::default() };
                 let job = {
                     let (service, path) = (service.clone(), path.clone());
                     move || Ok(to_render(service.pixels(&path, &params, Detail::Sample(SAMPLE))?))
@@ -751,7 +767,8 @@ impl Workspace {
                 // Thiếu một ảnh mẫu thì vẫn chọn được màu đó bằng tên.
                 let drawn = work(cx, job).await.ok();
                 let current = this.update(cx, |this, cx| {
-                    let current = this.photo_round == round;
+                    // Đổi nền màu thì các mẫu được dựng lại từ đầu.
+                    let current = this.photo_round == round && this.shown_base.1 == soft;
                     if current {
                         this.sampling_films.remove(id);
                         if let Some(image) = drawn {
@@ -775,7 +792,7 @@ impl Workspace {
         {
             return cropping.picture.clone();
         }
-        if self.comparing && self.original.is_some() && self.original_crop == self.shown_crop {
+        if self.comparing && self.original.is_some() && self.original_base == self.shown_base {
             return self.zoom.full_original.as_ref().or(self.original.as_ref()).cloned();
         }
         // Vừa thu về mà bản vừa khung chưa dựng xong thì bản cỡ đầy đủ vẫn đúng màu hơn.
@@ -795,14 +812,18 @@ impl Workspace {
 
     // Chỉnh ảnh
 
+    pub fn shown_crop(&self) -> Crop {
+        self.shown_base.0
+    }
+
     pub fn params(&self) -> Params {
         let history = self.current.as_ref().and_then(|path| self.edits.get(path));
         history.map(|history| history.now().clone()).unwrap_or_default()
     }
 
-    /// Có gì khác ngoài khung cắt, để so với ảnh gốc.
+    /// Có gì khác ngoài khung cắt và nền màu, để so với ảnh gốc.
     pub fn has_look(&self) -> bool {
-        is_edited(&Params { crop: Crop::default(), ..self.params() })
+        is_edited(&Params { crop: Crop::default(), soft: false, ..self.params() })
     }
 
     pub fn pick_film(&mut self, id: &str, cx: &mut Context<Self>) {
@@ -1076,12 +1097,12 @@ impl Workspace {
         let Some(path) = self.current.clone() else { return };
         let service = self.service.clone();
         cx.spawn(async move |this, cx| {
-            let (detail, crop) = (job.detail, job.params.crop);
+            let (detail, params) = (job.detail, job.params.untouched());
             let drawn = work(cx, move || Ok(to_render(service.pixels(&path, &job.params, detail)?))).await;
             this.update(cx, |this, cx| {
                 let Finished { show, next } = this.queue.finish(round);
                 match drawn {
-                    Ok(image) if show => this.show(image, detail, crop, cx),
+                    Ok(image) if show => this.show(image, detail, params, cx),
                     Err(error) if show => {
                         this.tell(Notice::new("draw", Kind::Error, error.message).act(Act::RetryDraw), cx)
                     }
@@ -1096,7 +1117,7 @@ impl Workspace {
         .detach();
     }
 
-    fn show(&mut self, image: Arc<RenderImage>, detail: Detail, crop: Crop, cx: &mut Context<Self>) {
+    fn show(&mut self, image: Arc<RenderImage>, detail: Detail, untouched: Params, cx: &mut Context<Self>) {
         self.notices.dismiss("draw");
         if detail == Detail::Frame {
             // Vừa rời chế độ cắt thì bản này không còn chỗ dùng.
@@ -1107,8 +1128,14 @@ impl Workspace {
             unused.into_iter().for_each(|image| drop_later(image, cx));
             return cx.notify();
         }
-        self.shown_crop = crop;
-        self.want_original(crop, cx);
+        let base = base_of(&untouched);
+        let rebased = self.shown_base.1 != base.1;
+        self.shown_base = base;
+        if rebased {
+            self.drop_samples(cx);
+            self.ensure_samples(cx);
+        }
+        self.want_original(untouched, cx);
         if detail == Detail::Full {
             // Thu về rồi thì bản cỡ đầy đủ tới trễ không còn cần nữa.
             let unused = if self.wants_full() { self.zoom.full.replace(image) } else { Some(image) };
@@ -1127,12 +1154,13 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Ảnh gốc để so sánh phải có cùng khung cắt.
-    fn want_original(&mut self, crop: Crop, cx: &mut Context<Self>) {
-        if self.original_crop == crop {
+    /// Ảnh gốc để so sánh phải có cùng khung cắt và nền màu.
+    fn want_original(&mut self, untouched: Params, cx: &mut Context<Self>) {
+        let base = base_of(&untouched);
+        if self.original_base == base {
             return;
         }
-        self.original_crop = crop;
+        self.original_base = base;
         self.zoom.full_original.take().into_iter().for_each(|image| drop_later(image, cx));
         let Some(path) = self.current.clone() else { return };
         let (service, round) = (self.service.clone(), self.photo_round);
@@ -1141,13 +1169,12 @@ impl Workspace {
             .filter(|old| !self.edited.as_ref().is_some_and(|edited| Arc::ptr_eq(old, edited)))
             .for_each(|image| drop_later(image, cx));
         cx.spawn(async move |this, cx| {
-            let params = Params { crop, ..Params::default() };
-            let drawn = work(cx, move || Ok(to_render(service.pixels(&path, &params, Detail::Preview)?))).await;
+            let drawn = work(cx, move || Ok(to_render(service.pixels(&path, &untouched, Detail::Preview)?))).await;
             this.update(cx, |this, cx| {
                 // Lỗi thì chỉ là chưa so sánh được với ảnh gốc.
                 if let Ok(image) = drawn
                     && this.photo_round == round
-                    && this.original_crop == crop
+                    && this.original_base == base
                 {
                     this.original = Some(image);
                     cx.notify();

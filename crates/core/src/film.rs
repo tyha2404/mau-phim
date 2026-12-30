@@ -965,7 +965,7 @@ fn band(hues: &[f32; 8], bands: &[(f32, f32, f32); 8], hue: f32) -> (f32, f32, f
     (blend(a.0, b.0), blend(a.1, b.1), blend(a.2, b.2))
 }
 
-fn to_oklab([r, g, b]: [f32; 3]) -> [f32; 3] {
+pub(crate) fn to_oklab([r, g, b]: [f32; 3]) -> [f32; 3] {
     let l = (0.41222146 * r + 0.53633255 * g + 0.051445995 * b).cbrt();
     let m = (0.2119035 * r + 0.6806995 * g + 0.10739696 * b).cbrt();
     let s = (0.08830246 * r + 0.28171885 * g + 0.6299787 * b).cbrt();
@@ -988,7 +988,7 @@ fn from_oklab([l, a, b]: [f32; 3]) -> [f32; 3] {
 }
 
 /// Về sRGB tuyến tính. Màu đậm quá mức hiển thị thì giảm độ đậm chứ không cắt kênh, để không đổi sắc.
-fn in_gamut([l, a, b]: [f32; 3]) -> [f32; 3] {
+pub(crate) fn in_gamut([l, a, b]: [f32; 3]) -> [f32; 3] {
     let at = |amount: f32| from_oklab([l, a * amount, b * amount]);
     let fits = |p: [f32; 3]| p.iter().all(|v| (-0.0005..=1.0005).contains(v));
     let full = at(1.0);
@@ -1027,7 +1027,7 @@ mod tests {
     fn chart(gain: f32) -> Photo {
         let step = |i: usize| decode(i as f32 / 15.0);
         let pixels = (0..4096).map(|i| [step(i % 16), step(i / 16 % 16), step(i / 256)]).collect();
-        Photo { width: 64, height: 64, pixels, gain, lens: None }
+        Photo { width: 64, height: 64, pixels, gain, lens: None, colours: None }
     }
 
     fn with(film: &str, strength: f32) -> Params {
@@ -1068,7 +1068,8 @@ mod tests {
             Params { mixer, ..Params::default() }
         };
         let shown = |rgb: [f32; 3], params: &Params| {
-            let photo = Photo { width: 1, height: 1, pixels: vec![rgb.map(decode)], gain: 1.0, lens: None };
+            let photo =
+                Photo { width: 1, height: 1, pixels: vec![rgb.map(decode)], gain: 1.0, lens: None, colours: None };
             develop(&photo, params).get_pixel(0, 0).0.map(|v| v as f32 / 255.0)
         };
         let far = |a: [f32; 3], b: [f32; 3]| (0..3).map(|c| (a[c] - b[c]).abs()).fold(0.0, f32::max);

@@ -1,1 +1,6 @@
-{"exceptions": {}}
+{
+  "exceptions": {
+    "DV-LAYOUT-1": "mau-phim uses 960x640 minimum window size for photo canvas, two sidebars, and film strip",
+    "DV-DESIGN-2": "photo overlays, crop/heal masks, and drop shadows use rgba()/transparent_black() in canvas views; UI palette tokens live in theme.rs"
+  }
+}

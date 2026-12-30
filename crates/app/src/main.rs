@@ -14,11 +14,17 @@ mod auto_ui_tests;
 mod batch;
 #[cfg(test)]
 mod batch_ui_tests;
+#[cfg(test)]
+mod best_ui_tests;
+mod best_view;
 mod bin_view;
 #[cfg(test)]
 mod choose_ui_tests;
 #[cfg(test)]
 mod colour_ui_tests;
+#[cfg(test)]
+mod colours_ui_tests;
+mod colours_view;
 mod commands;
 mod controls;
 #[cfg(test)]

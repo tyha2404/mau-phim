@@ -49,6 +49,29 @@ fn about(help: &Help) -> String {
     parts.into_iter().filter(|(on, _)| *on).map(|(_, text)| text).collect::<Vec<_>>().join(" ")
 }
 
+/// Một nút với tên (nếu có) và câu giải thích ngay dưới.
+pub fn explained(control: AnyElement, id: &'static str, name: Option<String>, text: String) -> AnyElement {
+    let said = name.iter().chain([&text]).cloned().collect::<Vec<_>>().join(" ");
+    let name = name.map(|name| div().font_weight(FontWeight::SEMIBOLD).text_color(colour(INK)).child(name));
+    div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .child(div().flex().flex_col().child(control))
+        .child(
+            div()
+                .id(id)
+                .test_support()
+                .aria_label(said)
+                .min_w_0()
+                .caption()
+                .text_color(colour(QUIET))
+                .children(name)
+                .child(text),
+        )
+        .into_any_element()
+}
+
 impl Workspace {
     pub fn lens_now(&self) -> Now {
         match &self.info {
@@ -88,25 +111,6 @@ impl Workspace {
             _ => None,
         });
         let text = help.map_or_else(|| tr("Đang đọc ảnh…", "Reading the photo…").into(), about);
-        let said = lens.iter().chain([&text]).cloned().collect::<Vec<_>>().join(" ");
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child(div().flex().flex_col().child(control))
-            .child(
-                div()
-                    .id("lens-help")
-                    .test_support()
-                    .aria_label(said)
-                    .min_w_0()
-                    .caption()
-                    .text_color(colour(QUIET))
-                    .children(
-                        lens.map(|name| div().font_weight(FontWeight::SEMIBOLD).text_color(colour(INK)).child(name)),
-                    )
-                    .child(text),
-            )
-            .into_any_element()
+        explained(control, "lens-help", lens, text)
     }
 }

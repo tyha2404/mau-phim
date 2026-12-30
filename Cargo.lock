@@ -2345,8 +2345,6 @@ dependencies = [
 [[package]]
 name = "gpui-component"
 version = "0.12.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c69c8be4a5f947c555bbd89867529d54166f644831898c27bfe561207633a5c7"
 dependencies = [
  "anyhow",
  "core-text",
@@ -4519,7 +4517,7 @@ dependencies = [
 
 [[package]]
 name = "mau-phim-app"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "futures-channel",
  "gpui-kit",

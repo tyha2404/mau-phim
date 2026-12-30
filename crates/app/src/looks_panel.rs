@@ -337,7 +337,7 @@ impl Workspace {
                     .aria_description(tr("Dùng kiểu này cho ảnh", "Use this look on the photo"))
                     .focusable()
                     .tab_index(0)
-                    .focus_visible(|s| ring(s, PANEL))
+                    .focus_visible(ring)
                     .flex_1()
                     .min_w_0()
                     .min_h(px(30.))

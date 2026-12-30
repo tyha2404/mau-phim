@@ -31,7 +31,8 @@ impl Look {
     pub fn new(name: &str, params: &Params) -> Option<Self> {
         let name = tidy(name)?;
         let params =
-            Params { crop: Crop::default(), areas: Vec::new(), spots: Vec::new(), ..params.clone() }.in_range();
+            Params { crop: Crop::default(), areas: Vec::new(), spots: Vec::new(), soft: false, ..params.clone() }
+                .in_range();
         Some(Self { version: if params.lens { VERSION } else { 2 }, name, params })
     }
 }

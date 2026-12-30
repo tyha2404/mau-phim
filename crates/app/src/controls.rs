@@ -92,7 +92,7 @@ pub fn face_button(
         .when(!disabled, |this| {
             this.focusable()
                 .tab_index(0)
-                .focus_visible(|s| ring(s, PANEL))
+                .focus_visible(ring)
                 .hover(|s| match look {
                     Look::Main => s.bg(colour(WAX_SOFT)),
                     Look::Ai => s.bg(colour(WAX)).text_color(colour(ON_WAX)),

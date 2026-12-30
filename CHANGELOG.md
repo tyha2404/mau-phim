@@ -1,11 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 - 2026-12-31
 
 - Move all rejected photos to the Trash in one go. The app always asks first, never deletes for good, and keeps your edits in case you put a photo back.
 - RAW photos show at once as you step through a folder, then sharpen into the exact version.
 - ⇧P and ⇧X keep or reject a photo and go to the next one.
+- Find the sharpest: one button compares similar photos in a folder and looks for blur, on your Mac. Each series gets one "Sharpest"; the others are tagged similar, softer or possibly blurry, and two filters split the folder into photos worth a look and the rest. The app only suggests and never marks or moves a photo by itself.
+- RAW photos open with the brightness and colours of the camera's own JPEG, learned on your Mac from the JPEG inside each file. **RAW photos you have not edited yet will look and export differently from before.** Photos you already edited keep their look, and the new "Camera colours" button switches between the two. Older versions of the app refuse RAW edits saved by this one instead of overwriting them.
 - Lens correction for the Canon EF-M 15-45mm on the EOS M3, off by default: straightens bent lines, and on RAW photos also evens out dark corners and colour fringes. The app reads what the camera already corrected and leaves that alone. Measurements from Lensfun (CC BY-SA 3.0).
+- Text boxes no longer get an outline while you type in them; their own border turns stronger instead. Keyboard focus on buttons and sliders is one thin line, not a thick ring.
 - Fixed: the window turned solid blue behind dialogs, and unticked boxes on photos were blue.
 
 ## 0.4.1 - 2026-12-29

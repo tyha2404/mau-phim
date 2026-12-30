@@ -14,6 +14,7 @@ use crate::{
     crop::Crop,
     curves::Curves,
     heal::{self, Spot},
+    photo,
 };
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -42,6 +43,9 @@ pub struct Params {
     /// Sửa ống kính theo tiêu cự của chính ảnh. Có từ bản chỉnh số 6.
     #[serde(skip_serializing_if = "is_off")]
     pub lens: bool,
+    /// Nền dịu của app thay cho màu như máy ảnh, chỉ có tác dụng với RAW. Có từ bản chỉnh số 7.
+    #[serde(skip_serializing_if = "is_off")]
+    pub soft: bool,
     #[serde(skip_serializing_if = "is_unmixed")]
     pub mixer: Mixer,
     #[serde(skip_serializing_if = "Curves::is_none")]
@@ -89,6 +93,7 @@ impl Default for Params {
             clarity: 0.0,
             vignette: 0.0,
             lens: false,
+            soft: false,
             mixer: Mixer::default(),
             curves: Curves::default(),
             crop: Crop::default(),
@@ -119,6 +124,7 @@ impl Params {
             clarity: both(self.clarity),
             vignette: both(self.vignette),
             lens: self.lens,
+            soft: self.soft,
             mixer: self.mixer.map(|colour| colour.map(both)),
             curves: self.curves.in_range(),
             crop: self.crop.in_range(),
@@ -127,9 +133,14 @@ impl Params {
         }
     }
 
-    /// Kiểu chỉnh `look` trên ảnh này: khung cắt, các vùng và các vết là của riêng từng ảnh nên giữ nguyên.
+    /// Kiểu chỉnh `look` trên ảnh này: khung cắt, các vùng, các vết và nền màu là của riêng từng ảnh nên giữ nguyên.
     pub fn with_look(&self, look: &Params) -> Self {
-        Self { crop: self.crop, areas: self.areas.clone(), spots: self.spots.clone(), ..look.clone() }
+        Self { crop: self.crop, areas: self.areas.clone(), spots: self.spots.clone(), soft: self.soft, ..look.clone() }
+    }
+
+    /// Ảnh gốc để so sánh: cùng khung cắt và nền màu, chưa chỉnh gì khác.
+    pub fn untouched(&self) -> Self {
+        Self { crop: self.crop, soft: self.soft, ..Self::default() }
     }
 
     /// Màu phim và chín thanh AI biết; phần còn lại giữ nguyên.
@@ -173,7 +184,7 @@ pub struct Edit {
     pub ai: Option<Suggestion>,
 }
 
-pub const VERSION: u32 = 6;
+pub const VERSION: u32 = 7;
 
 /// File không ghi số phiên bản là của app đầu tiên.
 fn version() -> u32 {
@@ -198,7 +209,18 @@ pub fn load(photo: &Path) -> Result<Option<Edit>> {
         return Err(Error::NewerVersion);
     }
     let edit = serde_json::from_value::<Edit>(value).ok();
-    Ok(edit.map(|edit| Edit { params: edit.params.in_range(), ..edit }))
+    Ok(edit.map(|edit| {
+        let old = edit.version < 7;
+        based(photo, Edit { params: edit.params.in_range(), ..edit }, |soft| soft || old)
+    }))
+}
+
+/// Đặt nền màu cho mọi thông số trong bản chỉnh. JPEG không có nền để chọn.
+fn based(photo: &Path, mut edit: Edit, soft: impl Fn(bool) -> bool) -> Edit {
+    let raw = photo::is_raw(photo);
+    let ai = edit.ai.iter_mut().flat_map(|ai| std::iter::once(&mut ai.params).chain(&mut ai.before));
+    std::iter::once(&mut edit.params).chain(ai).for_each(|params| params.soft = raw && soft(params.soft));
+    edit
 }
 
 /// Số nhỏ nhất mà app biết số đó giữ được mọi thứ trong bản chỉnh.
@@ -222,7 +244,9 @@ pub fn save(photo: &Path, edit: &Edit) -> Result<()> {
     }
     let file = file_for(photo);
     // App cũ từ chối file có số lớn hơn, nên chỉ dùng số mới khi có thứ mà nó sẽ làm mất.
-    let edit = Edit { version: needed(edit), ..edit.clone() };
+    // Bản chỉnh của RAW luôn cần số 7: app cũ chỉ biết nền dịu, và sẽ làm mất lựa chọn.
+    let edit = based(photo, edit.clone(), |soft| soft);
+    let edit = Edit { version: if photo::is_raw(photo) { 7 } else { needed(&edit) }, ..edit };
     let text = serde_json::to_vec_pretty(&edit).map_err(|e| Error::Other(e.to_string()))?;
     fs::create_dir_all(file.parent().unwrap_or(photo))?;
     let part = file.with_extension("json.part");
@@ -284,5 +308,40 @@ mod tests {
 
         // Kiểu chỉnh mang lựa chọn này theo; AI thì không đụng tới.
         assert!(Params::default().with_look(&on).lens && on.with_suggested(&Params::default()).lens);
+    }
+
+    #[test]
+    fn old_raw_edits_keep_the_soft_base() {
+        let dir = std::env::temp_dir().join(format!("mau-phim-soft-{}", std::process::id()));
+        let (raw, jpeg) = (dir.join("IMG_1.CR2"), dir.join("IMG_2.JPG"));
+        let number = |photo: &Path| {
+            serde_json::from_slice::<serde_json::Value>(&fs::read(file_for(photo)).unwrap()).unwrap()["version"].clone()
+        };
+        fs::create_dir_all(file_for(&raw).parent().unwrap()).unwrap();
+        let old = r#"{"version": 2, "params": {"film": "velvia"}, "ai": {"params": {}, "before": {}, "reason": ""}}"#;
+        for photo in [&raw, &jpeg] {
+            fs::write(file_for(photo), old).unwrap();
+        }
+        // Bản cũ: RAW giữ nền dịu, kể cả trong đề xuất AI; JPEG thì như trước.
+        let edit = load(&raw).unwrap().unwrap();
+        let ai = edit.ai.clone().unwrap();
+        assert!(edit.params.soft && ai.params.soft && ai.before.unwrap().soft);
+        assert!(!load(&jpeg).unwrap().unwrap().params.soft);
+
+        // Ghi lại: lựa chọn nào cũng còn, và app cũ không mở được bản chỉnh của RAW.
+        for soft in [true, false] {
+            let params = Params { soft, ..edit.params.clone() };
+            save(&raw, &Edit { params: params.clone(), ai: None, ..edit.clone() }).unwrap();
+            assert_eq!((load(&raw).unwrap().unwrap().params, number(&raw)), (params.clone(), 7.into()));
+            save(&jpeg, &Edit { params, ai: None, ..edit.clone() }).unwrap();
+            assert_eq!((load(&jpeg).unwrap().unwrap().params.soft, number(&jpeg)), (false, 1.into()));
+        }
+        fs::remove_dir_all(&dir).unwrap();
+
+        // EC7: nền thuộc về từng ảnh, nên kiểu chỉnh và AI không đổi nó.
+        let (soft, plain) = (Params { soft: true, ..Params::default() }, Params::default());
+        assert!(soft.with_look(&plain).soft && !plain.with_look(&soft).soft);
+        assert!(soft.with_suggested(&plain).soft);
+        assert!(!crate::looks::Look::new("Nhà", &soft).unwrap().params.soft);
     }
 }

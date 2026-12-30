@@ -305,7 +305,7 @@ impl Workspace {
                 this.focusable()
                     .tab_index(0)
                     .cursor(CursorStyle::Crosshair)
-                    .focus_visible(|s| ring(s, PANEL))
+                    .focus_visible(ring)
                     .on_action(cx.listener(|this, _: &crate::commands::SliderDown, _, cx| this.nudge_point(-0.01, cx)))
                     .on_action(cx.listener(|this, _: &crate::commands::SliderUp, _, cx| this.nudge_point(0.01, cx)))
                     .on_key_up(cx.listener(|this, _, _, _| this.curve.moving = false))

@@ -8,6 +8,7 @@ use rayon::prelude::*;
 use crate::{
     Error, Result,
     areas::Areas,
+    colours::Match,
     crop::{self, Map},
     curves,
     detail::{self, Base, Sharpen},
@@ -38,6 +39,11 @@ pub fn lens_of(photo: &Photo, params: &Params) -> Option<Fix> {
     photo.lens.filter(|_| params.lens)
 }
 
+/// Cách đưa ảnh này về màu như máy ảnh, khi người dùng không chọn nền dịu.
+pub fn colours_of(photo: &Photo, params: &Params) -> Option<Match> {
+    photo.colours.filter(|_| !params.soft)
+}
+
 pub fn prepare<'a>(photo: &'a Photo, params: &Params, scale: f32) -> Ready<'a> {
     let (long, whole) = (photo.width.max(photo.height), (photo.width, photo.height));
     let whole_photo = heal::healed(photo, &params.spots);
@@ -61,18 +67,23 @@ pub fn render(ready: &Ready, params: &Params) -> RgbImage {
     let (width, height) = (photo.width, photo.height);
     let gains = light_gains(params.temperature, params.tint).map(|k| photo.gain * params.exposure.exp2() * k);
     let curves = &params.curves;
+    let colours = colours_of(photo, params);
+    let dark = (params.shadows / 100.0).max(params.exposure).clamp(0.0, 1.0);
+    let bright = (-params.highlights / 100.0).max(-params.exposure).clamp(0.0, 1.0);
     let own = [&curves.red, &curves.green, &curves.blue];
     let tones = [0, 1, 2].map(|c| {
         Curve::new(|v| {
-            let shown = shape(encode(compress(v, gains[c])), params);
+            let shown = encode(compress(v, gains[c]));
+            let shown = shape(colours.map_or(shown, |colours| colours.eased(shown, dark, bright)), params);
             curves::at(own[c], curves::at(&curves.all, shown))
         })
     });
     let strength = params.strength / 100.0;
     let film = film::by_id(&params.film).filter(|_| strength > 0.0);
     let mixed = params.mixer != Mixer::default();
-    let look = (film.is_some() || mixed || params.saturation != 0.0).then(|| {
+    let look = (colours.is_some() || film.is_some() || mixed || params.saturation != 0.0).then(|| {
         Cube::new(|p| {
+            let p = colours.map_or(p, |colours| colours.colour(p));
             // Từng màu trước phim, nên với phim đen trắng nó đổi độ sáng của màu đó.
             let p = if mixed { film::remix(p, &params.mixer) } else { p };
             let filmed = film.map_or(p, |film| mix(p, film.colour(p), strength));
@@ -86,6 +97,7 @@ pub fn render(ready: &Ready, params: &Params) -> RgbImage {
             let at = map.source((x as f32 + 0.5) / width as f32, (y as f32 + 0.5) / height as f32);
             areas.at(at, pixel)
         });
+        let pixel = colours.map_or(pixel, |colours| colours.light(pixel));
         let pixel = local.map_or(pixel, |local| local.light(pixel));
         let colour = [0, 1, 2].map(|c| tones[c].at(pixel[c]));
         let colour = look.as_ref().map_or(colour, |look| look.at(colour));
@@ -338,7 +350,7 @@ mod tests {
     /// Dải xám 64 mức, mỗi mức một ô 8×8.
     fn ramp(gain: f32) -> Photo {
         let pixels = (0..64 * 8 * 8).map(|i| [decode((i % 512 / 8) as f32 / 63.0); 3]).collect();
-        Photo { width: 512, height: 8, pixels, gain, lens: None }
+        Photo { width: 512, height: 8, pixels, gain, lens: None, colours: None }
     }
 
     fn shown(photo: &Photo, params: Params) -> Vec<[u8; 3]> {
@@ -346,7 +358,7 @@ mod tests {
     }
 
     fn one(rgb: [f32; 3], params: Params) -> [f32; 3] {
-        let photo = Photo { width: 1, height: 1, pixels: vec![rgb.map(decode)], gain: 1.0, lens: None };
+        let photo = Photo { width: 1, height: 1, pixels: vec![rgb.map(decode)], gain: 1.0, lens: None, colours: None };
         develop(&photo, &params).get_pixel(0, 0).0.map(f32::from)
     }
 
@@ -429,6 +441,7 @@ mod tests {
             pixels: vec![[decode(v); 3]; w * w],
             gain: 1.0,
             lens: None,
+            colours: None,
         };
         let grainy = |v: f32, w: usize, grain: f32| develop(&flat(v, w), &Params { grain, ..Params::default() });
         assert!(grainy(0.5, 300, 60.0) == grainy(0.5, 300, 60.0));
@@ -449,7 +462,14 @@ mod tests {
 
     #[test]
     fn vignette_follows_the_crop() {
-        let photo = Photo { width: 300, height: 200, pixels: vec![[decode(0.5); 3]; 60000], gain: 1.0, lens: None };
+        let photo = Photo {
+            width: 300,
+            height: 200,
+            pixels: vec![[decode(0.5); 3]; 60000],
+            gain: 1.0,
+            lens: None,
+            colours: None,
+        };
         let at = |params: &Params, x: f32, y: f32| {
             let made = develop(&photo, params);
             let place = |part: f32, side: u32| ((part * side as f32) as u32).min(side - 1);

@@ -8,7 +8,6 @@ use gpui_kit::{
     Bounds, Context, CursorStyle, IntoElement, MouseButton, Pixels, Point, RenderImage, Role, ScrollDelta, Size,
     Window, base::TestSupportExt as _, canvas, div, point, prelude::*, px, size,
 };
-use mau_phim_core::edits::Params;
 use mau_phim_service::{Detail, PREVIEW};
 
 use crate::{
@@ -96,7 +95,7 @@ impl Workspace {
         let info = self.info.as_ref()?;
         let (width, height) = match &self.cropping {
             Some(cropping) => cropping.crop.frame(info.width, info.height),
-            None => self.shown_crop.size(info.width, info.height),
+            None => self.shown_crop().size(info.width, info.height),
         };
         Some(size(width as f32, height as f32))
     }
@@ -255,8 +254,8 @@ impl Workspace {
             return;
         }
         self.zoom.fetching = true;
-        let (service, round, crop) = (self.service.clone(), self.photo_round, self.params().crop);
-        let plain = Params { crop, ..Params::default() };
+        let (service, round, untouched) = (self.service.clone(), self.photo_round, self.params().untouched());
+        let plain = untouched.clone();
         cx.spawn(async move |this, cx| {
             let drawn = work(cx, move || Ok(to_render(service.pixels(&path, &plain, Detail::Full)?))).await;
             this.update(cx, |this, cx| {
@@ -267,7 +266,7 @@ impl Workspace {
                 // Lỗi thì vẫn còn bản thu nhỏ để so sánh.
                 if let Ok(image) = drawn
                     && this.wants_full()
-                    && this.params().crop == crop
+                    && this.params().untouched() == untouched
                 {
                     this.zoom.full_original = Some(image);
                     cx.notify();

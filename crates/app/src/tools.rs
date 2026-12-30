@@ -58,6 +58,7 @@ impl Tool {
             Self::Detail => {
                 let mixed = (0..8).flat_map(|colour| (0..3).map(move |part| Slider::Mix(colour, part)));
                 params.lens
+                    || params.soft
                     || moved(&ADVANCED)
                     || moved(&DETAIL)
                     || moved(&mixed.collect::<Vec<_>>())
@@ -164,7 +165,7 @@ impl Workspace {
                 .when(ready, |this| {
                     this.focusable()
                         .tab_index(0)
-                        .focus_visible(|s| ring(s, PANEL))
+                        .focus_visible(ring)
                         .when(!open, |this| this.hover(|s| s.bg(rgba(FACE_OFF))))
                         .on_click(pick)
                 })
@@ -210,6 +211,7 @@ mod tests {
         for slider in BASIC {
             assert_eq!(moved(slider), [Tool::Colour], "{slider:?}");
         }
+        assert_eq!(only(Params { soft: true, ..plain.clone() }), [Tool::Detail]);
         for slider in ADVANCED.into_iter().chain(DETAIL).chain([Slider::Mix(3, 1)]) {
             assert_eq!(moved(slider), [Tool::Detail], "{slider:?}");
         }

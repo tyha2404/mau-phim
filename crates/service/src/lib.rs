@@ -2,8 +2,10 @@
 
 pub mod ai;
 mod bin;
+mod survey;
 
 pub use bin::Binned;
+pub use survey::{Seen, Survey};
 
 use std::{
     borrow::Cow,
@@ -278,6 +280,8 @@ pub struct Opened {
     /// Cách sửa ống kính của ảnh, để bấm và vẽ trên ảnh đã nắn vẫn trúng chỗ.
     pub lens_fix: Option<Fix>,
     pub lens_help: Help,
+    /// Ảnh RAW này có học được màu của máy không. JPEG thì luôn không.
+    pub colours: bool,
     pub edit: Option<Edit>,
     /// Vì sao không đọc được bản chỉnh đã lưu; ảnh vẫn mở được.
     pub warning: Option<Failure>,
@@ -407,6 +411,7 @@ impl Service {
             taken: info.taken,
             shot: info.shot,
             lens_fix: open.full.lens,
+            colours: open.full.colours.is_some(),
             lens_help: photo::lens_help(path, open.full.width, open.full.height),
             edit,
             warning,
@@ -452,7 +457,8 @@ impl Service {
     pub fn auto_tone(&self, path: &Path, params: &Params) -> Result<Tone, Failure> {
         let open = self.open(path)?;
         let lens = develop::lens_of(&open.draft, params);
-        Ok(auto::tone(&crop::cut_through(&open.draft, &params.crop.in_range(), lens.as_ref())))
+        let cut = crop::cut_through(&open.draft, &params.crop.in_range(), lens.as_ref());
+        Ok(auto::tone(&Photo { colours: develop::colours_of(&open.draft, params), ..cut }))
     }
 
     /// Góc làm thẳng ảnh, khi ảnh đã xoay và lật như trong `params`.
@@ -490,8 +496,8 @@ impl Service {
         paths.iter().map(|path| apply(path, &params)).collect()
     }
 
-    /// Chỉ chạy khi người dùng đã đồng ý gửi ảnh. Mỗi lúc một yêu cầu. AI thấy ảnh đã cắt và sửa ống kính
-    /// như trong `params`, nhưng chưa áp màu.
+    /// Chỉ chạy khi người dùng đã đồng ý gửi ảnh. Mỗi lúc một yêu cầu. AI thấy ảnh đã cắt, sửa ống kính
+    /// và có nền màu như trong `params`, nhưng chưa áp màu.
     pub fn suggest(
         &self,
         path: &Path,
@@ -506,7 +512,8 @@ impl Service {
         }
         let turn = self.ai.begin()?;
         // Mã hoá lại từ điểm ảnh, nên thông tin chụp và vị trí không đi theo.
-        let small = |photo: &Photo| develop::to_jpeg(&preview(photo, &Params::default(), ai::SENT), 85);
+        let base = Params { soft: params.soft, ..Params::default() };
+        let small = |photo: &Photo| develop::to_jpeg(&preview(photo, &base, ai::SENT), 85);
         let photo = small(
             &self.open(path)?.cut_small(&Params { crop: params.crop, lens: params.lens, ..Params::default() }).0,
         )?;
