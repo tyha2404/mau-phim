@@ -32,7 +32,7 @@ Chụp ngước lên thì nhà bị chụm lại ở trên. Cần nắn phối c
 
 ## Chưa kiểm tra
 
-- `.github/workflows/release.yml` chưa chạy lần nào. Đẩy một tag mới thì nó tạo bản nháp trên GitHub Releases; tải thử rồi mới bấm công bố.
+- `.github/workflows/release.yml`: đẩy một tag `v*` thì nó build và công bố luôn bản phát hành trên GitHub Releases.
 - AI chỉnh ảnh với Claude thật từ trong app. Test dùng một chương trình giả.
 - `scripts/tdd mutate` cho các spec 004 đến 010.
 - Bộ nhớ khi đang phóng 100%.
