@@ -49,7 +49,7 @@ impl Workspace {
             let tag = if matches!(ended, Ended::Ai { .. }) { "ai" } else { "export" };
             cx.show_system_notification(SystemNotification {
                 tag: tag.into(),
-                title: "Màu Phim".into(),
+                title: "MauPhim".into(),
                 body: body.to_string().into(),
                 actions: Vec::new(),
             });
@@ -68,11 +68,14 @@ impl Workspace {
             }
             Act::UndoGroup if self.group.is_some() => self.undo(cx),
             Act::UndoGroup => {}
+            Act::UndoMarks(before) => self.restore_marks(before, cx),
             Act::RetryApply { paths, params } => self.apply(paths, params, cx),
             Act::SaveAgain => self.save_now(cx),
             Act::RestoreLook(look) => self.restore_look(look, cx),
             Act::RetryDraw => self.redraw(cx),
             Act::RetryAi => self.send_to_ai(cx),
+            Act::RetrySharpness => self.start_asking(cx),
+            Act::StopSharpness => self.stop_asking(cx),
             Act::OpenPhoto(path) => {
                 self.notices.dismiss("ai");
                 self.open_photo(path, cx)

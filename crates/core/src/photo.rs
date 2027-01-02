@@ -22,6 +22,7 @@ use crate::{
     Error, Result,
     colours::{self, Match},
     develop,
+    focus::{self, Focus},
     lens::{self, Done, Fix, Help},
 };
 
@@ -249,6 +250,8 @@ pub struct Info {
     pub shot: Shot,
     /// Phần ống kính mà máy đã sửa trong ảnh JPEG; `None` khi ảnh không ghi.
     pub done: Option<Done>,
+    /// Vùng máy đã lấy nét.
+    pub focus: Option<Focus>,
 }
 
 /// Máy đã đặt thế nào khi chụp.
@@ -289,8 +292,13 @@ fn info_of(read: Option<&exif::Exif>) -> Info {
         _ => None,
     };
     let iso = read.get_field(exif::Tag::PhotographicSensitivity, exif::In::PRIMARY);
+    let camera = text(exif::Tag::Model);
+    let note = match read.get_field(exif::Tag::MakerNote, exif::In::PRIMARY).map(|field| &field.value) {
+        Some(exif::Value::Undefined(_, at)) => Some(*at as usize),
+        _ => None,
+    };
     Info {
-        camera: text(exif::Tag::Model),
+        camera: camera.clone(),
         lens: text(exif::Tag::LensModel),
         taken: text(exif::Tag::DateTimeOriginal),
         shot: Shot {
@@ -299,10 +307,8 @@ fn info_of(read: Option<&exif::Exif>) -> Info {
             iso: iso.and_then(|field| field.value.get_uint(0)).filter(|iso| *iso > 0),
             focal: number(exif::Tag::FocalLength),
         },
-        done: match read.get_field(exif::Tag::MakerNote, exif::In::PRIMARY).map(|field| &field.value) {
-            Some(exif::Value::Undefined(_, at)) => lens::read_done(read.buf(), *at as usize),
-            _ => None,
-        },
+        done: note.and_then(|at| lens::read_done(read.buf(), at)),
+        focus: note.and_then(|at| focus::read(read.buf(), at, camera.as_deref())),
     }
 }
 

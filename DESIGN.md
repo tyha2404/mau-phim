@@ -1,5 +1,5 @@
 ---
-name: Màu Phim
+name: MauPhim
 description: Bàn chọn ảnh màu xám trung tính với một cây bút sáp vàng
 colors:
   wax: "#ffd21f"
@@ -112,13 +112,13 @@ components:
     width: "448px"
 ---
 
-# Design System: Màu Phim
+# Design System: MauPhim
 
 ## Overview
 
 **Creative North Star: "Bàn chọn ảnh và cây bút sáp vàng"**
 
-Màu Phim giống một bàn chọn ảnh: mặt bàn xám, dải ảnh tối bên trái, một tấm ảnh lớn ở giữa. Trên bàn chỉ có một cây bút sáp vàng. Chỗ nào có nét vàng là chỗ đã được chọn, là việc nên làm tiếp, hoặc là chỗ AI vừa động vào.
+MauPhim giống một bàn chọn ảnh: mặt bàn xám, dải ảnh tối bên trái, một tấm ảnh lớn ở giữa. Trên bàn chỉ có một cây bút sáp vàng. Chỗ nào có nét vàng là chỗ đã được chọn, là việc nên làm tiếp, hoặc là chỗ AI vừa động vào.
 
 Giao diện không tranh màu với ảnh. Mọi nền đều là xám trung tính để mắt nhìn đúng màu; ảnh là thứ nhiều màu nhất trên màn hình. Nét vẽ tay chỉ xuất hiện ở hai chỗ: vòng quanh ảnh đang mở và vệt trên thanh AI đã kéo. Nút, thanh kéo và ô chữ giữ hình dáng quen thuộc để người mới dùng được ngay.
 
@@ -133,7 +133,7 @@ Hệ này không phải một bảng xám với một màu nhấn rải khắp n
 
 ## Họ ứng dụng
 
-Màu Phim là bản gốc của họ đen vàng gồm Màu Phim, Rowlens và Redmine Logtime. Ba app dùng chung vàng `wax`, `wax-soft`, `on-wax`, các nền `film`, `well`, `panel`, đường `raised` và chữ `ink`. Đổi một màu trong số này thì đổi cả `crates/rowlens-app/assets/theme.json` của Rowlens và `src/styles.css` của Redmine Logtime.
+MauPhim là bản gốc của họ đen vàng gồm MauPhim, Rowlens và Redmine Logtime. Ba app dùng chung vàng `wax`, `wax-soft`, `on-wax`, các nền `film`, `well`, `panel`, đường `raised` và chữ `ink`. Đổi một màu trong số này thì đổi cả `crates/rowlens-app/assets/theme.json` của Rowlens và `src/styles.css` của Redmine Logtime.
 
 ## Colors
 
@@ -245,7 +245,9 @@ Vẽ trong `icons.rs` trên lưới 24, nét 1.8, đầu nét và màu theo ch�
 - **Đang tải / lỗi:** ô xám hốc mờ tỏ nhẹ; ảnh hỏng ghi "Không đọc được".
 
 - **Giữ và loại:** ảnh giữ có ngôi sao vàng trên nền đen ở góc dưới trái; ảnh loại mờ còn 35% và có gạch chéo đỏ nhạt, như gạch trên tờ in phim. Bộ lọc là ba ô cạnh nhau, có hình và số; dải hẹp chỉ còn hình. Khi đang xem ảnh đã loại, ngay dưới bộ lọc có nút xám "Bỏ N ảnh vào Thùng rác"; dải hẹp ghi "Dọn N ảnh".
-- **Tìm ảnh nét nhất:** một nút xám dưới bộ lọc. Đang chạy thì thành số ảnh đã xem và "Thôi"; xong thì thành hai bộ lọc "Nên xem" và "Xem lại", dải hẹp chỉ còn "✓", "?" và số. Nhãn nằm ở góc dưới phải ảnh thu nhỏ trên nền đen; chỉ "Nét nhất" có màu vàng.
+- **Tìm ảnh nét nhất:** một nút xám dưới bộ lọc. Đang chạy thì thành số ảnh đã xem và "Thôi"; xong thì thành hai bộ lọc "Nên xem" và "Xem lại", dải hẹp chỉ còn "✓", "?" và số. Nhãn nằm ở góc dưới phải ảnh thu nhỏ trên nền đen; chỉ "Nét nhất" có màu vàng. Còn ảnh chưa xem thì thêm nút "Xem tiếp N ảnh". Có ảnh "Kém nét" hoặc "Có thể mờ" chưa đánh dấu thì có nút "Loại N ảnh kém nét và mờ"; dải hẹp ghi "Loại", cùng hàng với hai bộ lọc. Xong rồi thì cạnh tên thư mục có nút hình khung lấy nét để tìm lại (hoặc hỏi AI phần còn thiếu); dải hẹp bỏ hình thư mục để nhường chỗ.
+- **AI xem độ nét:** tiến độ là thông báo nổi có thanh và "Dừng". Lý do của AI về ảnh đang mở là một nhãn nổi trên ảnh, cùng kiểu với nhãn "Ảnh gốc": tên nhãn, rồi câu của AI. Nhãn ẩn khi phóng to hoặc đang xem ảnh gốc.
+- **Chọn nhiều ảnh:** bảng bên phải có một hàng số ảnh đã chọn với nút hình thùng rác ở cuối, rồi "Giữ", "Loại", "Bỏ dấu"; đánh dấu cả nhóm xong thì câu báo có "Hoàn tác".
 
 - **Đầu và cuối dải:** trên là tên thư mục, bấm để mở thư mục khác. Dưới là "Chọn nhiều ảnh", rồi một hàng gồm phím tắt (⌘/), VI và EN.
 - **Ngôn ngữ:** Màn hình chọn thư mục có hai ô này ở góc trên phải. "Theo máy" nằm trong menu.
@@ -320,7 +322,7 @@ Phím hiện ở ba chỗ, đều lấy từ một bảng trong `commands.rs`: t
   - Việc xong tự tắt sau 5 giây, trừ khi con trỏ đang ở trên. Lỗi ở lại tới khi được đóng hoặc xử lý xong.
   - Việc đang chạy có số ảnh, thanh trắng mực cao 4px và lệnh "Dừng". Không dùng vàng, vì nó không phải lựa chọn hay dấu AI.
 - **Đang chờ:** chữ mờ tỏ nhẹ (1,4 giây một nhịp) với câu nói rõ đang làm gì.
-- **Hộp thoại:** Tab chỉ đi trong hộp thoại, Esc để đóng. Chỉ có ba: hỏi trước khi gửi ảnh cho AI lần đầu, hỏi trước khi bỏ ảnh đã loại vào Thùng rác, và bảng phím tắt. Nền xám bảng, viền 1px, bo 12px, nút chính ở bên phải.
+- **Hộp thoại:** Tab chỉ đi trong hộp thoại, Esc để đóng. Chỉ có bốn: hỏi trước khi gửi ảnh cho AI chỉnh lần đầu, hỏi trước khi gửi phần cắt cho AI chấm nét lần đầu, hỏi trước khi bỏ ảnh vào Thùng rác, và bảng phím tắt. Nền xám bảng, viền 1px, bo 12px, nút chính ở bên phải.
 
 ## Do's and Don'ts
 

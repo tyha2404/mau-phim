@@ -31,6 +31,7 @@ use mau_phim_core::{
     heal::{self, Spot},
     lang::{Lang, Say, both},
     lens::{Fix, Help},
+    measure,
     photo::{self, Photo, Shot},
 };
 
@@ -54,6 +55,7 @@ impl Failure {
                 "Không tìm thấy ảnh hoặc thư mục này. Chọn lại thư mục ảnh.",
                 "This photo or folder could not be found. Choose the photo folder again.",
             ),
+            "ai_stopped" => both("Đã dừng. Ảnh giữ nguyên như trước.", "Stopped. The photo is as it was."),
             "unreadable_photo" => both(
                 "Không đọc được ảnh này, có thể file bị hỏng hoặc chép dở. Chép lại ảnh từ thẻ nhớ.",
                 "This photo could not be read. The file may be damaged or only partly copied. Copy it from the memory card again.",
@@ -67,8 +69,8 @@ impl Failure {
                 "The disk is full. Free up some space, then try again.",
             ),
             "newer_version" => both(
-                "Ảnh này được chỉnh bằng bản Màu Phim mới hơn. Cập nhật app để chỉnh tiếp.",
-                "This photo was edited with a newer version of Màu Phim. Update the app to keep editing it.",
+                "Ảnh này được chỉnh bằng bản MauPhim mới hơn. Cập nhật app để chỉnh tiếp.",
+                "This photo was edited with a newer version of MauPhim. Update the app to keep editing it.",
             ),
             "consent_needed" => both(
                 "Bạn cần đồng ý gửi ảnh trước khi nhờ AI chỉnh.",
@@ -345,6 +347,8 @@ pub struct Service {
     jobs: Arc<Mutex<HashMap<u64, Job>>>,
     ai: Arc<Ai>,
     bin: bin::Bin,
+    /// Nơi nhớ những gì đã xem; `None` thì không nhớ.
+    shelf: Option<PathBuf>,
     /// Số ảnh thu nhỏ đang đọc, để cả dải ảnh không cùng chiếm bộ nhớ.
     thumbnails: Arc<(Mutex<usize>, Condvar)>,
 }
@@ -365,6 +369,12 @@ impl Service {
     /// Dùng một thư mục thay cho Thùng rác của máy: cho test.
     pub fn with_bin(mut self, folder: PathBuf) -> Self {
         self.bin = bin::Bin::Folder(folder);
+        self
+    }
+
+    /// Nhớ phần đã xem trong `folder`, thuộc dữ liệu của app.
+    pub fn with_seen(mut self, folder: PathBuf) -> Self {
+        self.shelf = Some(folder);
         self
     }
 
@@ -497,7 +507,8 @@ impl Service {
     }
 
     /// Chỉ chạy khi người dùng đã đồng ý gửi ảnh. Mỗi lúc một yêu cầu. AI thấy ảnh đã cắt, sửa ống kính
-    /// và có nền màu như trong `params`, nhưng chưa áp màu.
+    /// và có nền màu như trong `params`, rồi thấy đúng ảnh sẽ xuất từ thông số nó đặt.
+    #[allow(clippy::too_many_arguments)]
     pub fn suggest(
         &self,
         path: &Path,
@@ -506,19 +517,27 @@ impl Service {
         reference: Option<&Path>,
         consent: bool,
         lang: Lang,
+        options: &ai::Options,
     ) -> Result<Suggestion, Failure> {
         if !consent {
             return Err(Failure::new("consent_needed", ""));
         }
         let turn = self.ai.begin()?;
         // Mã hoá lại từ điểm ảnh, nên thông tin chụp và vị trí không đi theo.
+        let sent = |image: RgbImage| -> Result<ai::Picture, Failure> {
+            let facts = measure::measure(&image).describe();
+            Ok(ai::Picture { jpeg: develop::to_jpeg(&image, 85)?, facts })
+        };
         let base = Params { soft: params.soft, ..Params::default() };
-        let small = |photo: &Photo| develop::to_jpeg(&preview(photo, &base, ai::SENT), 85);
-        let photo = small(
+        let small = |photo: &Photo| sent(preview(photo, &base, ai::SENT));
+        let shown = |params: &Params| sent(develop::shrink(&self.pixels(path, params, Detail::Preview)?, ai::SENT));
+        let original = small(
             &self.open(path)?.cut_small(&Params { crop: params.crop, lens: params.lens, ..Params::default() }).0,
         )?;
-        let reference = reference.map(|path| small(&photo::open(path)?)).transpose()?;
-        turn.suggest(&photo, reference.as_deref(), wish, lang)
+        let current = options.refine.then(|| shown(params).map(|picture| (params.clone(), picture))).transpose()?;
+        let reference = reference.map(|path| small(&photo::open(path)?)).transpose()?.map(|picture| picture.jpeg);
+        let shots = ai::Shots { original, current, reference };
+        turn.suggest(shots, wish, lang, options, |ai| shown(&params.with_suggested(ai)))
     }
 
     pub fn export_status(&self, job: u64) -> Result<Job, Failure> {

@@ -33,8 +33,10 @@ Máy Mac cá nhân, thường ngồi lâu với một ảnh. Ảnh vào từ th�
 - Mở CR2 của Canon EOS M3 và JPEG; 34 màu phim chia theo 6 hãng máy ảnh (mỗi hãng tối đa 9 màu); các thanh thông số, cường độ và hạt phim; cắt xoay, chỉnh vùng và xoá vết; xuất JPEG
 - Ảnh RAW mở ra có màu gần JPEG của máy, học từ chính file; không nói đây là màu chính thức của Canon
 - Tìm ảnh nét nhất trong loạt ảnh giống nhau và ảnh mờ, chạy trên máy; chỉ gợi ý, không tự đánh dấu
-- AI chỉ chạy khi bấm nút, dùng tài khoản Claude trên máy; gửi bản thu nhỏ đã bỏ thông tin chụp
-- Không bao giờ sửa file gốc; chỉ chuyển ảnh đã loại vào Thùng rác khi người dùng xác nhận
+- Giữ, loại, bỏ dấu hoặc bỏ vào Thùng rác cả nhóm ảnh đang chọn
+- Hỏi Claude ý kiến thứ hai về độ nét của các loạt: gửi phần cắt ở độ phân giải thật, cùng nút "Tìm ảnh nét nhất", sau khi người dùng đã đồng ý riêng
+- AI chỉ chạy khi bấm nút, dùng tài khoản Claude trên máy; gửi bản thu nhỏ đã bỏ thông tin chụp, cả bản sau khi chỉnh để AI tự xem lại; chỉ tra mạng khi người dùng ghi một phong cách
+- Không bao giờ sửa file gốc; chỉ chuyển ảnh (đã loại hoặc đang chọn) vào Thùng rác khi người dùng xác nhận
 - Cửa sổ nhỏ nhất 960×640
 - Làm trọn một ảnh bằng bàn phím; phóng to 100% để soi nét và hạt phim
 - Chưa có: sửa ống kính ngoài lens EF-M 15-45mm, khử nhiễu AI
@@ -42,7 +44,7 @@ Máy Mac cá nhân, thường ngồi lâu với một ảnh. Ảnh vào từ th�
 
 ## Brand Commitments
 
-- Tên: Màu Phim. Giao diện tiếng Việt.
+- Tên: MauPhim. Giao diện tiếng Việt.
 - Tên hãng và tên chế độ màu (Fujifilm, Ricoh GR, Leica, Nikon, Sony, Canon) chỉ để chỉ phong cách. Không dùng logo hãng, không sao chép dữ liệu của hãng và không nói app liên kết với họ hay giống tuyệt đối.
 
 ## Evidence on Hand

@@ -112,7 +112,7 @@ fn window_options(bounds: Bounds<Pixels>) -> WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         window_min_size: Some(size(px(960.), px(640.))),
         // Tên này cho menu Cửa sổ và Mission Control; trên thanh thì không hiện.
-        titlebar: Some(TitlebarOptions { title: Some("Màu Phim".into()), ..TitleBar::title_bar_options() }),
+        titlebar: Some(TitlebarOptions { title: Some("MauPhim".into()), ..TitleBar::title_bar_options() }),
         ..TitleBar::window_options()
     }
 }

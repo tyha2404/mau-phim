@@ -95,7 +95,7 @@ jobs:
             printf '%s' "$APPLE_NOTARY_KEY_P8" | base64 --decode > "$NOTARY_KEY_PATH"
             echo "APPLE_NOTARY_KEY_PATH=$NOTARY_KEY_PATH" >> "$GITHUB_ENV"
           fi
-      - name: Build Màu Phim.app, zip, dmg and Homebrew Cask
+      - name: Build MauPhim.app, zip, dmg and Homebrew Cask
         env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
@@ -113,8 +113,8 @@ jobs:
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/app/Cargo.toml | head -1)
           mkdir -p "$RUNNER_TEMP/smoke"
           ditto -x -k dist/MauPhim-"$version"-macos-*.zip "$RUNNER_TEMP/smoke"
-          app="$RUNNER_TEMP/smoke/Màu Phim.app"
-          bin="$app/Contents/MacOS/mau-phim"
+          app="$RUNNER_TEMP/smoke/MauPhim.app"
+          bin="$app/Contents/MacOS/MauPhim"
           codesign --verify --strict "$app"
           lipo -archs "$bin" | grep -q arm64
           if [ "${{ steps.config.outputs.universal }}" = "true" ]; then
@@ -141,7 +141,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           scripts/release-notes.sh "$version" > notes.md
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Màu Phim $version" \
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "MauPhim $version" \
             --notes-file notes.md \
             dist/MauPhim-"$version"-macos-*.zip \
             dist/MauPhim-"$version"-macos-*.dmg \

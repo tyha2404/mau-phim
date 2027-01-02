@@ -40,8 +40,8 @@ impl Workspace {
             return Some(Problem {
                 title: tr("Mở một thư mục ảnh", "Open a photo folder").into(),
                 body: tr(
-                    "Chọn thư mục có ảnh CR2 hoặc JPEG từ máy ảnh. Màu Phim không bao giờ sửa ảnh gốc của bạn.",
-                    "Choose a folder with CR2 or JPEG photos from your camera. Màu Phim never changes your originals.",
+                    "Chọn thư mục có ảnh CR2 hoặc JPEG từ máy ảnh. MauPhim không bao giờ sửa ảnh gốc của bạn.",
+                    "Choose a folder with CR2 or JPEG photos from your camera. MauPhim never changes your originals.",
                 )
                 .into(),
                 alert: false,
@@ -95,19 +95,18 @@ impl Workspace {
                 div().body_large().text_color(colour(QUIET)).child(tr("Đang đọc ảnh…", "Reading the photo…")),
             ));
         };
-        area.child(self.render_picture(picture, cx)).when(
-            self.comparing || (self.wants_full() && self.zoom.full.is_none()),
-            |this| {
-                let percent = self.percent();
-                let label = match (self.comparing, self.is_zoomed()) {
-                    (true, true) => say!("Ảnh gốc, {percent}%", "Original, {percent}%").to_string(),
-                    (true, false) => tr("Ảnh gốc", "Original").into(),
-                    // Mức phóng đã có trên thanh ở trên.
-                    _ => tr("Đang làm nét…", "Sharpening…").into(),
-                };
-                this.child(tag(label))
-            },
-        )
+        let tagged = self.comparing || (self.wants_full() && self.zoom.full.is_none());
+        let reason = (!tagged && !self.is_zoomed()).then(|| self.render_ai_reason()).flatten();
+        area.child(self.render_picture(picture, cx)).children(reason).when(tagged, |this| {
+            let percent = self.percent();
+            let label = match (self.comparing, self.is_zoomed()) {
+                (true, true) => say!("Ảnh gốc, {percent}%", "Original, {percent}%").to_string(),
+                (true, false) => tr("Ảnh gốc", "Original").into(),
+                // Mức phóng đã có trên thanh ở trên.
+                _ => tr("Đang làm nét…", "Sharpening…").into(),
+            };
+            this.child(tag(label))
+        })
     }
 }
 

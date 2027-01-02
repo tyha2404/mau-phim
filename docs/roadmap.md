@@ -1,6 +1,6 @@
 # Việc để làm sau
 
-Đã làm tới spec 017 (tìm ảnh nét nhất). Danh sách này xếp theo mức có ích với người mới chỉnh ảnh. Mỗi tính năng làm theo quy trình spec trước, test trước (`docs/sdd-tdd.md`). Nhiều ý lấy từ [RapidRAW](https://github.com/CyberTimon/RapidRAW).
+Đã làm tới spec 019 (app và AI cùng chấm nét). Danh sách này xếp theo mức có ích với người mới chỉnh ảnh. Mỗi tính năng làm theo quy trình spec trước, test trước (`docs/sdd-tdd.md`). Nhiều ý lấy từ [RapidRAW](https://github.com/CyberTimon/RapidRAW).
 
 ## Tính năng
 
@@ -22,7 +22,7 @@ Chụp ngước lên thì nhà bị chụm lại ở trên. Cần nắn phối c
 
 ### 4. Ý nhỏ
 
-- Tìm ảnh nét nhất: nhận ra mắt nhắm, và nhớ nhãn sau khi đóng thư mục.
+- Tìm ảnh nét nhất: nhận ra mắt nhắm.
 - Xoá vết: kéo chỗ lấy mẫu bằng tay, và tô vệt dài như dây điện.
 
 ## Phát hành

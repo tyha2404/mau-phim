@@ -75,12 +75,12 @@ impl Looks {
 fn why(error: &Error) -> Both {
     match error {
         Error::NewerVersion => both(
-            "Kiểu này được lưu bằng bản Màu Phim mới hơn. Cập nhật app rồi thử lại.",
-            "This look was saved by a newer Màu Phim. Update the app and try again.",
+            "Kiểu này được lưu bằng bản MauPhim mới hơn. Cập nhật app rồi thử lại.",
+            "This look was saved by a newer MauPhim. Update the app and try again.",
         ),
         Error::Unreadable(_) => both(
-            "File này không phải kiểu chỉnh của Màu Phim, hoặc đã hỏng. Chọn file có đuôi .mauphim.",
-            "This is not a Màu Phim look, or the file is damaged. Pick a file ending in .mauphim.",
+            "File này không phải kiểu chỉnh của MauPhim, hoặc đã hỏng. Chọn file có đuôi .mauphim.",
+            "This is not a MauPhim look, or the file is damaged. Pick a file ending in .mauphim.",
         ),
         Error::NotFound(_) => both("File không còn ở đó. Chọn lại.", "The file is gone. Pick it again."),
         Error::ReadOnly(_) => both(
@@ -112,6 +112,10 @@ impl Workspace {
             input.set_value(name, window, cx);
             input.focus(window, cx);
         });
+        // Ô đặt tên mới nằm cuối bảng: cuộn tới để cửa sổ nhỏ không che nó.
+        if naming == Naming::New {
+            self.panel_scroll.scroll_to_bottom();
+        }
         self.looks.naming = Some(naming);
         self.looks.trouble = None;
         cx.notify();

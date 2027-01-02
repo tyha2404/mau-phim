@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+## 0.6.0 - 2027-01-02
+
+- Edit with AI works like a retoucher: it can also use curves, single colours, clarity, dark corners, sharpness and noise reduction, reads the photo's tones and colours, looks at its own result and fixes it (up to twice), and can be stopped. Buttons "Brighter", "Warmer", "More natural" and "More like film" adjust from there. If you name a style it may search the web. You are asked to agree again.
+- The app is now called MauPhim. Your settings and edits stay as they are.
+- Clicking outside a dialog closes it, the same as Esc.
+- Find the sharpest also asks Claude: full-resolution cut-outs of each series are sent when you press it, once you have agreed. "Search again" measures the folder afresh and asks Claude about every series again. Claude can clear a "softer" tag or flag a photo that is clearly blurry; the app never marks or moves anything by itself.
+- Keep, reject, unmark or trash all the photos you picked at once, with Undo for marks. Delete moves the picked photos (or the open one) to the Trash, and always asks first.
+- After finding the sharpest, one button rejects the softer and blurry photos.
+- Find the sharpest is about three times faster, and remembers its tags when you reopen a folder; only new or changed photos are looked at again.
+- Fixed: a film name was cut mid-word, and the box for naming a look opened out of sight in the smallest window.
+- Series are grouped even when the camera moved a little or another shot came in between. A shot that focused on the background (Canon EOS M3) loses to one that focused on the subject.
+
 ## 0.5.0 - 2026-12-31
 
 - Move all rejected photos to the Trash in one go. The app always asks first, never deletes for good, and keeps your edits in case you put a photo back.

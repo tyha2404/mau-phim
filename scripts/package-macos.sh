@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Đóng gói app macOS vào dist/:
-#   Màu Phim.app
+#   MauPhim.app
 #   MauPhim-<version>-macos-<arch>.zip
 #   MauPhim-<version>-macos-<arch>.dmg
 #   SHA256SUMS
@@ -33,7 +33,7 @@ for arg in "$@"; do
 done
 
 DIST="$ROOT/dist"
-APP_BUNDLE="$DIST/Màu Phim.app"
+APP_BUNDLE="$DIST/MauPhim.app"
 APP="$APP_BUNDLE/Contents"
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP/MacOS" "$APP/Resources"
@@ -44,11 +44,11 @@ if [ "$UNIVERSAL" -eq 1 ]; then
     "$CARGO" build --release --target aarch64-apple-darwin -p mau-phim-app
     "$CARGO" build --release --target x86_64-apple-darwin -p mau-phim-app
   fi
-  ARM_BIN="$ROOT/target/aarch64-apple-darwin/release/mau-phim"
-  X64_BIN="$ROOT/target/x86_64-apple-darwin/release/mau-phim"
+  ARM_BIN="$ROOT/target/aarch64-apple-darwin/release/MauPhim"
+  X64_BIN="$ROOT/target/x86_64-apple-darwin/release/MauPhim"
   [ -x "$ARM_BIN" ] || { echo "Thiếu $ARM_BIN" >&2; exit 1; }
   [ -x "$X64_BIN" ] || { echo "Thiếu $X64_BIN" >&2; exit 1; }
-  lipo -create "$ARM_BIN" "$X64_BIN" -output "$APP/MacOS/mau-phim"
+  lipo -create "$ARM_BIN" "$X64_BIN" -output "$APP/MacOS/MauPhim"
   if [ -n "${CI:-}" ]; then
     echo "Dung lượng đĩa trước khi dọn target/:"; df -h / "$ROOT" || true
     rm -rf "$ROOT/target"
@@ -64,12 +64,12 @@ else
   if [ "$NO_BUILD" -eq 0 ]; then
     "$CARGO" build --release -p mau-phim-app
   fi
-  BIN="$ROOT/target/release/mau-phim"
+  BIN="$ROOT/target/release/MauPhim"
   [ -x "$BIN" ] || { echo "Thiếu $BIN (cần build trước)" >&2; exit 1; }
-  cp "$BIN" "$APP/MacOS/mau-phim"
+  cp "$BIN" "$APP/MacOS/MauPhim"
 fi
 
-chmod +x "$APP/MacOS/mau-phim"
+chmod +x "$APP/MacOS/MauPhim"
 sed "s/@VERSION@/$VERSION/g" packaging/macos/Info.plist > "$APP/Info.plist"
 
 # Tạo lại MauPhim.icns từ icon.svg nếu có công cụ render, nếu không dùng sẵn file MauPhim.icns trong repo.
@@ -108,7 +108,7 @@ cp crates/app/assets/fonts/OFL.txt "$APP/Resources/Archivo-OFL.txt"
 cp LICENSE THIRD_PARTY_LICENSES.txt "$APP/Resources/"
 
 if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
-  echo "Đang ký Màu Phim.app với chứng chỉ: $APPLE_SIGNING_IDENTITY"
+  echo "Đang ký MauPhim.app với chứng chỉ: $APPLE_SIGNING_IDENTITY"
   codesign --force --deep --options runtime --timestamp \
     --sign "$APPLE_SIGNING_IDENTITY" "$APP_BUNDLE"
   codesign --verify --deep --strict --verbose=2 "$APP_BUNDLE"
@@ -120,7 +120,7 @@ echo "Đã đóng gói $APP_BUNDLE ($VERSION, $ARCH)"
 
 ZIP_NAME="MauPhim-$VERSION-macos-$ARCH.zip"
 rm -f "$DIST/$ZIP_NAME"
-(cd "$DIST" && ditto -c -k --keepParent "Màu Phim.app" "$ZIP_NAME")
+(cd "$DIST" && ditto -c -k --keepParent "MauPhim.app" "$ZIP_NAME")
 echo "Đã tạo $DIST/$ZIP_NAME"
 
 NOTARIZED=0
@@ -128,7 +128,7 @@ if [ -n "${APPLE_SIGNING_IDENTITY:-}" ] \
   && [ -n "${APPLE_NOTARY_KEY_PATH:-}" ] \
   && [ -n "${APPLE_NOTARY_KEY_ID:-}" ] \
   && [ -n "${APPLE_NOTARY_ISSUER_ID:-}" ]; then
-  echo "Đang notarize Màu Phim.app..."
+  echo "Đang notarize MauPhim.app..."
   xcrun notarytool submit "$DIST/$ZIP_NAME" \
     --key "$APPLE_NOTARY_KEY_PATH" \
     --key-id "$APPLE_NOTARY_KEY_ID" \
@@ -136,7 +136,7 @@ if [ -n "${APPLE_SIGNING_IDENTITY:-}" ] \
     --wait
   xcrun stapler staple "$APP_BUNDLE"
   rm -f "$DIST/$ZIP_NAME"
-  (cd "$DIST" && ditto -c -k --keepParent "Màu Phim.app" "$ZIP_NAME")
+  (cd "$DIST" && ditto -c -k --keepParent "MauPhim.app" "$ZIP_NAME")
   NOTARIZED=1
 fi
 
@@ -152,7 +152,7 @@ if [ "$NO_DMG" -eq 0 ] && command -v hdiutil >/dev/null; then
   DMG_SIZE_MB=$(( $(du -sm "$DMG_STAGE" | cut -f1) * 13 / 10 + 50 ))
   DMG_OK=0
   for attempt in 1 2 3; do
-    if hdiutil create -volname "Màu Phim" -srcfolder "$DMG_STAGE" -fs HFS+ \
+    if hdiutil create -volname "MauPhim" -srcfolder "$DMG_STAGE" -fs HFS+ \
         -size "${DMG_SIZE_MB}m" -ov -format UDZO "$DIST/$DMG_NAME" >/dev/null; then
       DMG_OK=1
       break

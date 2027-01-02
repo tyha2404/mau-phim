@@ -14,6 +14,10 @@ pub struct Settings {
     pub folder: Option<PathBuf>,
     /// Người dùng đã đồng ý gửi ảnh cho AI.
     pub ai_consent: bool,
+    /// Đã đồng ý cả việc gửi ảnh đã chỉnh để AI xem lại, và để AI tìm trên mạng.
+    pub ai_consent_review: bool,
+    /// Đã đồng ý riêng việc gửi phần cắt ở độ phân giải thật để AI chấm nét.
+    pub ai_sharp_consent: bool,
     pub language: Language,
     pub output: Output,
 }
@@ -77,8 +81,14 @@ mod tests {
         let file = dir.path().join("app/settings.json");
         assert_eq!(Settings::load(&file), Settings::default());
         let output = Output { size: Size::Send, info: false };
-        let settings =
-            Settings { folder: Some("/Ảnh/Đà Lạt".into()), ai_consent: true, language: Language::En, output };
+        let settings = Settings {
+            folder: Some("/Ảnh/Đà Lạt".into()),
+            ai_consent: true,
+            ai_consent_review: true,
+            ai_sharp_consent: true,
+            language: Language::En,
+            output,
+        };
         settings.save(&file).unwrap();
         assert_eq!(Settings::load(&file), settings);
         assert_eq!(fs::read_dir(file.parent().unwrap()).unwrap().count(), 1, "không để lại file tạm");

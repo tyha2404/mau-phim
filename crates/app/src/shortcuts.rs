@@ -1,5 +1,7 @@
 //! Bảng phím tắt, đọc thẳng từ bảng lệnh.
 
+use std::rc::Rc;
+
 use gpui_kit::{
     AnyElement, App, Context, FocusHandle, FontWeight, IntoElement, Role, SharedString, Window,
     base::{FocusTrapElement as _, TestSupportExt as _},
@@ -106,13 +108,22 @@ impl Workspace {
 }
 
 /// Đặt `card` lên trên cửa sổ: lớp mờ chặn chuột tới phần bên dưới, và Tab chỉ đi trong hộp thoại.
+/// Bấm ra lớp mờ thì như Esc.
 pub fn dialog(
     id: &'static str,
     focus: &FocusHandle,
     card: impl IntoElement,
     close: impl Fn(&CloseDialog, &mut Window, &mut App) + 'static,
 ) -> AnyElement {
-    let trap = div().key_context("Dialog").on_action(close).child(card.into_any_element()).focus_trap(id, focus);
+    let close = Rc::new(close);
+    let outside = close.clone();
+    let inside =
+        div().on_mouse_down_out(move |_, window, cx| outside(&CloseDialog, window, cx)).child(card.into_any_element());
+    let trap = div()
+        .key_context("Dialog")
+        .on_action(move |action, window, cx| close(action, window, cx))
+        .child(inside)
+        .focus_trap(id, focus);
     div()
         .absolute()
         .inset_0()

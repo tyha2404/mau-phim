@@ -2,17 +2,23 @@
 
 use std::{collections::HashSet, path::PathBuf, time::Duration};
 
-use gpui_kit::{Context, Modifiers};
+use gpui_kit::{Context, FontWeight, IntoElement, Modifiers, base::TestSupportExt as _, div, prelude::*, px};
 use mau_phim_core::{
     edits::Params,
-    lang::{Both, Say, both, photos},
+    lang::{Both, Say, both, photos, tr},
+    marks::Mark,
     say,
 };
 use mau_phim_service::Applied;
 
 use crate::{
+    commands::{TrashPhotos, tip},
+    controls::face_button,
+    controls::{Look, button},
     history::History,
+    icons::{Icon, icon},
     notices::{Act, Kind, Notice},
+    theme::{INK, LINE},
     workspace::{Batch, Workspace, short, work},
 };
 
@@ -103,6 +109,75 @@ impl Workspace {
             self.picked = None;
         }
         cx.notify();
+    }
+
+    /// Đặt hoặc bỏ dấu cho mọi ảnh đã chọn. Khác phím P, X: ảnh đã có dấu đó thì giữ nguyên.
+    pub fn mark_picked(&mut self, mark: Option<Mark>, cx: &mut Context<Self>) {
+        self.mark_group(self.picked_paths(), mark, cx);
+    }
+
+    /// Đánh dấu nhiều ảnh một lúc, kèm cách lấy lại dấu cũ.
+    pub fn mark_group(&mut self, paths: Vec<PathBuf>, mark: Option<Mark>, cx: &mut Context<Self>) {
+        let before: Vec<_> = paths.iter().map(|path| (path.clone(), self.mark_of(path))).collect();
+        if before.iter().all(|(_, old)| *old == mark) {
+            return;
+        }
+        self.set_marks(&paths, mark, cx);
+        let (count, en) = (paths.len(), photos(paths.len()));
+        let said = match mark {
+            Some(Mark::Keep) => say!("Đã giữ {count} ảnh.", "Kept {en}."),
+            Some(Mark::Reject) => say!("Đã loại {count} ảnh.", "Rejected {en}."),
+            None => say!("Đã bỏ dấu {count} ảnh.", "Cleared the mark on {en}."),
+        };
+        let said = Say::join(std::iter::once(said).chain(self.emptied_series(&paths)));
+        self.tell(Notice::new("group-marks", Kind::Done, said).act(Act::UndoMarks(before)), cx);
+    }
+
+    /// Các nút cho cả nhóm đã chọn.
+    pub fn render_group_marks(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let busy = self.binning || self.applying || self.is_exporting();
+        let one = |id, label: &'static str, mark| {
+            let press = cx.listener(move |this: &mut Self, event: &gpui_kit::ClickEvent, window, cx| {
+                this.mark_picked(mark, cx);
+                // Bấm chuột xong thì phím lại là của ảnh; đi bằng Tab thì giữ chỗ.
+                if !event.is_keyboard() {
+                    this.focus_photo(window, cx);
+                }
+            });
+            div().flex_1().min_w_0().flex().flex_col().child(button(id, label, Look::Plain, busy, None, press))
+        };
+        div()
+            .flex()
+            .gap_2()
+            .child(one("pick-keep", tr("Giữ", "Keep"), Some(Mark::Keep)))
+            .child(one("pick-reject", tr("Loại", "Reject"), Some(Mark::Reject)))
+            .child(one("pick-clear", tr("Bỏ dấu", "Clear"), None))
+    }
+
+    /// Số ảnh đã chọn, và Thùng rác cho chúng ở cuối hàng.
+    pub fn render_picked_header(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let chosen = self.picked.as_ref().map_or(0, |picked| picked.len());
+        let en = photos(chosen);
+        let text = say!("Đã chọn {chosen} ảnh", "{en} selected").to_string();
+        let trash = (chosen > 0).then(|| {
+            let count = self.picked_paths().len();
+            let en = photos(count);
+            let label = say!("Bỏ {count} ảnh vào Thùng rác", "Move {en} to the Trash").to_string();
+            let busy = self.binning || self.applying || self.is_exporting();
+            let press = cx.listener(|this, _, window, cx| this.ask_trash(window, cx));
+            let face = icon(Icon::Trash, 18., if busy { LINE } else { INK });
+            face_button("pick-trash", label, face, Look::Icon, busy, Some(tip(&TrashPhotos)), press)
+        });
+        let count = div()
+            .id("picked-count")
+            .test_support()
+            .aria_label(text.clone())
+            .flex_1()
+            .min_w_0()
+            .truncate()
+            .font_weight(FontWeight::SEMIBOLD)
+            .child(text);
+        div().min_h(px(32.)).flex().items_center().gap_2().child(count).children(trash)
     }
 
     pub fn copy_look(&mut self, cx: &mut Context<Self>) {

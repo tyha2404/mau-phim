@@ -22,11 +22,13 @@ pub struct Shot {
     /// Máy đã sửa tối góc, viền màu, méo. `None` là không ghi gì.
     pub done: Option<[i32; 3]>,
     pub orientation: u32,
+    /// Vùng máy lấy nét: cỡ ảnh, rồi (x, y, rộng, cao) tính từ tâm, y dương hướng xuống.
+    pub focus: Option<((u32, u32), [i32; 4])>,
 }
 
 impl Default for Shot {
     fn default() -> Self {
-        Self { lens: LENS, focal: 15, aperture: 35, done: USUAL, orientation: 1 }
+        Self { lens: LENS, focal: 15, aperture: 35, done: USUAL, orientation: 1, focus: None }
     }
 }
 
@@ -66,6 +68,15 @@ fn ifd(at: usize, entries: &[Entry]) -> Vec<u8> {
     [head, tail].concat()
 }
 
+/// AFInfo3 với một điểm lấy nét đã khoá.
+fn af_info(((width, height), [x, y, w, h]): ((u32, u32), [i32; 4])) -> Entry {
+    let (width, height) = (width as i32, height as i32);
+    let mut values = [0, 2, 1, 1, width, height, width, height, w, h, x, y, 1, 0];
+    values[0] = values.len() as i32 * 2;
+    let data = values.iter().flat_map(|v| (*v as i16).to_le_bytes()).collect();
+    Entry { tag: 0x3c, kind: 3, count: values.len() as u32, data }
+}
+
 /// Khối EXIF của một ảnh.
 pub fn tiff(shot: &Shot) -> Vec<u8> {
     let first = |exif: usize| {
@@ -77,14 +88,17 @@ pub fn tiff(shot: &Shot) -> Vec<u8> {
     let entries = |note: Vec<u8>| {
         let note = Entry { tag: 0x927c, kind: 7, count: note.len() as u32, data: note };
         let mut entries = vec![ratio(0x829d, shot.aperture, 10), ratio(0x920a, shot.focal, 1)];
-        entries.extend(shot.done.map(|_| note));
+        entries.extend((shot.done.is_some() || shot.focus.is_some()).then_some(note));
         entries.push(ascii(0xa434, shot.lens));
         entries
     };
     let note = |at: usize| {
         let [corners, fringe, bend] = shot.done.unwrap_or_default();
         let data = [32, 0, 1, 0, 1, corners, fringe, bend].iter().flat_map(|v: &i32| v.to_le_bytes()).collect();
-        ifd(at, &[Entry { tag: 0x4016, kind: 9, count: 8, data }])
+        let mut entries = vec![];
+        entries.extend(shot.done.map(|_| Entry { tag: 0x4016, kind: 9, count: 8, data }));
+        entries.extend(shot.focus.map(af_info));
+        ifd(at, &entries)
     };
     // Vị trí trong MakerNote tính từ đầu khối TIFF: sau IFD và hai phân số.
     let at = exif + 2 + entries(Vec::new()).len() * 12 + 4 + 16;

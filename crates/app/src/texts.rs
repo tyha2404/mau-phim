@@ -3,7 +3,7 @@
 use std::{fs, path::Path};
 
 /// Chữ giống nhau ở cả hai ngôn ngữ.
-const SAME: [&str; 2] = ["Màu Phim", "Tiếng Việt"];
+const SAME: [&str; 2] = ["MauPhim", "Tiếng Việt"];
 
 fn is_vietnamese(text: &str) -> bool {
     text.chars().any(|c| matches!(c, 'À'..='ỹ') && !"×÷".contains(c))

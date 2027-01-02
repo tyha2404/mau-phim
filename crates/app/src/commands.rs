@@ -46,6 +46,7 @@ gpui_kit::actions!(
         TogglePick,
         PickAll,
         StopPicking,
+        TrashPhotos,
         Export,
         OpenFolder,
         ShowShortcuts,
@@ -196,6 +197,14 @@ pub fn all() -> Vec<Command> {
         ),
         one(tr("Chọn tất cả ảnh", "Select all photos"), Photos, Photo, "⌘A", "cmd-a", Box::new(PickAll)),
         one(tr("Thôi chọn", "Stop selecting"), Photos, Photo, "Esc", "escape", Box::new(StopPicking)),
+        two(
+            tr("Bỏ ảnh vào Thùng rác", "Move photos to the Trash"),
+            Photos,
+            Photo,
+            "⌫",
+            ("backspace", Box::new(TrashPhotos)),
+            ("delete", Box::new(TrashPhotos)),
+        ),
         Command {
             name: tr("Chọn màu phim; 0 là không phim", "Pick a film look; 0 is no film"),
             group: Edit,
@@ -261,7 +270,7 @@ pub fn all() -> Vec<Command> {
         one(tr("Xuất ảnh", "Export"), Ai, Workspace, "⌘E", "cmd-e", Box::new(Export)),
         one(tr("Mở thư mục ảnh", "Open photo folder"), Group::App, Workspace, "⌘O", "cmd-o", Box::new(OpenFolder)),
         one(tr("Bảng phím tắt", "Keyboard shortcuts"), Group::App, Workspace, "⌘/", "cmd-/", Box::new(ShowShortcuts)),
-        one(tr("Ẩn Màu Phim", "Hide Màu Phim"), Group::App, Everywhere, "⌘H", "cmd-h", Box::new(HideApp)),
+        one(tr("Ẩn MauPhim", "Hide MauPhim"), Group::App, Everywhere, "⌘H", "cmd-h", Box::new(HideApp)),
         one(tr("Thu nhỏ cửa sổ", "Minimise window"), Group::App, Everywhere, "⌘M", "cmd-m", Box::new(Minimize)),
         one(tr("Thoát", "Quit"), Group::App, Everywhere, "⌘Q", "cmd-q", Box::new(Quit)),
     ]
@@ -359,7 +368,7 @@ pub fn menus_for(language: Language, maker: Maker) -> Vec<Menu> {
             });
             items.push(MenuItem::submenu(Menu::new(tr("Ngôn ngữ (Language)", "Language")).items(choices)));
         }
-        let name = if group == Group::App { "Màu Phim" } else { group.name() };
+        let name = if group == Group::App { "MauPhim" } else { group.name() };
         menus.push(Menu::new(name).items(items));
     }
     menus
@@ -440,7 +449,7 @@ mod tests {
         }
         let menus = menus(Language::System);
         let names: Vec<_> = menus.iter().map(|menu| menu.name.to_string()).collect();
-        assert_eq!(names, ["Màu Phim", "Ảnh", "Chỉnh màu", "AI và xuất ảnh"]);
+        assert_eq!(names, ["MauPhim", "Ảnh", "Chỉnh màu", "AI và xuất ảnh"]);
         let mut found = Vec::new();
         for menu in &menus {
             actions(&menu.items, &mut found);

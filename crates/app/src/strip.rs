@@ -46,6 +46,9 @@ impl Workspace {
     pub fn render_strip(&mut self, wide: bool, cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let folder = self.settings.folder.clone().unwrap_or_default();
         let shown = file_name(&folder);
+        let again = self.render_search_again(cx);
+        // Dải hẹp mà có nút cạnh bên thì bỏ hình thư mục, để còn chỗ cho tên.
+        let sign = wide || again.is_none();
         let columns = columns(wide);
         let count = self.photos.as_ref().map(|photos| photos.len().div_ceil(columns));
         div()
@@ -57,29 +60,38 @@ impl Workspace {
             .bg(colour(FILM))
             .pt(px(TITLE_BAR))
             .child(
-                div().px_4().pb_2().child(
-                    div()
-                        .id("folder")
-                        .test_support()
-                        .key_context("Button")
-                        .role(Role::Button)
-                        .aria_label(shown.clone())
-                        .aria_description(tr("Mở thư mục khác", "Open another folder"))
-                        .focusable()
-                        .tab_index(0)
-                        .min_h(px(32.))
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .rounded(px(4.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .hover(|s| s.text_color(colour(QUIET)))
-                        .focus_visible(ring)
-                        .child(icon(Icon::Folder, 18., INK))
-                        .child(div().min_w_0().truncate().child(shown))
-                        .tooltip(|window, cx| Tooltip::new(tip(&OpenFolder)).build(window, cx))
-                        .on_click(cx.listener(|this, _, _, cx| this.choose_folder(cx))),
-                ),
+                div()
+                    .px_4()
+                    .pb_2()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .child(
+                        div()
+                            .id("folder")
+                            .flex_1()
+                            .min_w_0()
+                            .test_support()
+                            .key_context("Button")
+                            .role(Role::Button)
+                            .aria_label(shown.clone())
+                            .aria_description(tr("Mở thư mục khác", "Open another folder"))
+                            .focusable()
+                            .tab_index(0)
+                            .min_h(px(32.))
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .rounded(px(4.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .hover(|s| s.text_color(colour(QUIET)))
+                            .focus_visible(ring)
+                            .children(sign.then(|| icon(Icon::Folder, 18., INK)))
+                            .child(div().min_w_0().truncate().child(shown))
+                            .tooltip(|window, cx| Tooltip::new(tip(&OpenFolder)).build(window, cx))
+                            .on_click(cx.listener(|this, _, _, cx| this.choose_folder(cx))),
+                    )
+                    .children(again),
             )
             .when(self.show != Show::All || self.all_photos.as_ref().is_some_and(|all| all.len() > 1), |this| {
                 this.child(self.render_filter(wide, cx))

@@ -135,7 +135,8 @@ fn tools_wait_for_a_photo(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn ai_does_not_switch_tools(cx: &mut TestAppContext) {
     let setup = Setup::new().photo("IMG_1.JPG", 1);
-    let settings = Settings { folder: Some(setup.photos()), ai_consent: true, ..Settings::default() };
+    let settings =
+        Settings { folder: Some(setup.photos()), ai_consent: true, ai_consent_review: true, ..Settings::default() };
     let bench = setup.open_with(cx, settings);
     bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
     bench.click(cx, "tool-spots");
@@ -288,5 +289,22 @@ fn title_bar_has_no_words(cx: &mut TestAppContext) {
         let words: Vec<_> = texts.iter().filter(|text| text.bounds().top() < bar.bottom()).map(|t| t.text()).collect();
         assert!(words.is_empty(), "{words:?}");
         assert!(bench.find(cx, below).unwrap().bounds().top() >= bar.bottom());
+    }
+}
+
+#[gpui_kit::test]
+fn naming_a_look_is_in_view_at_the_smallest_window(cx: &mut TestAppContext) {
+    let bench = two_photos(cx, 960., 640.);
+    bench.press(cx, "]");
+    // Người dùng cuộn xuống để thấy nút lưu.
+    bench.act(cx, |_, cx| bench.view.read(cx).panel_scroll.scroll_to_bottom());
+    bench.frame(cx);
+    bench.click(cx, "save-look");
+    bench.frame(cx);
+    bench.frame(cx);
+    let panel = bench.find(cx, "panel").unwrap().bounds();
+    for id in ["look-name", "keep-name"] {
+        let bounds = bench.find(cx, id).unwrap_or_else(|| panic!("thiếu {id}")).bounds();
+        assert!(bounds.top() >= panel.top() && bounds.bottom() <= panel.bottom(), "{id}: {bounds:?} ngoài {panel:?}");
     }
 }

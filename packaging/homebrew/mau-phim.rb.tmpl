@@ -3,14 +3,14 @@ cask "mau-phim" do
   sha256 "@MACOS_DMG_SHA256@"
 
   url "https://github.com/tyha2404/mau-phim/releases/download/v#{version}/MauPhim-#{version}-macos-@MACOS_ARCH@.dmg"
-  name "Màu Phim"
+  name "MauPhim"
   desc "Photo editor for beginners with film-inspired looks and visible AI sliders"
   homepage "https://github.com/tyha2404/mau-phim"
 
   depends_on macos: ">= :monterey"
   @DEPENDS_ON_ARCH@
 
-  app "Màu Phim.app"
+  app "MauPhim.app"
 
   zap trash: [
     "~/Library/Application Support/app.mau-phim.desktop",

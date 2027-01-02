@@ -33,6 +33,7 @@ use crate::{
     ai_panel::AiPanel,
     areas_view::AreaGrip,
     best_view::Best,
+    bin_view::Doomed,
     commands::*,
     controls::{Look, button},
     crop_view::Cropping,
@@ -205,7 +206,7 @@ pub struct Workspace {
     pub(crate) listing: bool,
     pub(crate) list_focus: FocusHandle,
     /// Đang hỏi có dọn ảnh đã loại không, và đang dọn.
-    pub(crate) asking_bin: bool,
+    pub(crate) asking_bin: Option<Doomed>,
     pub(crate) bin_focus: FocusHandle,
     pub(crate) binning: bool,
     pub(crate) notices: Notices,
@@ -292,6 +293,10 @@ impl Workspace {
         let settings = settings_file.as_deref().map(Settings::load).unwrap_or_default();
         let shelf = settings_file.as_deref().and_then(Path::parent).map(|folder| folder.join("looks"));
         let looks = Looks::new(shelf, window, cx);
+        let service = match settings_file.as_deref().and_then(Path::parent) {
+            Some(data) => service.with_seen(data.join("seen")),
+            None => service,
+        };
         let maker = film::Maker::default();
         use_language(settings.language, maker, cx);
         let focus = cx.focus_handle();
@@ -395,7 +400,7 @@ impl Workspace {
             active: window.is_window_active(),
             listing: false,
             list_focus: cx.focus_handle(),
-            asking_bin: false,
+            asking_bin: None,
             bin_focus: cx.focus_handle(),
             binning: false,
             ai: AiPanel::new(window, cx),
@@ -486,6 +491,7 @@ impl Workspace {
         self.folder_round += 1;
         self.forget_best();
         self.close_photo(cx);
+        self.notices.dismiss("group-marks");
         self.all_photos = None;
         self.photos = None;
         self.show = Show::All;
@@ -502,16 +508,22 @@ impl Workspace {
         let (service, round) = (self.service.clone(), self.folder_round);
         cx.spawn(async move |this, cx| {
             let home = folder.clone();
-            let found = work(cx, move || Ok((service.list_folder(&folder)?, marks::load(&folder)))).await;
+            let found = work(cx, move || {
+                let photos = service.list_folder(&folder)?;
+                let paths: Vec<_> = photos.iter().map(|photo| photo.path.clone()).collect();
+                Ok((photos, marks::load(&folder), service.recall(&paths), service.opinions(&paths)))
+            })
+            .await;
             this.update(cx, |this, cx| {
                 if this.folder_round != round {
                     return;
                 }
                 match found {
-                    Ok((photos, marks)) => {
+                    Ok((photos, marks, seen, opinions)) => {
                         let first = photos.first().map(|photo| photo.path.clone());
                         this.all_photos = Some(photos);
                         this.take_marks(&home, marks, cx);
+                        this.remember(seen, opinions);
                         if let Some(first) = first {
                             this.open_photo(first, cx);
                         }
@@ -1248,12 +1260,11 @@ impl Workspace {
                 };
                 let off = !ready || self.applying || self.binning || self.is_exporting() || others == 0;
                 let apply = cx.listener(|this, _, _, cx| this.apply_to_picked(cx));
-                let (count, en) = (picked.len(), photos(picked.len()));
-                let count = say!("Đã chọn {count} ảnh", "{en} selected").to_string();
-                vec![
-                    div().font_weight(FontWeight::SEMIBOLD).child(count).into_any_element(),
-                    button("apply", label, Look::Plain, off, None, apply).into_any_element(),
-                ]
+                let marks = (!picked.is_empty()).then(|| self.render_group_marks(cx).into_any_element());
+                std::iter::once(self.render_picked_header(cx).into_any_element())
+                    .chain(marks)
+                    .chain([button("apply", label, Look::Plain, off, None, apply).into_any_element()])
+                    .collect()
             }
             None => Vec::new(),
         };
@@ -1344,7 +1355,8 @@ impl Render for Workspace {
         self.refresh_light(cx);
         let margin = if wide { 24. } else { 16. };
         // Có hộp thoại thì không phím nào của cửa sổ chạy; đang gõ chữ thì phím không có ⌘ là của ô chữ.
-        let blocked = self.ai.is_consenting() || self.listing || self.asking_bin;
+        let blocked =
+            self.ai.is_consenting() || self.is_consenting_sharpness() || self.listing || self.asking_bin.is_some();
         let cropping = self.cropping.is_some();
         let versus = self.versus.is_some();
         let context = match (blocked, self.ai.is_typing(window, cx) || self.looks.is_typing(window, cx)) {
@@ -1425,6 +1437,7 @@ impl Render for Workspace {
                     .on_action(cx.listener(|this, _: &TogglePick, _, cx| this.toggle_pick(cx)))
                     .on_action(cx.listener(|this, _: &PickAll, _, cx| this.pick_all(cx)))
                     .on_action(cx.listener(|this, _: &StopPicking, _, cx| this.stop_picking(cx)))
+                    .on_action(cx.listener(|this, _: &TrashPhotos, window, cx| this.ask_trash(window, cx)))
                     .on_action(cx.listener(|this, _: &ToggleMarks, _, cx| this.toggle_marks(cx)))
                     .on_action(cx.listener(|this, _: &StartCrop, window, cx| this.start_crop(window, cx)))
             })
@@ -1502,6 +1515,7 @@ impl Render for Workspace {
             })
             .child(title_bar())
             .children(self.render_consent(cx))
+            .children(self.render_sharp_consent(cx))
             .children(self.render_bin_dialog(cx))
             .children(self.render_shortcuts(cx))
     }

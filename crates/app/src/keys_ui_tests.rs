@@ -148,6 +148,13 @@ fn every_shortcut_works(cx: &mut TestAppContext) {
     press(cx, "escape");
     assert_eq!(picked(&bench, cx), None);
 
+    // Delete chỉ hỏi; huỷ thì không ảnh nào đi.
+    for key in ["backspace", "delete"] {
+        press(cx, key);
+        assert!(bench.find(cx, "bin-dialog").is_some(), "{key}");
+        bench.press(cx, "escape");
+    }
+
     press(cx, "cmd-enter");
     bench.click(cx, "agree");
     bench.wait(cx, "AI trả lời", |view| view.reason().is_some());
@@ -254,7 +261,7 @@ fn dialogs_block_shortcuts(cx: &mut TestAppContext) {
         // Menu gửi thẳng lệnh chứ không qua phím.
         for command in commands::all() {
             for (_, action) in command.keys {
-                if !["Thoát", "Ẩn Màu Phim", "Thu nhỏ cửa sổ"].contains(&command.name) {
+                if !["Thoát", "Ẩn MauPhim", "Thu nhỏ cửa sổ"].contains(&command.name) {
                     bench.act(cx, |window, cx| window.dispatch_action(action, cx));
                 }
             }
@@ -277,6 +284,28 @@ fn dialogs_block_shortcuts(cx: &mut TestAppContext) {
     bench.press(cx, "escape");
     bench.press(cx, "3");
     assert_eq!(film(&bench, cx), "astia");
+}
+
+#[gpui_kit::test]
+fn clicking_outside_closes_dialogs(cx: &mut TestAppContext) {
+    let bench = three_photos(cx);
+    let outside = |cx: &mut TestAppContext| {
+        bench.act(cx, |window, cx| {
+            let at = gpui_kit::point(gpui_kit::px(8.), gpui_kit::px(200.));
+            window.pointer_down(at, gpui_kit::MouseButton::Left, cx);
+            window.pointer_up(at, gpui_kit::MouseButton::Left, cx);
+        });
+    };
+    // Bấm ra ngoài giống Esc: đóng, và không gửi, không xoá gì.
+    for (key, dialog) in [("cmd-/", "shortcuts"), ("cmd-enter", "consent"), ("backspace", "bin-dialog")] {
+        bench.press(cx, key);
+        bench.click(cx, dialog);
+        assert!(bench.find(cx, dialog).is_some(), "bấm trong {dialog} thì không đóng");
+        outside(cx);
+        assert!(bench.find(cx, dialog).is_none(), "{dialog} còn mở");
+    }
+    assert_eq!((calls(&bench), photo(&bench, cx).as_str()), (0, "IMG_1"));
+    assert!(bench.photos().join("IMG_1.JPG").exists());
 }
 
 #[gpui_kit::test]
@@ -309,10 +338,11 @@ fn held_keys_run_once(cx: &mut TestAppContext) {
     bench.press(cx, "cmd-enter");
     bench.click(cx, "agree");
     bench.wait(cx, "AI trả lời", |view| !view.is_asking());
-    assert_eq!(calls(&bench), 1);
+    assert_eq!(calls(&bench), 2);
     hold(cx, "cmd-enter");
     bench.wait(cx, "AI trả lời", |view| !view.is_asking());
-    assert_eq!(calls(&bench), 2);
+    // Giữ phím vẫn chỉ là một yêu cầu nữa: thêm một lượt chỉnh và một lượt xem lại.
+    assert_eq!(calls(&bench), 4);
 }
 
 #[gpui_kit::test]

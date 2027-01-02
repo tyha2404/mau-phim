@@ -1,4 +1,4 @@
-//! Dọn các ảnh đã loại vào Thùng rác. Luôn hỏi trước, và không bao giờ xoá hẳn.
+//! Bỏ ảnh đã loại, hoặc ảnh đã chọn, vào Thùng rác. Luôn hỏi trước, và không bao giờ xoá hẳn.
 
 use std::{
     collections::HashSet,
@@ -24,6 +24,13 @@ use crate::{
     workspace::{Workspace, file_name, work},
 };
 
+/// Các ảnh sắp vào Thùng rác, chốt ngay lúc hỏi.
+pub struct Doomed {
+    paths: Vec<PathBuf>,
+    /// Lấy theo dấu loại, chứ không phải do người dùng chọn.
+    rejected: bool,
+}
+
 impl Workspace {
     /// Mọi ảnh đã loại trong thư mục đang mở.
     fn rejected(&self) -> Vec<PathBuf> {
@@ -32,36 +39,59 @@ impl Workspace {
     }
 
     fn may_bin(&self) -> bool {
-        !self.binning && !self.is_exporting() && !self.applying && !self.rejected().is_empty()
+        !self.binning && !self.is_exporting() && !self.applying
     }
 
+    /// Nút ở bộ lọc "Đã loại".
     pub fn ask_bin(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.asking_bin || !self.may_bin() {
+        self.ask(Doomed { paths: self.rejected(), rejected: true }, window, cx);
+    }
+
+    /// Phím Delete và nút của nhóm.
+    pub fn ask_trash(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let mut paths = self.picked_paths();
+        if paths.is_empty() {
+            paths = self.current.iter().cloned().collect();
+        }
+        self.ask(Doomed { paths, rejected: false }, window, cx);
+    }
+
+    fn ask(&mut self, doomed: Doomed, window: &mut Window, cx: &mut Context<Self>) {
+        if self.asking_bin.is_some() || doomed.paths.is_empty() || !self.may_bin() {
             return;
         }
-        self.asking_bin = true;
+        self.asking_bin = Some(doomed);
         window.focus(&self.bin_focus, cx);
         cx.notify();
     }
 
     fn answer_bin(&mut self, agreed: bool, window: &mut Window, cx: &mut Context<Self>) {
-        if !std::mem::take(&mut self.asking_bin) {
-            return;
-        }
+        let Some(doomed) = self.asking_bin.take() else { return };
         self.focus_photo(window, cx);
         if agreed {
-            self.bin_rejected(cx);
+            self.bin(doomed, cx);
         }
         cx.notify();
     }
 
+    #[cfg(test)]
     pub fn bin_rejected(&mut self, cx: &mut Context<Self>) {
-        let Some(folder) = self.settings.folder.clone().filter(|_| self.may_bin()) else { return };
+        self.bin(Doomed { paths: self.rejected(), rejected: true }, cx);
+    }
+
+    fn bin(&mut self, Doomed { paths, rejected }: Doomed, cx: &mut Context<Self>) {
+        let ready = self.may_bin() && !paths.is_empty();
+        let Some(folder) = self.settings.folder.clone().filter(|_| ready) else { return };
         self.binning = true;
         // Bản chỉnh đang chờ được ghi trước, để lấy ảnh về thì vẫn còn.
         self.save_now(cx);
-        self.say("bin", Kind::Running, both("Đang dọn ảnh đã loại…", "Moving rejected photos…"), cx);
-        let (service, round, paths) = (self.service.clone(), self.folder_round, self.rejected());
+        let running = if rejected {
+            both("Đang dọn ảnh đã loại…", "Moving rejected photos…")
+        } else {
+            both("Đang dọn ảnh…", "Moving photos…")
+        };
+        self.say("bin", Kind::Running, running, cx);
+        let (service, round) = (self.service.clone(), self.folder_round);
         cx.spawn(async move |this, cx| {
             let results = work(cx, move || Ok(service.bin(&paths))).await;
             this.update(cx, |this, cx| {
@@ -101,6 +131,7 @@ impl Workspace {
         if gone.is_empty() {
             return;
         }
+        self.notices.forget(gone);
         let all = self.all_photos.take().unwrap_or_default();
         // Ảnh đang mở mà đi mất thì mở ảnh ngay sau nó, hoặc ngay trước khi nó ở cuối.
         let open = self.current.clone().filter(|current| gone.contains(current));
@@ -183,12 +214,21 @@ impl Workspace {
     }
 
     pub fn render_bin_dialog(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
-        if !self.asking_bin {
-            return None;
-        }
-        let count = self.count(Mark::Reject);
+        let doomed = self.asking_bin.as_ref()?;
+        let count = doomed.paths.len();
         let en = photos(count);
-        let title = say!("Bỏ {count} ảnh đã loại vào Thùng rác?", "Move {en} you rejected to the Trash?").to_string();
+        let title = if doomed.rejected {
+            say!("Bỏ {count} ảnh đã loại vào Thùng rác?", "Move {en} you rejected to the Trash?")
+        } else {
+            say!("Bỏ {count} ảnh vào Thùng rác?", "Move {en} to the Trash?")
+        }
+        .to_string();
+        let kept = doomed.paths.iter().filter(|path| self.mark_of(path) == Some(Mark::Keep)).count();
+        let kept = (kept > 0).then(|| {
+            let en = photos(kept);
+            let said = say!("Trong đó có {kept} ảnh đang được giữ.", "{en} of these are marked Keep.").to_string();
+            div().id("bin-kept").test_support().aria_label(said.clone()).body_large().child(said)
+        });
         let card = div()
             .id("bin-dialog")
             .test_support()
@@ -204,6 +244,7 @@ impl Workspace {
             .flex_col()
             .gap_3()
             .child(div().title().child(title))
+            .children(kept)
             .child(div().body_large().child(tr(
                 "File ảnh gốc sẽ rời khỏi thư mục này. Đổi ý thì lấy lại từ Thùng rác, tới khi bạn đổ Thùng rác.",
                 "The original files will leave this folder. You can put them back from the Trash until you empty it.",

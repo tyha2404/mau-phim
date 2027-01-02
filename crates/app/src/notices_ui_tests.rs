@@ -49,7 +49,7 @@ fn tells_how_the_export_went(cx: &mut TestAppContext) {
         .file("IMG_3.JPG", "không phải ảnh")
         .photo("IMG_4.JPG", 4)
         .open(cx);
-    cx.update(|cx| cx.set_app_identity("test", "Màu Phim"));
+    cx.update(|cx| cx.set_app_identity("test", "MauPhim"));
     bench.act(cx, |window, _| window.activate_window());
     bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
 
@@ -276,9 +276,14 @@ fn notices_fit_the_smallest_window(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn tells_outside_when_ai_is_done(cx: &mut TestAppContext) {
     let setup = Setup::new().photo("IMG_1.JPG", 1);
-    let settings = crate::settings::Settings { folder: Some(setup.photos()), ai_consent: true, ..Default::default() };
+    let settings = crate::settings::Settings {
+        folder: Some(setup.photos()),
+        ai_consent: true,
+        ai_consent_review: true,
+        ..Default::default()
+    };
     let bench = setup.open_with(cx, settings);
-    cx.update(|cx| cx.set_app_identity("test", "Màu Phim"));
+    cx.update(|cx| cx.set_app_identity("test", "MauPhim"));
     bench.act(cx, |window, _| window.activate_window());
     bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
     bench.press(cx, "cmd-enter");

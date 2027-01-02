@@ -125,6 +125,8 @@ impl Workspace {
                             .id(SharedString::from(format!("label-{id}")))
                             .test_support()
                             .mt_1()
+                            // Rộng hơn ảnh mẫu một chút, lấn vào khe: "Contemporary" không bị cắt giữa chữ.
+                            .mx(px(-4.))
                             .h(px(32.))
                             .caption()
                             .text_center()

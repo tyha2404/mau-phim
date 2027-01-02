@@ -2,6 +2,7 @@
 
 use std::{
     path::{Path, PathBuf},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -19,7 +20,10 @@ use mau_phim_core::{
     lang::{self, both, tr},
     say,
 };
-use mau_phim_service::Failure;
+use mau_phim_service::{
+    Failure,
+    ai::{Options, Watch},
+};
 
 use crate::{
     commands::{AskAi, CloseDialog, tip},
@@ -47,6 +51,10 @@ pub struct AiPanel {
     reference: Option<PathBuf>,
     /// Ảnh AI đang chỉnh. Mỗi lúc một ảnh.
     asking: Option<PathBuf>,
+    /// Lượt đang làm của yêu cầu đó, và chỗ để bảo nó dừng.
+    watch: Arc<Watch>,
+    /// Câu trả lời của yêu cầu đã dừng thì bỏ.
+    round: u64,
     consenting: bool,
     dialog: FocusHandle,
     copied: bool,
@@ -77,6 +85,8 @@ impl AiPanel {
             wish,
             reference: None,
             asking: None,
+            watch: Arc::default(),
+            round: 0,
             consenting: false,
             dialog: cx.focus_handle(),
             copied: false,
@@ -96,10 +106,15 @@ impl AiPanel {
     pub fn is_consenting(&self) -> bool {
         self.consenting
     }
+
+    /// Chỗ giữ tiêu điểm của hộp đồng ý; mỗi lúc chỉ một hộp.
+    pub fn dialog_focus(&self) -> &FocusHandle {
+        &self.dialog
+    }
 }
 
 /// Lệnh giúp người dùng tự xử lý lỗi AI.
-fn command_for(kind: &str) -> Option<&'static str> {
+pub(crate) fn command_for(kind: &str) -> Option<&'static str> {
     match kind {
         "ai_missing" => Some("curl -fsSL https://claude.ai/install.sh | bash"),
         "ai_login" => Some("claude"),
@@ -114,7 +129,7 @@ impl Workspace {
         if !self.is_open() || self.ai.asking.is_some() || self.ai.consenting {
             return;
         }
-        if self.settings.ai_consent {
+        if self.settings.ai_consent_review {
             return self.send_to_ai(cx);
         }
         self.ai.consenting = true;
@@ -130,25 +145,39 @@ impl Workspace {
         self.focus_photo(window, cx);
         if agreed {
             self.settings.ai_consent = true;
+            self.settings.ai_consent_review = true;
             self.save_settings(cx);
             self.send_to_ai(cx);
         }
         cx.notify();
     }
 
+    /// Gửi điều đang ghi trong ô. AI đã chỉnh ảnh này rồi thì sửa tiếp từ bản đang có.
     pub fn send_to_ai(&mut self, cx: &mut Context<Self>) {
+        let wish: String = self.ai.wish.read(cx).value().chars().take(LONGEST_WISH).collect();
+        let web = !wish.trim().is_empty();
+        self.ask_for(wish, web, self.ai_work_shown(), cx);
+    }
+
+    fn ask_for(&mut self, wish: String, web: bool, refine: bool, cx: &mut Context<Self>) {
         let Some(path) = self.current.clone() else { return };
         self.ai.asking = Some(path.clone());
         self.notices.dismiss("ai");
         self.ai.copied = false;
         cx.notify();
-        let wish: String = self.ai.wish.read(cx).value().chars().take(LONGEST_WISH).collect();
+        self.ai.watch = Arc::default();
+        self.ai.round += 1;
+        let (round, options) = (self.ai.round, Options { refine, web, watch: self.ai.watch.clone() });
         let (service, reference, file) = (self.service.clone(), self.ai.reference.clone(), path.clone());
         let (lang, params) = (lang::now(), self.params());
-        let answer = work_apart(move || service.suggest(&file, &params, &wish, reference.as_deref(), true, lang));
+        let answer =
+            work_apart(move || service.suggest(&file, &params, &wish, reference.as_deref(), true, lang, &options));
         cx.spawn(async move |this, cx| {
             let answer = answer.await;
             this.update(cx, |this, cx| {
+                if this.ai.round != round {
+                    return;
+                }
                 this.ai.asking = None;
                 match answer {
                     Ok(suggestion) => {
@@ -165,6 +194,74 @@ impl Workspace {
             .ok();
         })
         .detach();
+        self.watch_the_steps(round, cx);
+    }
+
+    /// Lượt của AI đổi ở luồng khác, nên phải ngó lại để vẽ.
+    fn watch_the_steps(&mut self, round: u64, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_millis(200)).await;
+                let going = this.update(cx, |this, cx| {
+                    cx.notify();
+                    this.ai.round == round && this.ai.asking.is_some()
+                });
+                if !going.unwrap_or(false) {
+                    return;
+                }
+            }
+        })
+        .detach();
+    }
+
+    pub fn stop_ai(&mut self, cx: &mut Context<Self>) {
+        if self.ai.asking.take().is_none() {
+            return;
+        }
+        self.ai.watch.stop();
+        self.ai.round += 1;
+        let text = both("Đã dừng. Ảnh giữ nguyên như trước.", "Stopped. The photo is as it was.");
+        self.tell(Notice::new("ai", Kind::Done, text), cx);
+        cx.notify();
+    }
+
+    /// Trên ảnh vẫn còn thứ AI đã chỉnh.
+    fn ai_work_shown(&self) -> bool {
+        self.shown_reason().is_some()
+    }
+
+    /// Những gì AI đã đổi mà mục đang mở không có thanh để chỉ ra.
+    fn ai_extras(&self) -> Option<SharedString> {
+        let found = self.found()?;
+        let (before, put, now) = (found.before.as_ref()?, &found.params, self.params());
+        let mut changed = Vec::new();
+        if put.curves != before.curves && put.curves == now.curves {
+            changed.push(tr("đường cong", "tone curve"));
+        }
+        if put.mixer != before.mixer && put.mixer == now.mixer {
+            changed.push(tr("màu riêng", "single colours"));
+        }
+        let detail = [Slider::Clarity, Slider::Sharpness, Slider::Noise, Slider::Vignette];
+        for slider in detail {
+            if slider.get(put) != slider.get(before) && slider.get(put) == slider.get(&now) {
+                changed.push(slider.name());
+            }
+        }
+        let list = changed.join(", ").to_lowercase();
+        (!changed.is_empty()).then(|| format!("{} {list}.", tr("AI còn chỉnh:", "AI also adjusted:")).into())
+    }
+
+    /// Bốn cách sửa tiếp mà không cần biết thanh nào.
+    fn render_more(&self, cx: &mut Context<Self>) -> impl IntoElement + use<> {
+        let ways = [
+            ("more-brighter", tr("Sáng hơn", "Brighter")),
+            ("more-warmer", tr("Ấm hơn", "Warmer")),
+            ("more-natural", tr("Tự nhiên hơn", "More natural")),
+            ("more-film", tr("Đậm chất phim hơn", "More like film")),
+        ];
+        div().flex().flex_wrap().gap_x_4().gap_y_1().children(ways.map(|(id, way)| {
+            link(id, way, cx.listener(move |this, _, _, cx| this.ask_for(way.to_string(), false, true, cx)))
+        }))
     }
 
     fn take_suggestion(&mut self, path: PathBuf, suggestion: Suggestion, cx: &mut Context<Self>) {
@@ -291,6 +388,9 @@ impl Workspace {
         let ready = self.is_open() && self.ai.asking.is_none();
         let label = match &self.ai.asking {
             None => tr("AI chỉnh ảnh", "Edit with AI").to_string(),
+            Some(path) if self.current.as_ref() == Some(path) && self.ai.watch.step() > 1 => {
+                tr("AI đang xem lại bản vừa chỉnh…", "AI is checking its result…").into()
+            }
             Some(path) if self.current.as_ref() == Some(path) => {
                 tr("AI đang xem ảnh…", "AI is looking at the photo…").into()
             }
@@ -352,7 +452,15 @@ impl Workspace {
                 let auto = self.render_auto_fix(cx);
                 div().flex().gap_2().child(ask.flex_1().min_w_0()).child(auto).into_any_element()
             })
+            .when(self.ai.asking.is_some(), |this| {
+                this.child(link("stop-ai", tr("Thôi", "Stop"), cx.listener(|this, _, _, cx| this.stop_ai(cx))))
+            })
             .children(reason.map(|text| div().child(text)))
+            .children(
+                self.ai_extras()
+                    .map(|text| div().id("ai-extras").test_support().aria_label(text.clone()).caption().child(text)),
+            )
+            .when(self.ai.asking.is_none() && self.ai_work_shown(), |this| this.child(self.render_more(cx)))
             .when(self.can_undo_ai(), |this| {
                 this.child(link(
                     "undo-ai",
@@ -393,10 +501,12 @@ impl Workspace {
             .child(div().title().child(tr("Gửi ảnh cho AI?", "Send the photo to AI?")))
             .child(div().body_large().child(what))
             .child(div().text_color(colour(QUIET)).child(tr(
-                "Ngày chụp, máy ảnh và vị trí không được gửi. App chỉ gửi khi bạn nhờ AI chỉnh ảnh, và chỉ hỏi một \
-                 lần này.",
-                "The date, camera and location are not sent. The app only sends when you ask AI to edit a photo, and only \
-                 asks this once.",
+                "AI còn được xem ảnh sau khi chỉnh để tự sửa. Nếu bạn ghi một phong cách, AI có thể tìm trên mạng bằng \
+                 từ khoá về phong cách đó. Ngày chụp, máy ảnh và vị trí không được gửi. App chỉ gửi khi bạn nhờ AI \
+                 chỉnh ảnh, và chỉ hỏi một lần này.",
+                "AI also sees the edited photo so it can fix its own work. If you name a style, it may search the web \
+                 for that style. The date, camera and location are not sent. The app only sends when you ask AI to edit \
+                 a photo, and only asks this once.",
             )))
             .child(
                 div()
@@ -428,6 +538,10 @@ impl Workspace {
 
 #[cfg(test)]
 impl Workspace {
+    pub fn ai_step(&self) -> u8 {
+        self.ai.watch.step()
+    }
+
     pub fn reason(&self) -> Option<SharedString> {
         self.shown_reason()
     }

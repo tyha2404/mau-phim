@@ -1,4 +1,4 @@
-# Contributing to Màu Phim
+# Contributing to MauPhim
 
 Bug reports, ideas and pull requests are welcome, in English or Vietnamese. For a large change, open an issue first so we can agree on the approach.
 

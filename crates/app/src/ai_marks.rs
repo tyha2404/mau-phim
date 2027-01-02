@@ -2,7 +2,7 @@
 
 use mau_phim_core::edits::Params;
 
-use crate::params::Slider;
+use crate::params::{DETAIL, Slider};
 
 /// Một thanh hết là của AI ngay khi người dùng kéo nó đi chỗ khác.
 pub fn marks(before: &Params, suggested: &Params, now: &Params) -> Vec<(Slider, f32)> {
@@ -10,7 +10,9 @@ pub fn marks(before: &Params, suggested: &Params, now: &Params) -> Vec<(Slider, 
         let put = slider.get(suggested);
         put != slider.get(before) && slider.get(now) == put
     };
-    Slider::all().filter(by_ai).map(|slider| (slider, slider.get(before))).collect()
+    let detail = DETAIL.into_iter();
+    let mixed = (0..8).flat_map(|colour| (0..3).map(move |way| Slider::Mix(colour, way)));
+    Slider::all().chain(detail).chain(mixed).filter(by_ai).map(|slider| (slider, slider.get(before))).collect()
 }
 
 #[cfg(test)]

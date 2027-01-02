@@ -18,7 +18,7 @@ Quick install on macOS (Apple silicon, macOS 12 or later):
 curl -fsSL https://raw.githubusercontent.com/tyha2404/mau-phim/main/scripts/install.sh | sh
 \`\`\`
 
-Or open the \`.dmg\` (or unzip the \`.zip\`) attached below and move **Màu Phim.app** to \`/Applications\`.
+Or open the \`.dmg\` (or unzip the \`.zip\`) attached below and move **MauPhim.app** to \`/Applications\`.
 
-> **macOS:** if the app is blocked as coming from an unidentified developer, run \`xattr -cr "/Applications/Màu Phim.app"\` once (or choose **System Settings → Privacy & Security → Open Anyway**).
+> **macOS:** if the app is blocked as coming from an unidentified developer, run \`xattr -cr "/Applications/MauPhim.app"\` once (or choose **System Settings → Privacy & Security → Open Anyway**).
 NOTES

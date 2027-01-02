@@ -32,7 +32,7 @@ fn whole_edit_in_english(cx: &mut TestAppContext) {
     lang::set_system(Lang::En);
     let bench = Setup::new().photo("IMG_1.JPG", 1).photo("IMG_2.JPG", 2).open(cx);
     bench.wait(cx, "ảnh đầu tiên", |view| view.is_ready());
-    assert_eq!(menus(cx), ["Màu Phim", "Photo", "Edit", "AI and export"]);
+    assert_eq!(menus(cx), ["MauPhim", "Photo", "Edit", "AI and export"]);
     assert_eq!(label(&bench, cx, "ask-ai"), "Edit with AI");
     assert_eq!(label(&bench, cx, "film-none"), "No film");
     assert_eq!(

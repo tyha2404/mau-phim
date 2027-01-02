@@ -1,10 +1,10 @@
 {
   "$schema": "https://github.com/longbridge/gpui-kit/raw/refs/heads/main/.theme-schema.json",
-  "name": "Màu Phim",
-  "author": "Màu Phim",
+  "name": "MauPhim",
+  "author": "MauPhim",
   "themes": [
     {
-      "name": "Màu Phim Light",
+      "name": "MauPhim Light",
       "mode": "light",
       "colors": {
         "accent.background": "neutral-100",
@@ -215,7 +215,7 @@
       "radius.lg": 12
     },
     {
-      "name": "Màu Phim Dark",
+      "name": "MauPhim Dark",
       "mode": "dark",
       "colors": {
         "accent.background": "#363636",

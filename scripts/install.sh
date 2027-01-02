@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Cài Màu Phim vào /Applications (hoặc ~/Applications nếu không có quyền ghi).
+# Cài MauPhim vào /Applications (hoặc ~/Applications nếu không có quyền ghi).
 # - Cài từ bản phát hành trên GitHub:
 #     curl -fsSL https://raw.githubusercontent.com/tyha2404/mau-phim/main/scripts/install.sh | sh
 # - Cài từ bản vừa đóng gói trên máy:
@@ -43,19 +43,20 @@ fi
 install_bundle() {
   src_app="$1"
   mkdir -p "$APP_DIR"
-  rm -rf "$APP_DIR/Màu Phim.app"
-  ditto "$src_app" "$APP_DIR/Màu Phim.app"
-  xattr -cr "$APP_DIR/Màu Phim.app" 2>/dev/null || true
-  echo "Đã cài Màu Phim.app vào $APP_DIR/Màu Phim.app"
+  # Bản cũ mang tên "Màu Phim.app": gỡ để máy không có hai app.
+  rm -rf "$APP_DIR/Màu Phim.app" "$APP_DIR/MauPhim.app"
+  ditto "$src_app" "$APP_DIR/MauPhim.app"
+  xattr -cr "$APP_DIR/MauPhim.app" 2>/dev/null || true
+  echo "Đã cài MauPhim.app vào $APP_DIR/MauPhim.app"
 }
 
 if [ "$LOCAL" -eq 1 ]; then
   SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
   ROOT="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
-  if [ "$FORCE_BUILD" -eq 1 ] || [ ! -d "$ROOT/dist/Màu Phim.app" ]; then
+  if [ "$FORCE_BUILD" -eq 1 ] || [ ! -d "$ROOT/dist/MauPhim.app" ]; then
     "$ROOT/scripts/package-macos.sh"
   fi
-  install_bundle "$ROOT/dist/Màu Phim.app"
+  install_bundle "$ROOT/dist/MauPhim.app"
   exit 0
 fi
 
@@ -97,15 +98,18 @@ verify() {
 URL="${BASE_URL}/MauPhim-${VER}-macos-universal.zip"
 if ! curl -fsSL "$URL" -o "$TMP_DIR/mau-phim.zip" 2>/dev/null; then
   URL="${BASE_URL}/MauPhim-${VER}-macos-${MAC_ARCH}.zip"
-  echo "Đang tải Màu Phim từ $URL..."
+  echo "Đang tải MauPhim từ $URL..."
   if ! curl -fsSL "$URL" -o "$TMP_DIR/mau-phim.zip"; then
     echo "mau-phim: không tìm thấy gói cài sẵn cho kiến trúc ${MAC_ARCH} ở bản v${VER}." >&2
     exit 1
   fi
 else
-  echo "Đã tải Màu Phim từ $URL"
+  echo "Đã tải MauPhim từ $URL"
 fi
 
 verify "$TMP_DIR/mau-phim.zip" "${URL##*/}"
 ditto -x -k "$TMP_DIR/mau-phim.zip" "$TMP_DIR/app"
-install_bundle "$TMP_DIR/app/Màu Phim.app"
+# Bản phát hành đến 0.5.0 còn gói app dưới tên cũ.
+BUNDLE="$TMP_DIR/app/MauPhim.app"
+[ -d "$BUNDLE" ] || BUNDLE="$TMP_DIR/app/Màu Phim.app"
+install_bundle "$BUNDLE"

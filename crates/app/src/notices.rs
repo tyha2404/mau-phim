@@ -1,12 +1,13 @@
 //! Các thông báo nổi trên vùng ảnh. Phần này chỉ giữ danh sách; `workspace` vẽ và đếm giờ.
 
-use std::{path::PathBuf, time::Duration};
+use std::{collections::HashSet, path::PathBuf, time::Duration};
 
 use gpui_kit::SharedString;
 use mau_phim_core::{
     edits::Params,
     lang::{Say, both, photos, tr},
     looks::Look,
+    marks::Mark,
     say,
 };
 
@@ -35,6 +36,8 @@ pub enum Act {
         folder: Option<PathBuf>,
     },
     UndoGroup,
+    /// Trả lại dấu của từng ảnh như trước lần đánh dấu cả nhóm.
+    UndoMarks(Vec<(PathBuf, Option<Mark>)>),
     RetryApply {
         paths: Vec<PathBuf>,
         params: Params,
@@ -42,6 +45,8 @@ pub enum Act {
     SaveAgain,
     RetryDraw,
     RetryAi,
+    RetrySharpness,
+    StopSharpness,
     OpenPhoto(PathBuf),
     RestoreLook(Look),
 }
@@ -53,10 +58,13 @@ impl Act {
             Self::StopExport => "stop-export",
             Self::RetryExport { .. } => "retry-export",
             Self::UndoGroup => "undo-group",
+            Self::UndoMarks(_) => "undo-marks",
             Self::RetryApply { .. } => "retry-apply",
             Self::SaveAgain => "save-again",
             Self::RetryDraw => "retry-draw",
             Self::RetryAi => "retry-ai",
+            Self::RetrySharpness => "retry-sharp",
+            Self::StopSharpness => "sharp-stop",
             Self::OpenPhoto(_) => "open-photo",
             Self::RestoreLook(_) => "restore-look",
         }
@@ -66,14 +74,16 @@ impl Act {
         match self {
             Self::Reveal(_) => tr("Hiện trong Finder", "Show in Finder"),
             Self::RestoreLook(_) => tr("Hoàn tác", "Undo"),
-            Self::StopExport => tr("Dừng", "Stop"),
+            Self::StopExport | Self::StopSharpness => tr("Dừng", "Stop"),
             Self::RetryExport { folder: None, .. } => tr("Chọn nơi khác", "Choose another place"),
-            Self::UndoGroup => tr("Hoàn tác", "Undo"),
+            Self::UndoGroup | Self::UndoMarks(_) => tr("Hoàn tác", "Undo"),
             Self::SaveAgain => tr("Lưu lại", "Save again"),
             Self::OpenPhoto(_) => tr("Xem ảnh", "View photo"),
-            Self::RetryExport { .. } | Self::RetryApply { .. } | Self::RetryDraw | Self::RetryAi => {
-                tr("Thử lại", "Try again")
-            }
+            Self::RetryExport { .. }
+            | Self::RetryApply { .. }
+            | Self::RetryDraw
+            | Self::RetryAi
+            | Self::RetrySharpness => tr("Thử lại", "Try again"),
         }
     }
 }
@@ -177,6 +187,16 @@ impl Notices {
         self.hovered.take_if(|hovered| hovered == key);
     }
 
+    /// Bỏ lời "Hoàn tác" dấu khi mọi ảnh của nó đã rời thư mục: bấm vào cũng không lấy lại được gì.
+    pub fn forget(&mut self, gone: &HashSet<PathBuf>) {
+        self.all.retain(|notice| {
+            !notice
+                .acts
+                .iter()
+                .any(|act| matches!(act, Act::UndoMarks(before) if before.iter().all(|(path, _)| gone.contains(path))))
+        });
+    }
+
     /// Bỏ một nút không còn đúng nữa.
     pub fn withdraw(&mut self, key: &str, act: &Act) {
         if let Some(notice) = self.all.iter_mut().find(|notice| notice.key == key) {
@@ -203,7 +223,7 @@ impl Notices {
             notice.age = if self.hovered.as_ref() == Some(&notice.key) { Duration::ZERO } else { notice.age + by };
         }
         let lasts = |notice: &Notice| {
-            let restores = notice.acts.iter().any(|act| matches!(act, Act::RestoreLook(_)));
+            let restores = notice.acts.iter().any(|act| matches!(act, Act::RestoreLook(_) | Act::UndoMarks(_)));
             if restores { LASTS_TO_RESTORE } else { LASTS }
         };
         self.all.retain(|notice| notice.kind != Kind::Done || notice.age < lasts(notice));

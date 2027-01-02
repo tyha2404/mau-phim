@@ -139,7 +139,7 @@ def render():
 
     rule = "=" * 78
     parts = [
-        "Màu Phim is licensed under the GNU AGPL 3.0 (see LICENSE).",
+        "MauPhim is licensed under the GNU AGPL 3.0 (see LICENSE).",
         "It includes the third-party software below, each under its own license.",
         "The source of every crate, unmodified unless noted, is at its repository",
         "and on https://crates.io.",

@@ -121,7 +121,17 @@ impl Workspace {
         self.set_marks(paths, (!same).then_some(mark), cx);
     }
 
-    fn set_marks(&mut self, paths: &[PathBuf], mark: Option<Mark>, cx: &mut Context<Self>) {
+    /// Trả từng ảnh về dấu cũ. Ảnh đã rời thư mục thì thôi.
+    pub fn restore_marks(&mut self, before: Vec<(PathBuf, Option<Mark>)>, cx: &mut Context<Self>) {
+        self.notices.dismiss("group-marks");
+        let here: std::collections::HashSet<_> = self.all_photos.iter().flatten().map(|photo| &photo.path).collect();
+        let before: Vec<_> = before.into_iter().filter(|(path, _)| here.contains(path)).collect();
+        for (path, mark) in before {
+            self.set_marks(std::slice::from_ref(&path), mark, cx);
+        }
+    }
+
+    pub fn set_marks(&mut self, paths: &[PathBuf], mark: Option<Mark>, cx: &mut Context<Self>) {
         if paths.is_empty() {
             return;
         }
@@ -187,8 +197,8 @@ impl Workspace {
             )
             .into(),
             Error::NewerVersion => both(
-                "Dấu giữ và loại ở đây là của bản Màu Phim mới hơn, nên dấu bạn đặt bây giờ sẽ không được lưu. Hãy cập nhật app.",
-                "The marks here come from a newer Màu Phim, so marks you set now are not saved. Please update the app.",
+                "Dấu giữ và loại ở đây là của bản MauPhim mới hơn, nên dấu bạn đặt bây giờ sẽ không được lưu. Hãy cập nhật app.",
+                "The marks here come from a newer MauPhim, so marks you set now are not saved. Please update the app.",
             )
             .into(),
             other => {

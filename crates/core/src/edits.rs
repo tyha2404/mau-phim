@@ -143,8 +143,21 @@ impl Params {
         Self { crop: self.crop, soft: self.soft, ..Self::default() }
     }
 
-    /// Màu phim và chín thanh AI biết; phần còn lại giữ nguyên.
+    /// Mọi chỉnh màu AI được đặt; khung cắt, ống kính, nền màu, các vùng và vết giữ nguyên.
     pub fn with_suggested(&self, ai: &Params) -> Self {
+        Self {
+            noise: ai.noise,
+            sharpness: ai.sharpness,
+            clarity: ai.clarity,
+            vignette: ai.vignette,
+            mixer: ai.mixer,
+            curves: ai.curves.clone(),
+            ..self.with_first_fields(ai)
+        }
+    }
+
+    /// Màu phim và chín thanh mà app đời đầu (bản chỉnh số 1) đã biết.
+    fn with_first_fields(&self, ai: &Params) -> Self {
         Self {
             film: ai.film.clone(),
             strength: ai.strength,
@@ -230,7 +243,7 @@ fn needed(edit: &Edit) -> u32 {
         _ if params.areas.iter().any(|area| area.only.is_some()) => 5,
         _ if !params.spots.is_empty() => 4,
         _ if !params.areas.is_empty() => 3,
-        _ if *params != Params::default().with_suggested(params) => 2,
+        _ if *params != Params::default().with_first_fields(params) => 2,
         _ => 1,
     };
     let ai = edit.ai.iter().flat_map(|ai| std::iter::once(&ai.params).chain(&ai.before));

@@ -6,7 +6,7 @@ Please report it privately with [GitHub's private vulnerability reporting](https
 
 Fixes go into the latest version; older versions are not patched.
 
-## How Màu Phim handles your data
+## How MauPhim handles your data
 
 - **Photos** are only read. Edits are written to a `.mauphim` folder next to them, and exports to the folder you choose.
 - **Location and camera data.** Exported files keep the date, camera and lens settings of the original. The copy sent to AI has none of this.
