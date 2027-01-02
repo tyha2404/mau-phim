@@ -1,7 +1,7 @@
 name: Release
 
 # Push a tag like `v0.3.2` to build the Mac packages (.dmg, .zip, SHA256SUMS, Homebrew Cask)
-# and attach them to a DRAFT release. Try the download, then press "Publish release" on GitHub.
+# and publish them as a release.
 # Optional macOS signing/notarization secrets:
 #   APPLE_CERTIFICATE_P12, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY,
 #   APPLE_NOTARY_KEY_P8, APPLE_NOTARY_KEY_ID, APPLE_NOTARY_ISSUER_ID
@@ -134,14 +134,14 @@ jobs:
             dist/MauPhim-*.dmg
             dist/SHA256SUMS
             dist/manifests/homebrew/Casks/mau-phim.rb
-      - name: Create the draft release
+      - name: Publish the release
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
           scripts/release-notes.sh "$version" > notes.md
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "MauPhim $version" \
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "MauPhim $version" \
             --notes-file notes.md \
             dist/MauPhim-"$version"-macos-*.zip \
             dist/MauPhim-"$version"-macos-*.dmg \
